@@ -54,7 +54,13 @@ func (r *LibraryImageRepository) References(ctx context.Context) ([]string, erro
 			return nil, err
 		}
 	}
-	for _, id := range covers {
+	var backdrops []string
+	if r.db.Migrator().HasColumn(&model.MediaItem{}, "backdrop_id") {
+		if err := r.db.WithContext(ctx).Model(&model.MediaItem{}).Where("backdrop_id <> ''").Distinct().Pluck("backdrop_id", &backdrops).Error; err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range append(covers, backdrops...) {
 		texts = append(texts, "/api/v1/library/images/"+id)
 	}
 	return texts, nil

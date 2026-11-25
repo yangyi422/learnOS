@@ -22,7 +22,8 @@ var (
 var itemIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{32}$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 type Request struct {
-	ItemID string
+	ItemID    string
+	LocalPath string
 }
 
 // Parse validates a single argument and returns the requested action.
@@ -37,7 +38,7 @@ func Parse(raw string) (Request, error) {
 	}
 	// lifeos-player://play?itemId=... puts the action in the host part.
 	action := strings.ToLower(strings.Trim(parsed.Host, "/"))
-	if action != "play" || (parsed.Path != "" && parsed.Path != "/") {
+	if (action != "play" && action != "local") || (parsed.Path != "" && parsed.Path != "/") {
 		return Request{}, ErrUnsupportedAct
 	}
 	if parsed.Fragment != "" || parsed.User != nil {
@@ -46,6 +47,13 @@ func Parse(raw string) (Request, error) {
 	query, err := url.ParseQuery(parsed.RawQuery)
 	if err != nil || len(query) != 1 {
 		return Request{}, ErrInvalidURL
+	}
+	if action == "local" {
+		paths := query["path"]
+		if len(paths) != 1 || len(paths[0]) == 0 || len(paths[0]) > 2048 {
+			return Request{}, ErrInvalidURL
+		}
+		return Request{LocalPath: paths[0]}, nil
 	}
 	ids, ok := query["itemId"]
 	if !ok || len(ids) != 1 {

@@ -144,7 +144,7 @@ import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import PageHeader from "../components/PageHeader.vue";
 import PageShell from "../components/PageShell.vue";
-import { deleteMedia, listMedia, mediaCoverURL, type MediaItem } from "@/api/media";
+import { deleteMedia, listMedia, mediaCoverURL, mediaPlayerURL, type MediaItem } from "@/api/media";
 import {
   isReservedMediaKind,
   mediaCategoryByRoute,
@@ -194,7 +194,6 @@ const batchBusy = computed(() => confirming.value || deleting.value);
 const allSelected = computed(() => items.value.length > 0 && items.value.every(item => selectedIDs.value.includes(item.id)));
 let request = 0;
 
-const PLAY_SCHEME = "lifeos-player://play";
 
 // 弹窗只能在浏览器侧关掉，所以把「针对当前来源」的那条命令生成出来，避免用户自己拼。
 const origin = computed(() => (typeof window === "undefined" ? "" : window.location.origin));
@@ -287,12 +286,10 @@ const playState = computed(() =>
 );
 
 const canPlayLocally = computed(
-  () => desktop.value && kind.value === "movie" && Boolean(selected.value?.external_id),
+  () => desktop.value && kind.value === "movie" && Boolean(mediaPlayerURL(selected.value)),
 );
 
-const playURL = computed(() =>
-  selected.value?.external_id ? `${PLAY_SCHEME}?itemId=${encodeURIComponent(selected.value.external_id)}` : "",
-);
+const playURL = computed(() => mediaPlayerURL(selected.value));
 
 function startLocalPlayback() {
   if (!playURL.value) return;

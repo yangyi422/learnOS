@@ -84,7 +84,7 @@ func (s *MediaService) Series(ctx context.Context, user uint, externalID string,
 	if err != nil {
 		return SeriesDetail{}, err
 	}
-	seasons, err := s.repo.Seasons(ctx, user, externalID, showR18)
+	seasons, err := s.repo.Seasons(ctx, user, series, showR18)
 	if err != nil {
 		return SeriesDetail{}, err
 	}
@@ -97,11 +97,12 @@ func (s *MediaService) Series(ctx context.Context, user uint, externalID string,
 
 // Episodes returns all episodes of a series, or just one season when season >= 0.
 func (s *MediaService) Episodes(ctx context.Context, user uint, externalID string, season int, showR18 bool) ([]model.MediaItem, error) {
-	if _, err := s.repo.Series(ctx, user, externalID); err != nil {
+	series, err := s.repo.Series(ctx, user, externalID)
+	if err != nil {
 		if errors.Is(err, repository.ErrMediaNotFound) {
 			return nil, ErrMediaNotFound
 		}
 		return nil, err
 	}
-	return s.repo.Episodes(ctx, user, externalID, season, showR18)
+	return s.repo.Episodes(ctx, user, series, season, showR18)
 }

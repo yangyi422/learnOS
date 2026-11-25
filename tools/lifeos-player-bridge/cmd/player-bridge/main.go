@@ -122,6 +122,15 @@ func run(ctx context.Context, configPath, rawURL string, info, fail logFunc) int
 		fail("config", err.Error())
 		return exitConfig
 	}
+	if request.LocalPath != "" {
+		mapper := pathmap.New(mappingList(cfg), cfg.Extensions(), true)
+		mediaPath, err := mapper.MapLocal(request.LocalPath)
+		if err != nil {
+			fail("path", err.Error())
+			return exitPathMap
+		}
+		return launchLocal(cfg, mediaPath, info, fail)
+	}
 	credential, err := security.ReadGeneric(cfg.Jellyfin.CredentialTarget)
 	if err != nil {
 		fail("credential", credentialHint(err))
@@ -168,6 +177,9 @@ func run(ctx context.Context, configPath, rawURL string, info, fail logFunc) int
 		return exitPathMap
 	}
 
+	return launchLocal(cfg, mediaPath, info, fail)
+}
+func launchLocal(cfg *config.Config, mediaPath string, info, fail logFunc) int {
 	executable, err := player.Detect(cfg.Player.Executable)
 	if err != nil {
 		fail("player", "PotPlayer not found — install it or set player.executable")

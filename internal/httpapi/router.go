@@ -62,6 +62,7 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 		}, handler.AuthenticateAPIToken), middleware.RequireScope("media:sync"))
 		agent.GET("/status", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"data": gin.H{"ready": true}}) })
 		agent.POST("/items", handler.mediaUpsert)
+		agent.POST("/mediascraper/items", handler.mediaScraperUpsert)
 		if handler.images != nil {
 			agent.POST("/covers", handler.UploadLibraryImage)
 		}

@@ -82,7 +82,7 @@ import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import PageHeader from "../components/PageHeader.vue";
 import PageShell from "../components/PageShell.vue";
-import { loadSeriesDetail, loadSeriesEpisodes, MediaNotFoundError, mediaCoverURL, type MediaItem, type MediaSeason } from "@/api/media";
+import { loadSeriesDetail, loadSeriesEpisodes, MediaNotFoundError, mediaCoverURL, mediaPlayerURL, type MediaItem, type MediaSeason } from "@/api/media";
 import { formatEpisodeCode, formatRuntime, seasonLabel } from "@/utils/mediaHub";
 import "@/library.css";
 
@@ -155,20 +155,22 @@ function selectSeason(season: number) {
 }
 
 function play(episode: MediaItem) {
-  if (!episode.external_id) {
-    ElMessage.warning("这一集缺少 Jellyfin 标识，无法播放");
+  const url = mediaPlayerURL(episode);
+  if (!url) {
+    ElMessage.warning("这一集暂无可用的本地播放路径");
     return;
   }
   playItem = episode;
   // 协议没有回调：只能表示“已提交启动请求”，是否真的播放以 PotPlayer 是否打开为准。
   playState.value = `已向 Windows 提交《${episode.Title}》的启动请求（浏览器可能弹出确认）；播放是否成功请以 PotPlayer 是否打开为准。`;
-  window.location.href = `lifeos-player://play?itemId=${encodeURIComponent(episode.external_id)}`;
+  window.location.href = url;
 }
 
 async function copyPlayLink() {
-  if (!playItem?.external_id) return;
+  const url = mediaPlayerURL(playItem);
+  if (!url) return;
   try {
-    await navigator.clipboard.writeText(`lifeos-player://play?itemId=${playItem.external_id}`);
+    await navigator.clipboard.writeText(url);
     ElMessage.success("播放链接已复制");
   } catch {
     ElMessage.warning("复制失败，请手动复制");

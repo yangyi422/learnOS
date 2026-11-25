@@ -101,6 +101,44 @@ func (m *Mapper) Map(containerPath string) (string, error) {
 	return "", ErrNoMapping
 }
 
+// MapLocal validates a Windows path against the same configured NAS roots.
+func (m *Mapper) MapLocal(input string) (string, error) {
+	if m.configErr != nil {
+		return "", m.configErr
+	}
+	normalized, err := NormalizeTarget(input)
+	if err != nil {
+		return "", ErrTraversal
+	}
+	candidate := strings.TrimSuffix(normalized, "\\")
+	for _, mapping := range m.mappings {
+		if len(candidate) <= len(mapping.Target) || !strings.EqualFold(candidate[:len(mapping.Target)], mapping.Target) {
+			continue
+		}
+		ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(candidate), "."))
+		if ext == "" || !m.allowed[ext] {
+			return "", ErrExtension
+		}
+		if err := statMedia(candidate, mapping.Target); err != nil {
+			return "", err
+		}
+		root, err := filepath.EvalSymlinks(mapping.Target)
+		if err != nil {
+			return "", ErrDriveUnavailable
+		}
+		resolved, err := filepath.EvalSymlinks(candidate)
+		if err != nil {
+			return "", ErrFileMissing
+		}
+		rel, err := filepath.Rel(root, resolved)
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+			return "", ErrTraversal
+		}
+		return candidate, nil
+	}
+	return "", ErrNoMapping
+}
+
 func statMedia(candidate, targetRoot string) error {
 	info, err := os.Stat(candidate)
 	if err == nil {

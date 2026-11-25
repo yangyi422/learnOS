@@ -32,7 +32,7 @@ func TestMediaDeleteEmptySelectionKeepsEpisodes(t *testing.T) {
 	if err := repo.Delete(ctx, 1, "series", nil); err != ErrMediaNotFound {
 		t.Fatalf("empty selection should be rejected: %v", err)
 	}
-	items, err := repo.Episodes(ctx, 1, "s1", -1, false)
+	items, err := repo.Episodes(ctx, 1, model.MediaItem{Source: "jellyfin", SourceID: "host", ExternalID: "s1"}, -1, false)
 	if err != nil || len(items) != 1 {
 		t.Fatalf("empty selection changed episodes: count=%d err=%v", len(items), err)
 	}
@@ -54,14 +54,14 @@ func TestEpisodesOrderBySeasonThenEpisode(t *testing.T) {
 	if err := repo.Upsert(ctx, rows); err != nil {
 		t.Fatal(err)
 	}
-	all, err := repo.Episodes(ctx, 1, "s1", -1, false)
+	all, err := repo.Episodes(ctx, 1, model.MediaItem{Source: "jellyfin", SourceID: "host", ExternalID: "s1"}, -1, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(all) != 3 || all[0].Title != "S1E1" || all[1].Title != "S1E2" || all[2].Title != "S2E1" {
 		t.Fatalf("order wrong: %+v", all)
 	}
-	seasonOne, err := repo.Episodes(ctx, 1, "s1", 1, false)
+	seasonOne, err := repo.Episodes(ctx, 1, model.MediaItem{Source: "jellyfin", SourceID: "host", ExternalID: "s1"}, 1, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestSeasonsSummariseAndDedupe(t *testing.T) {
 	if err := repo.Upsert(ctx, rows); err != nil {
 		t.Fatal(err)
 	}
-	seasons, err := repo.Seasons(ctx, 1, "s1", false)
+	seasons, err := repo.Seasons(ctx, 1, model.MediaItem{Source: "jellyfin", SourceID: "host", ExternalID: "s1"}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestEpisodeMetadataUpdateKeepsPersonalFields(t *testing.T) {
 	if err := repo.Upsert(ctx, []model.MediaItem{row}); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := repo.Episodes(ctx, 1, "s1", 1, false)
+	stored, err := repo.Episodes(ctx, 1, model.MediaItem{Source: "jellyfin", SourceID: "host", ExternalID: "s1"}, 1, false)
 	if err != nil {
 		t.Fatal(err)
 	}

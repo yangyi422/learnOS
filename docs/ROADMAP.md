@@ -590,3 +590,8 @@ Phase 6 不实现探索雷达、问题池、Agent 导航、知识来源可信度
 - [x] CurriculumBlueprint / BlueprintUnit / BlueprintLesson / BlueprintRelation 模型与 Nutrition v0 种子
 - [x] 课程覆盖度 API；Coverage 只描述学科蓝图与正式 Lesson 的映射，不读取个人认知状态
 - [x] CurriculumDraft ChangeSet、严格 AI 草稿协议与人工 Apply / Reject API
+
+## Media Hub · MediaScraper 接入 Phase 1
+
+- 已增加媒体同步令牌保护的 MediaScraper 接收端点。电影、剧集、季和集按稳定来源标识及版本同步，支持海报、背景图和字幕信息。
+- Jellyfin 旧记录可显式关联，保留来源和个人数据。Windows 通过现有播放器桥接打开已配置 NAS 根目录下的本地路径。

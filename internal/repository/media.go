@@ -25,9 +25,10 @@ func NewMediaRepository(db *gorm.DB) *MediaRepository {
 
 // SeasonSummary is one row of the season selector.
 type SeasonSummary struct {
-	SeasonNumber int    `json:"season_number"`
-	SeasonID     string `json:"season_external_id,omitempty"`
-	Episodes     int64  `json:"episodes"`
+	SeasonNumber int              `json:"season_number"`
+	SeasonID     string           `json:"season_external_id,omitempty"`
+	Episodes     int64            `json:"episodes"`
+	Metadata     *model.MediaItem `json:"metadata,omitempty" gorm:"-"`
 }
 
 func (r *MediaRepository) Upsert(ctx context.Context, items []model.MediaItem) error {
@@ -47,7 +48,7 @@ func (r *MediaRepository) List(ctx context.Context, user uint, kind, source, sea
 	}
 	// Episodes belong to a series page, never to the flat media list.
 	if kind == "" {
-		q = q.Where("type <> ?", "episode")
+		q = q.Where("type NOT IN ?", []string{"season", "episode"})
 	}
 	if kind != "" {
 		q = q.Where("type = ?", kind)
@@ -90,7 +91,7 @@ func (r *MediaRepository) Delete(ctx context.Context, user uint, kind string, id
 					clause.Eq{Column: "series_external_id", Value: item.ExternalID},
 				))
 			}
-			if err := tx.Where("user_id = ? AND type = ?", user, "episode").Where(clause.Or(origins...)).Delete(&model.MediaItem{}).Error; err != nil {
+			if err := tx.Where("user_id = ? AND type IN ?", user, []string{"episode", "season"}).Where(clause.Or(origins...)).Delete(&model.MediaItem{}).Error; err != nil {
 				return err
 			}
 		}
@@ -108,7 +109,7 @@ func (r *MediaRepository) Delete(ctx context.Context, user uint, kind string, id
 // Series loads one series row by its Jellyfin id.
 func (r *MediaRepository) Series(ctx context.Context, user uint, externalID string) (model.MediaItem, error) {
 	var item model.MediaItem
-	err := r.db.WithContext(ctx).Where("user_id = ? AND source = ? AND type = ? AND external_id = ?", user, "jellyfin", "series", externalID).First(&item).Error
+	err := r.db.WithContext(ctx).Where("user_id = ? AND type = ? AND external_id = ?", user, "series", externalID).First(&item).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return model.MediaItem{}, ErrMediaNotFound
 	}
@@ -116,10 +117,10 @@ func (r *MediaRepository) Series(ctx context.Context, user uint, externalID stri
 }
 
 // Seasons groups the series' episodes by season number, ascending.
-func (r *MediaRepository) Seasons(ctx context.Context, user uint, seriesExternalID string, showR18 bool) ([]SeasonSummary, error) {
+func (r *MediaRepository) Seasons(ctx context.Context, user uint, series model.MediaItem, showR18 bool) ([]SeasonSummary, error) {
 	q := r.db.WithContext(ctx).Model(&model.MediaItem{}).
 		Select("season_number, COUNT(*) AS episodes").
-		Where("user_id = ? AND source = ? AND type = ? AND series_external_id = ?", user, "jellyfin", "episode", seriesExternalID)
+		Where("user_id = ? AND source = ? AND source_id = ? AND type = ? AND series_external_id = ?", user, series.Source, series.SourceID, "episode", series.ExternalID)
 	if !showR18 {
 		q = q.Where(mediaVisibility, "jellyfin", []string{"电影", "电视剧"})
 	}
@@ -127,14 +128,29 @@ func (r *MediaRepository) Seasons(ctx context.Context, user uint, seriesExternal
 	if err := q.Group("season_number").Order("season_number ASC").Scan(&seasons).Error; err != nil {
 		return nil, err
 	}
+	if series.Source == "mediascraper" {
+		var records []model.MediaItem
+		if err := r.db.WithContext(ctx).Where("user_id = ? AND source = ? AND source_id = ? AND type = ? AND series_external_id = ?", user, series.Source, series.SourceID, "season", series.ExternalID).Order("season_number").Find(&records).Error; err != nil {
+			return nil, err
+		}
+		counts := make(map[int]int64, len(seasons))
+		for _, row := range seasons {
+			counts[row.SeasonNumber] = row.Episodes
+		}
+		seasons = make([]SeasonSummary, 0, len(records))
+		for i := range records {
+			record := &records[i]
+			seasons = append(seasons, SeasonSummary{SeasonNumber: record.SeasonNumber, SeasonID: record.ExternalID, Episodes: counts[record.SeasonNumber], Metadata: record})
+		}
+	}
 	return seasons, nil
 }
 
 // Episodes returns the series' episodes ordered by season then episode; season < 0
 // means every season.
-func (r *MediaRepository) Episodes(ctx context.Context, user uint, seriesExternalID string, season int, showR18 bool) ([]model.MediaItem, error) {
+func (r *MediaRepository) Episodes(ctx context.Context, user uint, series model.MediaItem, season int, showR18 bool) ([]model.MediaItem, error) {
 	q := r.db.WithContext(ctx).Model(&model.MediaItem{}).
-		Where("user_id = ? AND source = ? AND type = ? AND series_external_id = ?", user, "jellyfin", "episode", seriesExternalID)
+		Where("user_id = ? AND source = ? AND source_id = ? AND type = ? AND series_external_id = ?", user, series.Source, series.SourceID, "episode", series.ExternalID)
 	if !showR18 {
 		q = q.Where(mediaVisibility, "jellyfin", []string{"电影", "电视剧"})
 	}

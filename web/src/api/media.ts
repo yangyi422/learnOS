@@ -1,5 +1,7 @@
 export interface MediaItem {
   external_id?: string
+  file_path?: string
+  unavailable?: boolean
   id: number
   Type: string
   Title: string
@@ -143,3 +145,11 @@ export async function loadSeriesEpisodes(externalId: string, season?: number, sh
 }
 
 export class MediaNotFoundError extends Error {}
+
+export function mediaPlayerURL(item?: MediaItem | null): string {
+  if (!item || item.unavailable) return ''
+  if (item.Source === 'mediascraper') {
+    return item.file_path ? 'lifeos-player://local?path=' + encodeURIComponent(item.file_path) : ''
+  }
+  return item.external_id ? 'lifeos-player://play?itemId=' + encodeURIComponent(item.external_id) : ''
+}
