@@ -50,6 +50,7 @@ func New(cfg config.Config) (*App, error) {
 	libraryService := service.NewLibraryService(repository.NewLibraryRepository(db), imageService)
 	reviewService := service.NewMonthlyReviewService(repository.NewMonthlyReviewRepository(db))
 	assetService := service.NewAssetService(repository.NewAssetRepository(db))
+	valueItemService := service.NewValueItemService(repository.NewValueItemRepository(db))
 	financeService := service.NewFinanceService(repository.NewFinanceRepository(db))
 	lifeService := service.NewLifeService(repository.NewLifeRepository(db))
 	recordService := service.NewRecordService(repository.NewRecordRepository(db))
@@ -136,7 +137,7 @@ func New(cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("load embedded web assets: %w", err)
 	}
 
-	handler := httpapi.NewHandler(courseService, knowledgeGraphService, cognitiveStateService, challengeService, misconceptionService, explorationService, curriculumService, groundingService, backupService, databaseHealthService, exportService, consistencyService, domainInitializationService, aiConfigurationService, nextLessonService, userService, projectService, inboxService, recordService, workspaceService, recentService, lifeService, financeService, assetService, reviewService, libraryService, imageService, dailyFocusService, toolStateService, apiTokenService)
+	handler := httpapi.NewHandler(courseService, knowledgeGraphService, cognitiveStateService, challengeService, misconceptionService, explorationService, curriculumService, groundingService, backupService, databaseHealthService, exportService, consistencyService, domainInitializationService, aiConfigurationService, nextLessonService, userService, projectService, inboxService, recordService, workspaceService, recentService, lifeService, financeService, valueItemService, assetService, reviewService, libraryService, imageService, dailyFocusService, toolStateService, apiTokenService)
 	handler.SetMedia(service.NewMediaService(repository.NewMediaRepository(db)))
 	router := httpapi.NewRouter(cfg, handler, dist, userService)
 

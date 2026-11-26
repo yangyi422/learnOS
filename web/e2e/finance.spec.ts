@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Batch, Summary, Transaction } from '../src/api/finance'
+import { writeFile } from 'node:fs/promises'
 const time = '2026-10-09T02:00:00Z'
 async function mockFinance(page: Page, empty = false, long = false) {
   const transaction: Transaction = { id: 1, external_id: 'sample-id', occurred_at: '2026-09-02 12:00:00', kind: 'expense', amount_minor: '1234', currency: 'CNY', category: '餐饮', subcategory: '', note: '午餐，原始备注\n第二行', tags: ['日常', '工作'], source: '钱迹个人账本', raw: { ID: 'sample-id', 时间: '2026-09-02 12:00:00', 类型: '支出', 金额: '12.34', 币种: 'CNY', 分类: '餐饮', 备注: '午餐，原始备注\n第二行', 标签: '#日常#工作' }, batch_id: 1, created_at: time, updated_at: time }
@@ -11,6 +12,8 @@ async function mockFinance(page: Page, empty = false, long = false) {
     const reply = (data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
     const fail = () => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'TEST_FAIL', message: '保存失败，请重试', retryable: true } }) })
     if (p === '/api/v1/auth/me') return reply({ id: 1, username: 'test', role: 'admin', status: 'active' })
+    if (p === '/api/v1/value-items/statistics') return reply({ active_count: 0, total_purchase_minor: '0', total_daily_cost_minor: '0', categories: [] })
+    if (p === '/api/v1/value-items') return reply({ items: [], total: 0, page: 1, page_size: 30 })
     if (p === '/api/v1/finance/ledgers') return reply(state.imported || state.previewed ? [{ id: 1, name: '钱迹个人账本', revision: 1 }] : [])
     if (p === '/api/v1/finance/preview') { state.uploadedContentType = req.headers()['content-type']!; if (state.failedPreview) return fail(); state.previewed = true; return reply({ batch, parse: { total: 1, income: 0, expense: 1, transfer: 0, from: '2026-09-02', to: '2026-09-02', errors: [] }, sample: [transaction], warnings: ['转账不计入收支'] }) }
     if (p.endsWith('/import')) { state.importCalls++; if (state.failedImport) return fail(); state.imported = true; batch.status = 'imported'; batch.imported_at = time; return reply(batch) }
@@ -23,6 +26,55 @@ async function mockFinance(page: Page, empty = false, long = false) {
   })
   return state
 }
+
+for (const theme of ['light', 'dark']) for (const width of [1440, 1024, 390]) test(`财务导航与年份查询 ${theme} ${width}px`, async ({ page }, info) => {
+  await mockFinance(page)
+  await page.clock.setFixedTime(new Date('2026-11-24T08:00:00+08:00'))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(t => localStorage.setItem('learnos-theme', t), theme)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/life/finance')
+  await expect(page.getByRole('heading', { name: '财务档案', exact: true })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '统计年份' })).toBeVisible()
+  await expect(page.locator('.page-header__actions').getByText('物品价值')).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: '物品价值', exact: true })).toHaveAttribute('href', '/life/finance/value-items')
+  await expect(page.getByRole('group', { name: '统计期间' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '统计月份' })).toBeDisabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('finance.png'), fullPage: true, animations: 'disabled' })
+  await writeFile(info.outputPath('context.json'), JSON.stringify({ url: page.url(), theme, width, fixture: true, time: '2026-11-24T08:00:00+08:00', browser: page.context().browser()?.version(), scripts: await page.locator('script[src]').evaluateAll(els => els.map(el => el.getAttribute('src'))) }, null, 2))
+})
+
+test('物品价值紧跟数据导入，点击进入独立页面', async ({ page }) => {
+  await mockFinance(page)
+  await page.goto('/life/finance')
+  const tabs = page.getByRole('tablist', { name: '财务视图' })
+  await expect(tabs.getByRole('tab')).toHaveText(['财务概览', '分类与标签', '账目明细', '资产档案', '数据导入', '物品价值'])
+  await tabs.getByRole('tab', { name: '物品价值', exact: true }).click()
+  await expect(page).toHaveURL(/\/life\/finance\/value-items$/)
+  await expect(page.getByRole('heading', { name: '物品价值', exact: true })).toBeVisible()
+})
+
+test('年份月份查询保持自然年与二月范围，清除后回到全部时间', async ({ page }) => {
+  const state = await mockFinance(page)
+  await page.goto('/life/finance?tab=transactions')
+  await expect(page.getByRole('combobox', { name: '统计月份' })).toBeDisabled()
+  await page.locator('.el-select').filter({ has: page.getByRole('combobox', { name: '统计年份' }) }).click()
+  await page.getByRole('option', { name: '2026 年', exact: true }).click()
+  await expect.poll(() => state.queries.at(-1)?.get('from')).toBe('2026-01-01')
+  await expect.poll(() => state.queries.at(-1)?.get('to')).toBe('2026-12-31')
+  await expect(page.getByRole('combobox', { name: '统计月份' })).toBeEnabled()
+  await page.locator('.el-select').filter({ has: page.getByRole('combobox', { name: '统计月份' }) }).click()
+  await page.getByRole('option', { name: '2 月', exact: true }).click()
+  await expect.poll(() => state.queries.at(-1)?.get('from')).toBe('2026-02-01')
+  await expect.poll(() => state.queries.at(-1)?.get('to')).toBe('2026-02-28')
+  await page.reload()
+  await expect(page.getByText('2026 年 2 月', { exact: false }).first()).toBeVisible()
+  await page.getByRole('button', { name: '清除全部筛选' }).click()
+  await expect.poll(() => state.queries.at(-1)?.get('from')).toBe(null)
+  await expect.poll(() => state.queries.at(-1)?.get('to')).toBe(null)
+  await expect(page.getByRole('combobox', { name: '统计月份' })).toBeDisabled()
+})
 test('空财务档案引导导入，失败保留文件与预览，重复点击受保护', async ({ page }) => {
   const state = await mockFinance(page, true); await page.goto('/life/finance'); await expect(page.getByText('还没有财务历史')).toBeVisible(); await expect(page.getByText('收支差额', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: '导入账本', exact: true }).click(); await page.getByLabel('选择钱迹 CSV').setInputFiles({ name: 'sample.csv', mimeType: 'text/csv', buffer: Buffer.from('synthetic test CSV') })

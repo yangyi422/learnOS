@@ -148,6 +148,41 @@ async function installWorkspaceMocks(page: Page, homeOverrides: HomeOverrides = 
   return inbox
 }
 
+test('工作台保留独立财务快捷入口并可进入财务档案', async ({ page }) => {
+  await installWorkspaceMocks(page)
+  await page.route('**/api/v1/finance/ledgers', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
+  await page.goto('/')
+  const entry = page.getByRole('navigation', { name: '个人档案快捷入口' }).getByRole('link', { name: /财务档案/ })
+  await expect(entry).toHaveAttribute('href', '/life/finance')
+  await entry.click()
+  await expect(page.getByRole('heading', { name: '财务档案', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: '物品价值', exact: true })).toBeVisible()
+})
+
+for (const theme of ['light', 'dark']) for (const width of [1440, 1280, 1180, 1024, 390]) test(`顶部财务导航 ${theme} ${width}px`, async ({ page }, info) => {
+  await installWorkspaceMocks(page)
+  await page.addInitScript(t => localStorage.setItem('learnos-theme', t), theme)
+  await page.clock.setFixedTime(new Date('2026-09-29T08:00:00+08:00'))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width, height: 950 })
+  await page.goto('/')
+  await expect(page.locator('.daily-focus-card')).toBeVisible()
+  if (width >= 1180) {
+    const nav = page.getByRole('navigation', { name: '主要导航' })
+    await expect(nav.getByRole('link', { name: '财务', exact: true })).toHaveAttribute('href', '/life/finance')
+    await expect(nav.locator('a > span:first-of-type')).toHaveText(['工作台', '学习', '项目', '生活', '财务', '收集箱', '资料库'])
+    const navBox = (await nav.boundingBox())!, actions = (await page.locator('.home-header-actions').boundingBox())!, brand = (await page.locator('.home-brand').boundingBox())!
+    await page.screenshot({ path: info.outputPath('header.png'), fullPage: false, animations: 'disabled' })
+    expect(navBox.x + navBox.width).toBeLessThanOrEqual(actions.x)
+    expect(brand.x + brand.width).toBeLessThanOrEqual(navBox.x)
+  } else {
+    await page.getByLabel('打开导航').click()
+    await expect(page.locator('.mobile-nav-drawer').getByRole('link', { name: '财务', exact: true })).toBeVisible()
+    await page.screenshot({ path: info.outputPath('mobile-menu.png'), fullPage: false, animations: 'disabled' })
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
 test('Workspace Home 保留核心区域并能从焦点打开任务', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1360, height: 900 })
   await page.addInitScript(() => localStorage.setItem('learnos-theme', 'system'))

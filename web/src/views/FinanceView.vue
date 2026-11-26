@@ -2,11 +2,15 @@
   <PageShell class="finance-page" variant="standard">
 
     <PageHeader title="财务档案" description="保存收支历史与资产快照，回顾变化并追溯原始记录。"><template #breadcrumbs><nav class="life-breadcrumb" aria-label="当前位置"><RouterLink :to="lifeReturn">生活</RouterLink><span>/</span><span>财务档案</span><span>/</span><span aria-current="page">{{ tabs.find(t => t[0] === tab)?.[1] }}</span></nav></template><template #actions><RouterLink class="finance-back" :to="lifeReturn">返回生活</RouterLink><el-button type="primary" @click="switchTab('imports')">导入钱迹 CSV</el-button></template></PageHeader>
-    <nav class="life-tabs finance-tabs" aria-label="财务视图" role="tablist"><button v-for="item in tabs" :key="item[0]" role="tab" type="button" :aria-selected="tab === item[0]" @click="switchTab(item[0])">{{ item[1] }}</button></nav>
+    <nav class="life-tabs finance-tabs" aria-label="财务视图" role="tablist"><button v-for="item in tabs" :key="item[0]" role="tab" type="button" :aria-selected="tab === item[0]" @click="switchTab(item[0])">{{ item[1] }}</button><RouterLink class="finance-value-entry" role="tab" :aria-selected="false" to="/life/finance/value-items">物品价值</RouterLink></nav>
     <el-alert v-if="error && tab !== 'assets'" :title="error" type="error" :closable="false" show-icon><el-button text @click="refresh">重试读取</el-button></el-alert>
-    <div class="finance-filters" v-if="ledgers.length && tab !== 'imports' && tab !== 'assets'">
-      <el-select v-model="year" clearable placeholder="全部年份" aria-label="统计年份"><el-option v-for="y in summary?.years ?? []" :key="y" :label="y + ' 年'" :value="y" /></el-select>
-      <el-select v-model="month" clearable :disabled="!year" placeholder="全年" aria-label="统计月份"><el-option v-for="m in 12" :key="m" :label="m + ' 月'" :value="String(m).padStart(2, '0')" /></el-select>
+    <div class="finance-filters finance-querybar" v-if="ledgers.length && tab !== 'imports' && tab !== 'assets'">
+      <div class="finance-period" role="group" aria-label="统计期间">
+        <span class="finance-period-label">统计期间</span>
+        <div class="finance-period-field"><label for="finance-year">年份</label><el-select id="finance-year" v-model="year" clearable placeholder="全部年份" aria-label="统计年份"><el-option v-for="y in summary?.years ?? []" :key="y" :label="y + ' 年'" :value="y" /></el-select></div>
+        <div class="finance-period-field"><label for="finance-month">月份</label><el-select id="finance-month" v-model="month" clearable :disabled="!year" :placeholder="year ? '全年' : '先选择年份'" aria-label="统计月份"><el-option v-for="m in 12" :key="m" :label="m + ' 月'" :value="String(m).padStart(2, '0')" /></el-select></div>
+        <span v-if="dateRange?.length === 2" class="finance-period-hint">当前使用自定义日期</span>
+      </div>
       <template v-if="tab === 'transactions'">
         <el-select v-model="filters.kind" clearable placeholder="全部收支类型" aria-label="收支类型"><el-option label="收入" value="income" /><el-option label="支出" value="expense" /><el-option label="转账" value="transfer" /></el-select>
         <el-input v-model="keywordInput" clearable placeholder="搜索原始备注" aria-label="搜索原始备注" @clear="search" @keyup.enter="search" /><el-button @click="search">搜索</el-button>
@@ -26,7 +30,7 @@
         </template>
       </template>
     </div>
-    <p v-if="ledgers.length && tab !== 'imports' && tab !== 'assets'" class="finance-filter-status"><span>{{ selectedLedger }} · {{ periodLabel }} · {{ currency || '选择币种' }}</span><span v-for="label in activeFilters" :key="label" class="finance-filter-chip">{{ label }}</span><el-button v-if="hasFilters" text @click="clearAll">清除全部筛选</el-button></p>
+    <p v-if="ledgers.length && tab !== 'imports' && tab !== 'assets'" class="finance-filter-status finance-query-status"><span>{{ selectedLedger }} · {{ periodLabel }} · {{ currency || '选择币种' }}</span><span v-for="label in activeFilters" :key="label" class="finance-filter-chip">{{ label }}</span><el-button v-if="hasFilters" text @click="clearAll">清除全部筛选</el-button></p>
     <p v-if="summary && tab !== 'imports' && tab !== 'assets'" class="finance-muted">{{ completenessLabel }}</p>
     <div v-loading="loading && tab !== 'assets'" class="finance-content">
       <AssetArchive v-if="tab === 'assets'" />
@@ -165,3 +169,33 @@ watch(() => route.fullPath, () => { readQuery(); if (ready) void refresh() })
 onMounted(async () => { try { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { await router.replace({ query: currentQuery() }); await refresh() } } catch (e) { ready = true; error.value = message(e) } })
 onBeforeUnmount(() => { ++sequence; ++detailSequence })
 </script>
+
+<style scoped>
+.finance-page .finance-tabs { margin-bottom: 0; align-items: center; }
+.finance-tabs .finance-value-entry { display: inline-flex; align-items: center; min-height: var(--control-height); padding: var(--space-2) 4px; border-bottom: 2px solid transparent; border-radius: 0; color: var(--text-secondary); font: inherit; text-decoration: none; white-space: nowrap; }
+.finance-tabs .finance-value-entry:hover { background: transparent; color: var(--color-link); }
+.finance-tabs .finance-value-entry:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.finance-page .finance-querybar { align-items: flex-end; gap: 12px; padding: 16px 0 12px; }
+.finance-period { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--material-surface-edge); border-radius: var(--radius-surface); background: color-mix(in srgb, var(--glass-control) 55%, transparent); }
+.finance-period-label { color: var(--text-secondary); font-size: var(--font-meta); margin-right: 8px; }
+.finance-period-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.finance-period-field label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.finance-period .el-select { width: 150px; }
+.finance-period-hint { color: var(--text-secondary); font-size: 12px; }
+.finance-querybar :deep(.el-select__wrapper), .finance-querybar :deep(.el-input__wrapper) { min-height: 38px; border: 1px solid var(--material-surface-edge); border-radius: var(--radius-field); box-shadow: none; background: var(--glass-control); }
+.finance-querybar :deep(.el-select__wrapper.is-focused), .finance-querybar :deep(.el-input__wrapper.is-focus) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.finance-querybar > .el-button { min-height: 38px; margin-bottom: 13px; }
+.finance-querybar > .el-select, .finance-querybar > .el-input { margin-bottom: 13px; }
+.finance-page .finance-query-status { margin: 0 0 8px; line-height: 1.6; min-width: 0; }
+.finance-query-status > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .finance-tabs .finance-value-entry { min-height: 44px; }
+  .finance-page .finance-querybar { align-items: center; gap: 10px; }
+  .finance-period { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); width: 100%; padding: 12px; gap: 10px; }
+  .finance-period-label, .finance-period-hint { grid-column: 1 / -1; margin: 0; }
+  .finance-period-field { flex-direction: column; align-items: stretch; gap: 6px; }
+  .finance-period .el-select { width: 100%; }
+  .finance-querybar :deep(.el-select__wrapper), .finance-querybar :deep(.el-input__wrapper), .finance-querybar > .el-button { min-height: 44px; }
+  .finance-querybar > .el-button, .finance-querybar > .el-select, .finance-querybar > .el-input { margin-bottom: 0; }
+}
+</style>

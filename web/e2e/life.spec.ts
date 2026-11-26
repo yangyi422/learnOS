@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Locator } from '@playwright/test'
 import type { LifeEvent, LifeGoal, LifeEntry } from '../src/api/life'
+import { writeFile } from 'node:fs/promises'
 const time = '2026-10-08T08:00:00Z'
 const uri = 'obsidian://open?vault=Wiki&file=Life%2FHome.md'
 async function mockLife(page: Page) {
@@ -12,6 +13,9 @@ async function mockLife(page: Page) {
     const reply = (data: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ data }) })
     const failure = (message: string, status = 500) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error: { code: 'TEST', message, retryable: status >= 500 } }) })
     if (path === '/api/v1/auth/me') return reply({ id: 1, username: 'test', role: 'admin', status: 'active' })
+    if (path === '/api/v1/life/reviews') return reply([])
+    const reviewPath = path.match(/^\/api\/v1\/life\/reviews\/(\d{4}-\d{2})(?:\/preview)?$/)
+    if (reviewPath) return reply({ review: null, facts_id: 1, facts: { month: reviewPath[1], timezone: 'Asia/Shanghai', from: `${reviewPath[1]}-01`, to: `${reviewPath[1]}-30`, generated_at: time, in_progress: false, actions: [], learning: [], events: [], goals: [], finance: [], assets: [], limits: [] } })
     if (path === '/api/v1/projects') return reply(projects)
     if (path === '/api/v1/projects/tasks' || /\/tasks$/.test(path)) return reply({ tasks: [], done_count: 0 })
     if (path === '/api/v1/inbox') return reply({ items: inbox.filter(i => i.status === (url.searchParams.get('status') || 'inbox')), counts: { inbox: inbox.filter(i => i.status === 'inbox').length, processed: inbox.filter(i => i.status === 'processed').length, archived: 0 } })
@@ -57,6 +61,39 @@ async function mockLife(page: Page) {
   return state
 }
 async function selectOption(page: Page, field: Locator, label: string) { await field.press('Enter'); const id = await field.getAttribute('aria-controls'); await page.locator(`[id="${id}"]`).getByRole('option', { name: label, exact: true }).click() }
+
+for (const theme of ['light', 'dark']) for (const width of [1440, 1024, 390]) test(`生活导航入口 ${theme} ${width}px`, async ({ page }, info) => {
+  await mockLife(page)
+  await page.clock.setFixedTime(new Date('2026-11-24T08:00:00+08:00'))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(t => localStorage.setItem('learnos-theme', t), theme)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/life')
+  await expect(page.getByRole('heading', { name: '生活', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '月度回顾', exact: true })).toBeVisible()
+  await expect(page.locator('.page-header__actions').getByRole('link', { name: '月度回顾', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '财务档案', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: '生活视图' }).getByRole('tab')).toHaveText(['生活时间线', '生活笔记', '长期目标'])
+  const reviewBox = (await page.getByRole('link', { name: '月度回顾', exact: true }).boundingBox())!
+  const tabsBox = (await page.getByRole('navigation', { name: '生活视图' }).boundingBox())!
+  expect(reviewBox.y + reviewBox.height).toBeLessThanOrEqual(tabsBox.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('life.png'), fullPage: true, animations: 'disabled' })
+  await writeFile(info.outputPath('context.json'), JSON.stringify({ url: page.url(), theme, width, fixture: true, time: '2026-11-24T08:00:00+08:00', browser: page.context().browser()?.version(), scripts: await page.locator('script[src]').evaluateAll(els => els.map(el => el.getAttribute('src'))) }, null, 2))
+})
+
+test('右上角月度回顾入口保留生活视图与领域，返回可恢复目标页', async ({ page }) => {
+  await mockLife(page)
+  await page.clock.setFixedTime(new Date('2026-11-24T08:00:00+08:00'))
+  await page.goto('/life?view=goals&domain=work')
+  const link = page.locator('.page-header__actions').getByRole('link', { name: '月度回顾', exact: true })
+  await expect(link).toHaveAttribute('href', '/life/reviews?life_view=goals&life_domain=work')
+  await link.focus(); await link.press('Enter')
+  await expect(page.getByRole('heading', { name: '我的 2026 年 11 月' })).toBeVisible()
+  await page.getByRole('link', { name: '返回生活', exact: true }).click()
+  await expect(page.getByRole('tab', { name: '长期目标' })).toHaveAttribute('aria-selected', 'true')
+  expect(new URL(page.url()).searchParams.get('domain')).toBe('work')
+})
 const dialog = (page: Page) => page.getByRole('dialog').filter({ has: page.locator('.life-footer') })
 async function newEvent(page: Page, title: string, date: string) {
   await page.getByRole('button', { name: '+ 记录生活事件' }).click(); const d = dialog(page)

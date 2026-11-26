@@ -90,6 +90,7 @@ func Open(cfg config.Config) (*gorm.DB, error) {
 		&model.GoalAssetReference{},
 		&model.MonthlyReview{}, &model.MonthlyReviewFacts{},
 		&model.LibraryImage{}, &model.LibraryCollection{}, &model.LibrarySection{}, &model.LibraryPage{},
+		&model.ValueItem{}, &model.ValueItemEvent{},
 		&model.FinanceLedger{}, &model.FinanceTransaction{}, &model.FinanceBatch{}, &model.FinanceChange{},
 		// Schema 32: per-user state documents for standalone library tools.
 		&model.ToolState{},
@@ -103,6 +104,20 @@ func Open(cfg config.Config) (*gorm.DB, error) {
 	}
 	if err := migrateProjectKanban(db); err != nil {
 		return nil, fmt.Errorf("migrate project kanban: %w", err)
+	}
+	// Idempotent: reconstruct only the known purchase fact, never invent lifecycle
+	// transitions for older paused/sold/retired rows. Basic edits leave it intact.
+	if err := db.Exec(`INSERT INTO value_item_events (item_id, sequence, type, occurred_on, amount_minor, note, created_at)
+		SELECT id, 0, 'purchase', purchase_date, purchase_price_minor, '', created_at FROM value_items v
+		WHERE NOT EXISTS (SELECT 1 FROM value_item_events e WHERE e.item_id = v.id AND e.sequence = 0)`).Error; err != nil {
+		return nil, fmt.Errorf("backfill value purchases: %w", err)
+	}
+	if err := db.Exec(`INSERT INTO value_item_events (item_id, sequence, type, occurred_on, note, created_at)
+		SELECT id, version, CASE status WHEN 'paused' THEN 'pause' ELSE status END,
+		MAX(purchase_date, substr(updated_at,1,10)), '旧状态冻结基准；升级前未记录实际暂停日期。', updated_at FROM value_items v
+		WHERE status IN ('paused','sold','retired') AND NOT EXISTS
+		(SELECT 1 FROM value_item_events e WHERE e.item_id=v.id AND e.type IN ('pause','resume','sold','retired'))`).Error; err != nil {
+		return nil, fmt.Errorf("anchor legacy value statuses: %w", err)
 	}
 	// Schema 14 permits one blueprint area to span multiple course units.
 	// AutoMigrate does not remove the old implicit unique index on SQLite.

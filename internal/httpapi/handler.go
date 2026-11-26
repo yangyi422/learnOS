@@ -18,6 +18,7 @@ import (
 )
 
 type Handler struct {
+	valueItems     *service.ValueItemService
 	media          *service.MediaService
 	recent         *service.WorkspaceRecentService
 	images         *service.LibraryImageService
@@ -73,6 +74,7 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 	var reviewService *service.MonthlyReviewService
 	var assetService *service.AssetService
 	var financeService *service.FinanceService
+	var valueItemService *service.ValueItemService
 	var lifeService *service.LifeService
 	var recordService *service.RecordService
 	var workspaceService *service.WorkspaceService
@@ -120,6 +122,8 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 			reviewService = value
 		case *service.AssetService:
 			assetService = value
+		case *service.ValueItemService:
+			valueItemService = value
 		case *service.FinanceService:
 			financeService = value
 		case *service.LifeService:
@@ -140,7 +144,7 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 			apiTokenService = value
 		}
 	}
-	return &Handler{recent: recentService, images: imageService, library: libraryService, reviews: reviewService, courses: courses, graph: graph, cognitive: cognitiveService, challenges: challengeService, misconceptions: misconceptionService, exploration: explorationService, curriculum: curriculumService, grounding: groundingService, backups: backupService, databaseHealth: databaseHealthService, export: exportService, consistency: consistencyService, domainInit: domainInitService, aiConfig: aiConfigurationService, nextLesson: nextLessonService, users: userService, projects: projectService, inbox: inboxService, life: lifeService, assets: assetService, finance: financeService, records: recordService, workspace: workspaceService, dailyFocus: dailyFocusService, toolStates: toolStateService, apiTokens: apiTokenService}
+	return &Handler{recent: recentService, images: imageService, library: libraryService, reviews: reviewService, courses: courses, graph: graph, cognitive: cognitiveService, challenges: challengeService, misconceptions: misconceptionService, exploration: explorationService, curriculum: curriculumService, grounding: groundingService, backups: backupService, databaseHealth: databaseHealthService, export: exportService, consistency: consistencyService, domainInit: domainInitService, aiConfig: aiConfigurationService, nextLesson: nextLessonService, users: userService, projects: projectService, inbox: inboxService, life: lifeService, assets: assetService, finance: financeService, valueItems: valueItemService, records: recordService, workspace: workspaceService, dailyFocus: dailyFocusService, toolStates: toolStateService, apiTokens: apiTokenService}
 }
 
 // AuthenticateAPIToken is the middleware hook for bearer credentials. It is a

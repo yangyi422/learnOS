@@ -47,6 +47,8 @@ test('显式重新汇总先预览和确认，保留心得与旧事实版本，�
  state.removed=true;await page.reload();await expect(page.getByText('原始来源已不可用，保留当时摘要。')).toBeVisible();await expect(page.locator('.review-sections section').first().getByRole('link')).toHaveCount(0)
 })
 test('月份切换跨年、未保存保护、无资产及进行中说明，来源链接正确',async({page})=>{
+ // This fixture's ongoing month is October; wall-clock changes must not age it out.
+ await page.clock.setFixedTime(new Date('2026-10-10T04:00:00Z'))
  await mock(page);await page.goto('/life/reviews?month=2025-12&life_view=goals');await page.getByLabel('这个月最值得记住的事情').fill('未保存')
  await month(page,'2026-01');await page.getByRole('button',{name:'继续填写',exact:true}).click();await expect(page.getByRole('dialog',{name:'未保存的回顾'})).toBeHidden();await expect(page.getByRole('heading',{name:'我的 2025 年 12 月'})).toBeVisible()
  await month(page,'2026-01');await page.getByRole('button',{name:'放弃修改',exact:true}).click();await expect(page.getByRole('heading',{name:'我的 2026 年 1 月'})).toBeVisible();await expect(page.getByLabel('这个月最值得记住的事情')).toHaveValue('');await expect(page.getByText('没有记录资产快照，不推算月末资产。')).toBeVisible()

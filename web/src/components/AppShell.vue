@@ -69,14 +69,16 @@ const homeNavigation = [
   { to: '/learn', label: '学习', icon: 'courses' as const },
   { to: '/projects', label: '项目', icon: 'projects' as const },
   { to: '/life', label: '生活', icon: 'life' as const },
+  { to: '/life/finance', label: '财务', icon: 'finance' as const },
   { to: '/inbox', label: '收集箱', icon: 'inbox' as const },
   { to: '/explore/library', label: '资料库', icon: 'courses' as const },
 ]
 const current = ref<User | null>(null)
-const baseNavigation: { to: string; label: string; icon: 'life' | 'home' | 'inbox' | 'courses' | 'projects' | 'explore' | 'settings' | 'users' }[] = [
+const baseNavigation: { to: string; label: string; icon: 'life' | 'finance' | 'home' | 'inbox' | 'courses' | 'projects' | 'explore' | 'settings' | 'users' }[] = [
   { to: '/', label: '工作台', icon: 'home' },
   { to: '/learn', label: '学习', icon: 'courses' },
   { to: '/life', label: '生活', icon: 'life' },
+  { to: '/life/finance', label: '财务', icon: 'finance' },
   { to: '/projects', label: '项目', icon: 'projects' },
   { to: '/inbox', label: '收集箱', icon: 'inbox' },
   { to: '/explore/library', label: '资料库', icon: 'courses' },
@@ -94,6 +96,7 @@ let focusAfterClose: 'button' | 'heading' = 'button'
 const activePath = computed(() => {
   if (route.path === '/learn') return '/learn'
   if (route.path.startsWith('/courses')) return '/learn'
+  if (route.path === '/life/finance' || route.path.startsWith('/life/finance/')) return '/life/finance'
   if (route.path.startsWith('/life')) return '/life'
   if (route.path.startsWith('/inbox')) return '/inbox'
   if (route.path.startsWith('/projects')) return '/projects'
@@ -188,6 +191,7 @@ watch(() => route.fullPath, () => {
 .home-topbar .mobile-menu-button { background: transparent; color: var(--home-ink); border-color: var(--home-edge); }
 @media (max-width: 1599px) { .home-account__name { display: none; } }
 @media (max-width: 1399px) { .home-header-actions :deep(.home-search) { width: 100px; } .home-topbar { gap: 16px; padding-inline: 28px; } .home-topnav > a { padding-inline: 10px; gap: 6px; } .home-account__name { display: none; } }
+@media (min-width: 1180px) and (max-width: 1279px) { .home-topnav { gap: 2px; } .home-topnav > a { padding-inline: 5px; gap: 4px; } }
 @media (max-width: 1179px) { .home-topnav { display: none; } .home-topbar .mobile-menu-button { display: grid; } .home-brand { margin-right: auto; } }
 @media (max-width: 700px) {
   .home-topbar { height: 68px; padding-inline: 16px; gap: 12px; }

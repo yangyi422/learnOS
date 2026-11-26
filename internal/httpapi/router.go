@@ -154,6 +154,13 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 		api.GET("/finance/assets/:id", handler.AssetGet)
 		api.PUT("/finance/assets/:id", handler.AssetSave)
 		api.DELETE("/finance/assets/:id", handler.AssetDelete)
+		api.GET("/value-items", handler.ListValueItems)
+		api.POST("/value-items", handler.SaveValueItem)
+		api.GET("/value-items/statistics", handler.ValueItemStatistics)
+		api.GET("/value-items/:id", handler.GetValueItem)
+		api.POST("/value-items/:id/lifecycle", handler.TransitionValueItem)
+		api.PUT("/value-items/:id", handler.SaveValueItem)
+		api.DELETE("/value-items/:id", handler.DeleteValueItem)
 		api.GET("/finance/ledgers", handler.FinanceLedgers)
 		api.POST("/finance/preview", handler.PreviewFinance)
 		api.POST("/finance/batches/:id/import", handler.ImportFinance)
@@ -291,5 +298,5 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 }
 
 func privateFinancePath(path string) bool {
-	return strings.HasPrefix(path, "/api/v1/library") || strings.HasPrefix(path, "/api/v1/life/reviews") || strings.HasPrefix(path, "/api/v1/finance/") || (strings.HasPrefix(path, "/api/v1/life/goals/") && strings.Contains(path, "/assets"))
+	return strings.HasPrefix(path, "/api/v1/value-items") || strings.HasPrefix(path, "/api/v1/library") || strings.HasPrefix(path, "/api/v1/life/reviews") || strings.HasPrefix(path, "/api/v1/finance/") || (strings.HasPrefix(path, "/api/v1/life/goals/") && strings.Contains(path, "/assets"))
 }

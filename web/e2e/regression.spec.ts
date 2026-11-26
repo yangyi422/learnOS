@@ -147,6 +147,9 @@ async function installAPIMocks(page: Page): Promise<MockState> {
     const method = request.method()
 
     if (path === '/api/v1/auth/me') return json(route, { data: { id: 1, username: 'test-admin', role: 'admin', status: 'active' } })
+    if (path === '/api/v1/finance/ledgers') return json(route, { data: [] })
+    if (path === '/api/v1/value-items') return json(route, { data: { items: [], total: 0, page: 1, page_size: 30 } })
+    if (path === '/api/v1/value-items/statistics') return json(route, { data: { active_count: 0, total_purchase_minor: '0', total_daily_cost_minor: '0', categories: [] } })
     if (path === '/api/v1/courses') return json(route, { data: courses })
     if (path === '/api/v1/workspace/home') return json(route, { data: {
       date: '2026-09-29', focus: { kind: 'learning', title: currentLesson.lesson.title, course_id: 1, course_name: courses[0].name, unit_title: currentLesson.unit.title, lesson_id: currentLesson.lesson.id, current_level: 'understand', cognitive_status: 'stable' },
@@ -451,6 +454,25 @@ test('移动端导航可以打开、关闭和切换页面', async ({ page }) => 
   await expect(pageHeading).toBeFocused()
   await expect(page.locator('.el-overlay')).toBeHidden()
   expect(await page.evaluate(() => document.body.classList.contains('el-popup-parent--hidden'))).toBe(false)
+})
+
+test('手机导航的财务入口可键盘访问，物品页选中财务', async ({ page }) => {
+  await installAPIMocks(page)
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.goto('/life')
+  await page.getByLabel('打开导航').click()
+  const drawer = page.locator('.mobile-nav-drawer')
+  const finance = drawer.getByRole('link', { name: '财务', exact: true })
+  await expect(finance).toHaveAttribute('href', '/life/finance')
+  await finance.focus(); await finance.press('Enter')
+  await expect(page.getByRole('heading', { name: '财务档案', exact: true })).toBeFocused()
+  await expect(drawer).toBeHidden()
+  await page.goto('/life/finance/value-items')
+  await page.getByLabel('打开导航').click()
+  await expect(finance).toHaveAttribute('aria-current', 'page')
+  await expect(drawer.locator('[aria-current=page]')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByLabel('打开导航')).toBeFocused()
 })
 
 test('同一知识节点在路径视图和列表视图中数据一致', async ({ page }) => {
@@ -832,13 +854,16 @@ test('导航使用语义链接并标记当前页面，键盘可完成切换', as
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.locator('.home-topbar')).toBeVisible()
   await expect(page.locator('.sidebar')).toHaveCount(0)
-  for (const [label, path] of [['学习', '/learn'], ['项目', '/projects'], ['生活', '/life'], ['收集箱', '/inbox'], ['资料库', '/explore/library']]) {
+  for (const [label, path] of [['学习', '/learn'], ['项目', '/projects'], ['生活', '/life'], ['财务', '/life/finance'], ['收集箱', '/inbox'], ['资料库', '/explore/library']]) {
     await navigation.getByRole('link', { name: label, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(path + '$'))
     await expect(navigation.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(navigation.locator('[aria-current=page]')).toHaveCount(1)
     await expect(page.locator('.sidebar')).toHaveCount(0)
   }
+  await page.goto('/life/finance/value-items')
+  await expect(navigation.getByRole('link', { name: '财务', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(navigation.getByRole('link', { name: '生活', exact: true })).not.toHaveAttribute('aria-current', 'page')
   await page.goto('/courses/1/learn')
   await expect(navigation.getByRole('link', { name: '学习', exact: true })).toHaveAttribute('aria-current', 'page')
 })

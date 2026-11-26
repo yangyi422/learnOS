@@ -6,7 +6,7 @@
 
 | 项 | 本机事实 / 使用方式 |
 | --- | --- |
-| 正常运行环境 | 本机 Windows 原生 `bin\learnos.exe`（`scripts\run-local.ps1`），数据为 `data\prod\learnos.db`；入口 `http://127.0.0.1:8080`，应以 `/health` 与实际资源为准 |
+| 正常运行环境 | 本机 Windows 原生 `bin\learnos.exe`（`scripts\run-local.ps1`），数据为 `.data\prod\learnos.db`（既有启动日志已核实；重启需显式传 `-DataDir .data\prod`）；入口 `http://127.0.0.1:8080`，应以 `/health` 与实际资源为准 |
 | Docker / WSL2 | 本机不安装 WSL2、不使用 Docker（Docker Desktop 依赖 WSL2 或 Hyper-V）；容器定义只服务云端 Linux |
 | 前端 | Vue 3 / Element Plus / Vite，沿用当前 lockfile，不额外装框架 |
 | Playwright 默认 | 自动启动 `127.0.0.1:4173` 的临时 Vite（可复用同地址已运行服务），不是已部署版本；测试完成后由 Playwright 回收其启动的服务 |
