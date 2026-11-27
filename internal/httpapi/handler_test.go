@@ -47,7 +47,6 @@ func newTestLearningAppWithProvider(t *testing.T, provider ai.AIProvider) testLe
 		&model.AssessmentChallenge{}, &model.ChallengeAttempt{}, &model.MisconceptionEvent{}, &model.MisconceptionPatternLink{},
 		&model.ExplorationDirection{}, &model.ExplorationQuestion{},
 		&model.CurriculumBlueprint{}, &model.CurriculumBlueprintUnit{}, &model.CurriculumBlueprintLesson{}, &model.CurriculumBlueprintRelation{}, &model.CurriculumDraft{},
-		&model.KnowledgeSource{}, &model.SourceEvidence{}, &model.GroundingLink{}, &model.SourceCredibilityAssessment{}, &model.GroundingReviewEvent{},
 		&model.ExplorationDirection{}, &model.ExplorationQuestion{}, &model.DomainInitializationDraft{},
 	); err != nil {
 		t.Fatalf("migrate test database: %v", err)

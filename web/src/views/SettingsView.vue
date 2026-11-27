@@ -376,7 +376,7 @@ function formatSize(size: number) { return size >= 1024 * 1024 ? `${(size / 1024
 function formatDate(value: string) { return new Date(value).toLocaleString('zh-CN', { hour12: false }) }
 function providerText(value: string) { return value === 'deepseek' ? 'DeepSeek' : value === 'mock' ? '本地模拟' : value }
 function environmentText(value: string) { return value === 'production' ? '生产环境' : value === 'development' ? '开发环境' : value }
-function timeoutText(value: string) { return ({ evaluation: '回答评价', challenge_generation: '迁移挑战生成', curriculum_draft: '课程草案生成', source_credibility: '来源可信度评价', domain_skeleton: '领域地图生成', domain_starter_blueprint: '起步蓝图生成', domain_initial_world: '初始课程生成' } as Record<string, string>)[value] ?? value }
+function timeoutText(value: string) { return ({ evaluation: '回答评价', challenge_generation: '迁移挑战生成', curriculum_draft: '课程草案生成', domain_skeleton: '领域地图生成', domain_starter_blueprint: '起步蓝图生成', domain_initial_world: '初始课程生成' } as Record<string, string>)[value] ?? value }
 onMounted(() => { void load(); void loadTokens() })
 
 /** 采集凭证：明文只在创建响应里出现一次，随后只保留前缀。 */

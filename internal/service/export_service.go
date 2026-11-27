@@ -53,10 +53,6 @@ type ExportSnapshot struct {
 	BlueprintUnits        []model.CurriculumBlueprintUnit     `json:"curriculum_blueprint_units"`
 	BlueprintLessons      []model.CurriculumBlueprintLesson   `json:"curriculum_blueprint_lessons"`
 	BlueprintRelations    []model.CurriculumBlueprintRelation `json:"curriculum_blueprint_relations"`
-	Sources               []model.KnowledgeSource             `json:"sources"`
-	Evidence              []model.SourceEvidence              `json:"source_evidence"`
-	GroundingLinks        []model.GroundingLink               `json:"grounding_links"`
-	Credibility           []model.SourceCredibilityAssessment `json:"source_credibility_assessments"`
 	DomainDrafts          []model.DomainInitializationDraft   `json:"domain_initialization_drafts"`
 	Projects              []model.Project                     `json:"projects"`
 	ProjectTasks          []model.ProjectTask                 `json:"project_tasks"`
@@ -90,7 +86,7 @@ func (s *ExportService) Snapshot(ctx context.Context) (*ExportSnapshot, error) {
 		{&snapshot.MisconceptionEvents, "misconception events"}, {&snapshot.Challenges, "challenges"}, {&snapshot.ChallengeAttempts, "challenge attempts"},
 		{&snapshot.ExplorationDirections, "exploration directions"}, {&snapshot.ExplorationQuestions, "exploration questions"}, {&snapshot.Blueprints, "blueprints"},
 		{&snapshot.BlueprintUnits, "blueprint units"}, {&snapshot.BlueprintLessons, "blueprint lessons"}, {&snapshot.BlueprintRelations, "blueprint relations"},
-		{&snapshot.Sources, "sources"}, {&snapshot.Evidence, "source evidence"}, {&snapshot.GroundingLinks, "grounding links"}, {&snapshot.Credibility, "credibility"}, {&snapshot.DomainDrafts, "domain initialization drafts"},
+		{&snapshot.DomainDrafts, "domain initialization drafts"},
 		{&snapshot.Projects, "projects"}, {&snapshot.ProjectTasks, "project tasks"}, {&snapshot.InboxItems, "inbox items"}, {&snapshot.Records, "lightweight records"},
 	}
 	for _, query := range queries {
@@ -117,7 +113,7 @@ func (s *ExportService) Markdown(ctx context.Context) ([]byte, error) {
 	var out strings.Builder
 	out.WriteString("# LearnOS 数据导出\n\n")
 	fmt.Fprintf(&out, "导出时间：%s\n\n", snapshot.ExportedAt.Format(time.RFC3339))
-	out.WriteString("本文件由 LearnOS 生成，记录生活档案、长期目标及历史、收集箱、项目任务、课程结构、学习记录、认知状态、误区、挑战、探索问题和来源关联。\n\n")
+	out.WriteString("本文件由 LearnOS 生成，记录生活档案、长期目标及历史、收集箱、项目任务、课程结构、学习记录、认知状态、误区、挑战和探索问题。\n\n")
 	out.WriteString("## 月度生活回顾\n\n")
 	out.WriteString("\n## 我的资料库\n\n")
 	for _, collection := range snapshot.LibraryCollections {
@@ -251,10 +247,6 @@ func (s *ExportService) Markdown(ctx context.Context) ([]byte, error) {
 	out.WriteString("\n## 探索问题\n\n")
 	for _, item := range snapshot.ExplorationQuestions {
 		fmt.Fprintf(&out, "- %s（%s）\n  - %s\n", item.Question, item.Status, item.WhyThisQuestion)
-	}
-	out.WriteString("\n## 来源与 Grounding\n\n")
-	for _, source := range snapshot.Sources {
-		fmt.Fprintf(&out, "- %s（%s）\n", source.Title, source.SourceType)
 	}
 	out.WriteString("\n## 领域初始化草案\n\n")
 	for _, draft := range snapshot.DomainDrafts {

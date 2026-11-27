@@ -1,5 +1,17 @@
 # LearnOS Roadmap
 
+## 全站玻璃质感与页面细节精修（2026-11-27）
+
+- [x] 修复全站表单控件（输入框/选择框/多行输入）仅底部有细线的问题，收敛为 1px 全周内描边（`--control-border` / `--control-border-hover`）并提升底膜清晰度；清除重复叠加的 `--material-surface-inset` 阴影，校准浅/深双主题玻璃膜层、上沿接光与单组阴影层级，并移除 `workspace-theme.css` / `styles.css` 残留的 `.sidebar*` / `.workspace-topbar*` 死样式。
+- [x] 优化局部组件工艺：首页「今日焦点」移除重复任务状态标签并改用排版分隔符 `·` 展示元信息；知识结构页补充「收起/展开」胶囊按钮样式与主题感知连线箭头；学习页调整底部按钮主次（「发送」为主操作、未达标时「跳过并进入下一课」降为次按钮）、引导问题聚焦块与折叠栏对齐；课程覆盖统计改为圆角玻璃 KPI 条，探索卡片底部操作区统一留白。
+- [x] 同步更新 [design.md](../design.md)（移除过期 WebGL/Spotlight/折射描述并对齐当前材质参数），通过前端类型检查、78 项单元测试、隔离构建、70 项以上 Playwright E2E 回归及双主题实图复核，并重新构建部署本机 `8080` 服务。
+
+## 仓库瘦身与死代码清理（2026-11-27）
+
+- [x] 清理本机残留产物：删除 40 个 `.dsh-ops-update-*.lock` 空锁文件、`.tmp/` 下历史编译与截图残留、`design/`、`desktop/portable/` 等，释放约 1.6 GB 磁盘空间；移除废弃的 `scripts/deploy-local.ps1`、`docs/prompts/`、`docs/design-history/` 及 14 份已被 `design.md` / `PROJECTS.md` 取代的过期视觉与阶段文档，并同步修复引用链接。
+- [x] 移除前端零引用的 Phase 9 Grounding 死代码（`grounding_service`、`grounding_repository`、16 个 `/sources*` / `/grounding/*` 路由、前端 `api/grounding.ts` / `types/grounding.ts` 与 `.grounding-*` 样式）；保留课程与蓝图既有 `GroundingStatus` 字段且不删除 SQLite 历史表，兼容现有 `.data/prod/learnos.db`。
+- [x] 移除前端 WebGL2 引擎（`visual-engine/`）、3 个视觉实验室视图、`EffectsPilotBar`、`MotionReveal`/`SoftReveal` 试点包装及 9 个实验室 E2E（保留纯 CSS `HomeLightField` 与 `motion/tokens.css` 基础时序变量）。
+
 ## 物品价值 Phase 2（2026-11-24）
 
 - [x] 独立详情、复用编辑表单、可选预计整数年限、有效使用进度、未来对比与真实公式曲线；保留首页布局，补充统计规则 Tooltip。

@@ -138,5 +138,4 @@ bash deploy/deploy.sh --no-verify && curl -fsS http://127.0.0.1:8888/health
 | `scripts/dev-env.ps1` | Windows 本机环境（Go 1.27、zig cgo、缓存、npm、Chrome） |
 | `scripts/run-local.ps1` | 本机原生入口：构建并运行 `bin\learnos.exe`（自检 health/首页资源/401） |
 | `scripts/verify-local.ps1` | 本地验证（Go/前端/可选 E2E） |
-| `scripts/deploy-local.ps1` | 备用：Windows → WSL 部署入口（本机不再有 WSL 时不可用） |
 | `deploy/deploy.sh` | 云端 Linux 部署脚本 |

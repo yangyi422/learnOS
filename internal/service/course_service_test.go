@@ -46,7 +46,6 @@ func newServiceTestFixture(t *testing.T, provider *fakeProvider) serviceTestFixt
 		&model.MasteryRecord{}, &model.Misconception{}, &model.AIEvaluationRun{}, &model.CognitiveState{}, &model.CognitiveEvidence{}, &model.CognitiveStateEvent{},
 		&model.AssessmentChallenge{}, &model.ChallengeAttempt{}, &model.MisconceptionEvent{}, &model.MisconceptionPatternLink{},
 		&model.CurriculumBlueprint{}, &model.CurriculumBlueprintUnit{}, &model.CurriculumBlueprintLesson{}, &model.CurriculumBlueprintRelation{}, &model.CurriculumDraft{},
-		&model.KnowledgeSource{}, &model.SourceEvidence{}, &model.GroundingLink{}, &model.SourceCredibilityAssessment{}, &model.GroundingReviewEvent{},
 		&model.ExplorationDirection{}, &model.ExplorationQuestion{}, &model.DomainInitializationDraft{},
 	); err != nil {
 		t.Fatalf("migrate test database: %v", err)
@@ -79,23 +78,11 @@ func TestDeleteCourseRemovesCourseGraphAndKeepsSharedSources(t *testing.T) {
 	}
 	turn := model.LearningTurn{CourseID: fixture.course.ID, UnitID: *fixture.course.CurrentUnitID, LessonID: fixture.lesson.ID, Question: "问题", UserAnswer: "回答", Result: "mostly_correct"}
 	mastery := model.MasteryRecord{CourseID: fixture.course.ID, LessonID: fixture.lesson.ID, MasteryScore: 0.5}
-	source := model.KnowledgeSource{Title: "共享来源", SourceType: model.KnowledgeSourceTypeTextbook}
-	evidence := model.SourceEvidence{SourceID: 1, EvidenceType: model.SourceEvidenceTypeSummary, Summary: "摘要"}
 	if err := fixture.db.Create(&turn).Error; err != nil {
 		t.Fatalf("create learning turn: %v", err)
 	}
 	if err := fixture.db.Create(&mastery).Error; err != nil {
 		t.Fatalf("create mastery record: %v", err)
-	}
-	if err := fixture.db.Create(&source).Error; err != nil {
-		t.Fatalf("create source: %v", err)
-	}
-	evidence.SourceID = source.ID
-	if err := fixture.db.Create(&evidence).Error; err != nil {
-		t.Fatalf("create source evidence: %v", err)
-	}
-	if err := fixture.db.Create(&model.GroundingLink{EvidenceID: evidence.ID, TargetType: model.GroundingTargetLesson, TargetID: fixture.lesson.ID, Relation: model.GroundingRelationSupports, Strength: model.GroundingStrengthModerate, Status: model.GroundingLinkStatusReviewed, CreatedBy: model.GroundingCreatedByManual}).Error; err != nil {
-		t.Fatalf("create grounding link: %v", err)
 	}
 	if err := fixture.db.Create(&model.ExplorationDirection{CourseID: fixture.course.ID, TargetCourseID: otherCourse.ID, TargetLessonID: 1, DirectionType: model.ExplorationDirectionCrossDomain, Title: "方向", WhyWorthExploring: "原因"}).Error; err != nil {
 		t.Fatalf("create exploration direction: %v", err)
@@ -116,15 +103,12 @@ func TestDeleteCourseRemovesCourseGraphAndKeepsSharedSources(t *testing.T) {
 	}{
 		{"course units", &model.CourseUnit{}}, {"lessons", &model.Lesson{}}, {"lesson relations", &model.LessonRelation{}},
 		{"learning turns", &model.LearningTurn{}}, {"mastery records", &model.MasteryRecord{}}, {"blueprints", &model.CurriculumBlueprint{}},
-		{"grounding links", &model.GroundingLink{}}, {"exploration directions", &model.ExplorationDirection{}}, {"domain drafts", &model.DomainInitializationDraft{}},
+		{"exploration directions", &model.ExplorationDirection{}}, {"domain drafts", &model.DomainInitializationDraft{}},
 	} {
 		var count int64
 		query := fixture.db.Model(item.model).Where("course_id = ?", fixture.course.ID)
 		if item.name == "blueprints" {
 			query = fixture.db.Model(item.model).Where("course_id = ?", fixture.course.ID)
-		}
-		if item.name == "grounding links" {
-			query = fixture.db.Model(item.model).Where("target_type = ? AND target_id = ?", model.GroundingTargetLesson, fixture.lesson.ID)
 		}
 		if item.name == "domain drafts" {
 			query = fixture.db.Model(item.model).Where("applied_course_id = ?", fixture.course.ID)
@@ -138,10 +122,6 @@ func TestDeleteCourseRemovesCourseGraphAndKeepsSharedSources(t *testing.T) {
 		if count != 0 {
 			t.Fatalf("deleted course left %s: %d", item.name, count)
 		}
-	}
-	var sourceCount int64
-	if err := fixture.db.Model(&model.KnowledgeSource{}).Count(&sourceCount).Error; err != nil || sourceCount != 1 {
-		t.Fatalf("shared source was deleted: count=%d err=%v", sourceCount, err)
 	}
 	var remainingCourses int64
 	if err := fixture.db.Model(&model.Course{}).Count(&remainingCourses).Error; err != nil || remainingCourses != 2 {

@@ -109,9 +109,8 @@
       <div ref="focusCluster" class="focus-cluster" :style="focusClusterStyle">
       <div ref="focusFrame" class="focus-card-frame">
         <DailyFocusCard
-          v-fx-spotlight="homeActive ? pilotSettings.home.intensity : undefined"
           class="daily-focus-card glass-tier"
-          :class="{ 'is-empty': focusEmpty, 'glass-refract': homeRefraction }"
+          :class="{ 'is-empty': focusEmpty }"
           :style="focusCardStyle"
           :scene="scene"
           :date="currentDate"
@@ -216,7 +215,6 @@
       @conflict="load"
     />
     <QuickCaptureDialog v-model="captureOpen" @created="captured" />
-    <EffectsPilotBar page="home" />
   </PageShell>
 </template>
 
@@ -228,9 +226,6 @@ import { subscribeTaskChanges } from '@/task-changes'
 import { currentUser } from '@/api/auth'
 import { readWorkspaceContext, saveWorkspaceContext, type WorkspaceContext } from '@/workspace-context'
 import PageShell from '@/components/PageShell.vue'
-import EffectsPilotBar from '@/components/effects/EffectsPilotBar.vue'
-import { usePilot } from '@/effects/pilot'
-import { fxSpotlight } from '@/effects/spotlight'
 import WorkspaceIcon from '@/components/WorkspaceIcon.vue'
 import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -248,8 +243,6 @@ import { safeExternalLink } from '@/utils/externalLinks'
 import { domainLabel } from '@/api/life'
 
 const router = useRouter()
-const { homeActive, homeRefraction, settings: pilotSettings } = usePilot()
-const vFxSpotlight = fxSpotlight
 const scene = ref<WorkspaceContext>('all')
 const currentDate = ref(localDate())
 const loadedRequestDate = ref('')
@@ -924,9 +917,6 @@ a.continue-focus__link:focus-visible { outline: 2px solid var(--home-link); outl
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
-/* Keep the admin-only effect opt-in; the default material never adds a hotspot.
-   The existing WebGL refraction pass remains dark-only and uses .focus-card. */
-:root[data-theme='light'] .glass-tier.fx-spotlight::after { background: none; }
 .focus-card:focus-within, .home-section:focus-within {
   border-color: var(--home-surface-edge-focus);
 }

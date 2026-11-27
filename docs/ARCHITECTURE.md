@@ -51,7 +51,7 @@ SQLite
 
 Inbox 使用 `InboxItem.UserID` 隔离。转换服务先校验原项仍处于 inbox，再在同一 SQLite 事务内条件更新处理状态、创建所属用户的 active 项目任务并写入目标 ID。任何一步失败都会回滚；条件更新保证同一项不能被重复转换。新增 Inbox 表通过启动前备份与 `AutoMigrate` 一起迁移，JSON/Markdown 导出读取 Inbox 记录。
 
-前端显示主题由 `web/src/theme.ts` 管理，浏览器本地保存跟随系统、浅色或深色偏好，`workspace-theme.css` 将统一视觉变量映射到应用与 Element Plus。主题偏好不进入后端数据；设计基线见 [WORKSPACE_VISUAL.md](WORKSPACE_VISUAL.md)。
+前端显示主题由 `web/src/theme.ts` 管理，浏览器本地保存跟随系统、浅色或深色偏好，`workspace-theme.css` 将统一视觉变量映射到应用与 Element Plus。主题偏好不进入后端数据；设计基线见 [design.md](../design.md)。
 
 ## 当前阶段
 

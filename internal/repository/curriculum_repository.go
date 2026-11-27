@@ -170,7 +170,7 @@ func (r *CurriculumRepository) ListCourseLessons(ctx context.Context, courseID u
 func (r *CurriculumRepository) FindCourseLesson(ctx context.Context, id uint) (*model.Lesson, error) {
 	var lesson model.Lesson
 	if err := r.db.WithContext(ctx).First(&lesson, id).Error; err != nil {
-		return nil, fmt.Errorf("find course lesson for grounding: %w", err)
+		return nil, fmt.Errorf("find course lesson for curriculum: %w", err)
 	}
 	return &lesson, nil
 }

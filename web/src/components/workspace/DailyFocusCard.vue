@@ -159,7 +159,6 @@ function dueLabel(dueDate: string) {
 function metaItems(focus: DailyFocusView) {
   const items: string[] = []
   if (focus.project_title) items.push(focus.project_title)
-  if (focus.state === 'ok' || focus.state === 'completed') items.push(taskStatusLabel(focus.task_status))
   if (focus.state === 'ok' && focus.priority === 'high') items.push('高优先级')
   if (focus.due_date) items.push(dueLabel(focus.due_date))
   if (focus.plan_date && focus.plan_date !== props.date) items.push(`计划 ${formatDateLabel(focus.plan_date)}`)
@@ -181,7 +180,7 @@ function emptySlotCopy(context: DailyFocusContext) {
 .daily-focus-slot + .daily-focus-slot { padding-top: 18px; border-top: 1px solid var(--home-edge); }
 .daily-focus-slot__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .daily-focus-context { color: var(--home-secondary); font-size: 13px; font-weight: 600; letter-spacing: .04em; }
-.daily-focus-state { border: 1px solid var(--home-edge); border-radius: 999px; padding: 2px 10px; background: var(--home-tint); color: var(--home-secondary); font-size: 12px; line-height: 1.6; }
+.daily-focus-state { border: 1px solid var(--home-edge); border-radius: 999px; padding: 1px 9px; background: var(--home-tint); color: var(--home-secondary); font-size: 11.5px; font-weight: 500; line-height: 1.6; }
 .daily-focus-state.is-done { color: var(--color-success, var(--home-link)); }
 .daily-focus-state.is-invalid { color: var(--color-warning); }
 .daily-focus-state.is-empty { color: var(--home-muted); background: transparent; }
@@ -191,12 +190,13 @@ a.daily-focus-title { text-underline-offset: 4px; }
 a.daily-focus-title:hover { color: var(--home-link); text-decoration: underline; }
 a.daily-focus-title:focus-visible { outline: 2px solid var(--home-link); outline-offset: 4px; }
 .daily-focus-title.is-muted { color: var(--home-secondary); font-size: 28px; }
-.daily-focus-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0; color: var(--home-muted); font-size: 13px; line-height: 1.7; }
-.daily-focus-meta span { border: 1px solid var(--home-edge); border-radius: 999px; padding: 2px 10px; background: var(--home-tint); }
+.daily-focus-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--home-muted); font-size: 13px; line-height: 1.6; }
+.daily-focus-meta span { display: inline-flex; align-items: center; padding: 0; border: 0; background: transparent; }
+.daily-focus-meta span + span::before { content: '·'; margin-right: 8px; opacity: .5; }
 .daily-focus-reason { margin: 0; font-size: 14px; line-height: 1.75; color: var(--home-secondary); overflow-wrap: anywhere; }
 .daily-focus-reason.is-invalid { color: var(--color-warning); }
 .daily-focus-reason.is-done { color: var(--home-secondary); }
-.daily-focus-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.daily-focus-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 4px; }
 .focus-action { min-height: 36px; padding: 6px 16px; border: 1px solid var(--home-edge); border-radius: 999px; background: var(--home-tint); color: var(--home-ink); font: inherit; font-size: 13px; line-height: 1.5; cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease; }
 .focus-action:hover:not(:disabled) { border-color: var(--home-reflection); color: var(--home-link); }
 .focus-action:focus-visible { outline: 2px solid var(--home-link); outline-offset: 3px; }

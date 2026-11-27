@@ -20,20 +20,6 @@ import InboxView from '@/views/InboxView.vue'
 import { currentUser } from '@/api/auth'
 import { APIRequestError } from '@/api/http'
 
-// Development-only experiments: not registered in production builds.
-const labRoutes: RouteRecordRaw[] = import.meta.env.DEV
-  ? [
-      { path: '/lab/webgl', component: () => import('@/views/VisualLabView.vue'), meta: { title: 'WebGL Visual Lab', requiresAdmin: true } },
-      { path: '/lab/timeline', component: () => import('@/views/TimelineVisualLabView.vue'), meta: { title: 'Timeline Visual Lab', requiresAdmin: true } },
-    ]
-  : []
-
-// Admin tools ship with normal builds. The view stays a lazy chunk so ordinary
-// business pages never download the effects gallery or its CSS.
-const adminRoutes: RouteRecordRaw[] = [
-  { path: '/admin/visual-effects', component: () => import('@/views/EffectsLabView.vue'), meta: { title: 'Visual Effects Lab', requiresAdmin: true } },
-]
-
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -92,8 +78,6 @@ const router = createRouter({
  { path: '/explore/library/:collection', component: LibraryCollectionView, meta: { title: '资料专题' } },
  { path: '/explore/library/:collection/pages/:page', component: LibraryCollectionView, meta: { title: '资料页面' } },
  { path: '/explore', component: ExplorationView, meta: { title: '探索' } },
-    ...labRoutes,
-    ...adminRoutes,
   ],
 })
 

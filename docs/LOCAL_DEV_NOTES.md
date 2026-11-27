@@ -54,8 +54,6 @@ npm run test:e2e -- e2e/projects.spec.ts e2e/library.spec.ts
 npm run test:e2e -- e2e/workspace.spec.ts e2e/daily-focus.spec.ts e2e/planning.spec.ts
 # 共享组件/主题改动：
 npm run test:e2e -- e2e/ui-foundation.spec.ts e2e/regression.spec.ts
-# Ambient / refraction / 动效相关改动：
-npm run test:e2e -- e2e/home-ambient.spec.ts e2e/glass-refraction.spec.ts
 ```
 
 `ui-foundation` 已检查首页、学习、项目、收集箱、生活、资料库/阅读等核心路由的宽度、基线与溢出；`regression` 已有双主题/自定义色系及多断点巡检与截图。局部页面还需自行以现有 fixture 采集目标页 light/dark × 桌面/手机的前后图；缺覆盖才在原 spec 中补最小 case，不另建测试平台。

@@ -14,6 +14,8 @@
   --color-text-muted: #666676; /* accessible on hover/selected surfaces too */
   --color-border: #e5e5ee;
   --color-border-strong: #8c8c9c;
+  --control-border: rgba(28, 50, 82, .16);
+  --control-border-hover: rgba(28, 50, 82, .30);
   --color-focus: #494bcb;
   --color-link: #494bcb;
   --button-semantic-text: #ffffff;
@@ -43,6 +45,8 @@
   --color-text-muted: var(--color-ash-lilac);
   --color-border: rgba(255,255,255,.10);
   --color-border-strong: #85808c;
+  --control-border: rgba(176, 154, 235, .20);
+  --control-border-hover: rgba(196, 178, 245, .34);
   --color-accent: var(--color-ultraviolet-core);
   --color-accent-hover: #6332e8;
   --color-accent-soft: #251540;
@@ -186,82 +190,8 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
   background: var(--color-canvas);
   box-shadow: var(--workspace-shadow);
 }
-.sidebar {
-  display: flex; flex-direction: column; position: sticky;
-  z-index: 30;
-  align-items: center;
-  width: 224px;
-  flex: 0 0 224px;
-  height: 100vh;
-  top: 0;
-  padding: 24px 16px 16px;
-  border: 0;
-  border-right: 1px solid var(--color-border);
-  border-radius: 0;
-  background: var(--sidebar-bg);
-  color: var(--text-secondary);
-  box-shadow: var(--workspace-shadow);
-}
 .nav-menu { display: grid; gap: var(--space-2); border: 0; background: transparent; }
 .nav-link { text-decoration: none; color: var(--text-secondary); font-size: 14px; font-weight: 500; }
-.brand { display: flex; align-items: center; gap: 12px; justify-content: flex-start; width: 100%; padding: 0 8px 24px; text-decoration: none; }
-.brand .brand-mark {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  margin-top: 0;
-  border: 1px solid var(--border-default);
-  border-radius: 12px;
-  background: var(--bg-surface);
-  color: var(--color-primary);
-  font-size: 21px;
-  font-weight: 780;
-  letter-spacing: normal;
-  box-shadow: none;
-}
-.sidebar .nav-menu { width: 100%; gap: 7px; }
-.sidebar .nav-link,
-.sidebar-logout {
-  display: flex;
-  width: 100%;
-  height: 44px;
-  align-items: center;
-  gap: 12px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-.sidebar .nav-link svg,
-.sidebar-logout svg { width: 20px; height: 20px; }
-.sidebar .nav-link:hover,
-.sidebar-logout:hover { background: var(--bg-surface); color: var(--text-primary); }
-.sidebar .nav-link[aria-current='page'] { background: var(--sidebar-active); color: var(--color-primary); font-weight: 600; }
-.sidebar .nav-link { position: relative; }
-.sidebar .nav-link[aria-current='page']::before { position: absolute; top: 12px; bottom: 12px; left: 0; width: 2px; border-radius: 2px; background: var(--color-cyan); content: ''; }
-.sidebar-footer { margin-top: auto; display: grid; justify-items: center; width: 100%; padding: 12px 0 0; border-top: 1px solid var(--border-default); }
-.workspace-topbar {
-  backdrop-filter: blur(8px);
-  position: sticky;
-  z-index: 25;
-  top: 0;
-  display: flex;
-  height: 56px;
-  align-items: center;
-  gap: 14px;
-  padding: 0 var(--page-gutter);
-  border-bottom: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: var(--surface-glass);
-}
-.workspace-topbar__identity { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-tertiary); font-size: var(--font-meta); }
-.workspace-topbar__brand { color: var(--text-secondary); font-weight: 750; letter-spacing: .04em; }
-.workspace-topbar__separator { opacity: .5; }
-.workspace-topbar__location { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-topbar__spacer { flex: 1; }
 .mobile-menu-button { display: none; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid var(--border-default); border-radius: 9px; background: var(--bg-surface); color: var(--text-primary); cursor: pointer; }
 .mobile-menu-button svg { width: 20px; height: 20px; }
 /* 宽页宽度由 --width-wide 决定（见 PageShell），不再依赖根元素 gutter：
@@ -300,7 +230,8 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 }
 .el-input__wrapper,
 .el-select__wrapper,
-.el-textarea__inner { background: var(--bg-surface); color: var(--text-primary); border-radius: var(--radius-control); box-shadow: 0 1px 0 var(--color-border-strong); }
+.el-textarea__inner { background: var(--bg-surface); color: var(--text-primary); border-radius: var(--radius-control); box-shadow: 0 0 0 1px var(--control-border) inset; transition: box-shadow 150ms ease, background-color 150ms ease; }
+:where(.el-input__wrapper, .el-select__wrapper, .el-textarea__inner):hover { box-shadow: 0 0 0 1px var(--control-border-hover) inset; }
 .app-shell .el-input__inner,
 .app-shell .el-textarea__inner { color: var(--text-primary); }
 .app-shell .el-tag { background: var(--bg-subtle); border-color: var(--border-default); color: var(--text-secondary); }
@@ -325,7 +256,6 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 :root[data-theme='dark'] .question-box,
 :root[data-theme='dark'] .evaluation-loading-card,
 :root[data-theme='dark'] .cognitive-stat-grid > div,
-:root[data-theme='dark'] .grounding-summary-grid > span,
 :root[data-theme='dark'] .feedback-metrics > div,
 :root[data-theme='dark'] .feedback-understanding,
 :root[data-theme='dark'] .graph-stats > div,
@@ -336,7 +266,6 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 :root[data-theme='dark'] .knowledge-map-canvas,
 :root[data-theme='dark'] .knowledge-flow-node,
 :root[data-theme='dark'] .knowledge-tree-node,
-:root[data-theme='dark'] .coverage-summary__lead,
 :root[data-theme='dark'] .answer-editor .el-textarea__inner { background: var(--bg-surface) !important; border-color: var(--border-default); color: var(--text-primary); }
 :root[data-theme='dark'] .current-focus { background: var(--color-surface-subtle); border-color: var(--border-default); }
 :root[data-theme='dark'] .hero-panel { background: var(--bg-surface); border: 1px solid var(--border-default); }
@@ -353,13 +282,10 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 :root[data-theme='dark'] .knowledge-tree-node.is-blueprint { background: var(--bg-subtle) !important; }
 :root[data-theme='dark'] .question-box p,
 :root[data-theme='dark'] .cognitive-stat-grid strong,
-:root[data-theme='dark'] .grounding-summary-grid strong,
 :root[data-theme='dark'] .knowledge-breadcrumb strong,
 :root[data-theme='dark'] .history-item__question { color: var(--text-primary); }
 :root[data-theme='dark'] .recent-change p,
 :root[data-theme='dark'] .knowledge-breadcrumb,
-:root[data-theme='dark'] .grounding-drawer__summary,
-:root[data-theme='dark'] .grounding-detail-item p,
 :root[data-theme='dark'] .feedback-understanding p,
 :root[data-theme='dark'] .feedback-section p,
 :root[data-theme='dark'] .feedback-section li,
@@ -378,14 +304,10 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 :root[data-theme='dark'] .status-tag--exploration,
 :root[data-theme='dark'] .status-tag--neutral,
 :root[data-theme='dark'] .status-tag--danger { --el-tag-border-color: var(--border-default); --el-tag-text-color: var(--text-primary); }
-:root[data-theme='dark'] .discovery-card .exploration-actions { margin-top: 16px; min-width: 0; }
 
 @media (max-width: 820px) {
   .app-shell { gap: 0; padding: 0; }
   .app-content { min-height: 100vh; border-radius: 0; }
-  .sidebar { display: none; }
-  .workspace-topbar { top: 0; height: 56px; padding: 0 var(--page-gutter); border-radius: 0; }
-  .workspace-topbar__brand, .workspace-topbar__separator { display: none; }
   .mobile-menu-button { display: grid; }
   .mobile-nav-drawer .nav-menu { display: grid; gap: 5px; }
   .mobile-nav-drawer .nav-link { display: flex; align-items: center; gap: 12px; color: var(--text-secondary); }
@@ -395,7 +317,6 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 @media (max-width: 520px) {
   .app-shell { padding: 0; }
   .app-content { min-height: 100vh; }
-  .workspace-topbar { top: 0; padding: 0 var(--page-gutter); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
@@ -434,10 +355,6 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 
 @media (max-width: 1279px) {
  :root { --page-gutter: 24px; --sidebar-width: 64px; }
-  .sidebar { width: 64px; flex-basis: 64px; padding-inline: 8px; }
-  .sidebar .brand { padding-inline: 4px; }
-  .sidebar .nav-link { justify-content: center; padding-inline: 0; }
-  .sidebar .nav-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 }
 @media (max-width: 820px) {
  :root { --sidebar-width: 0px; --page-gutter: 16px; --page-padding-top: 24px; }
@@ -605,18 +522,18 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
    the `--home-surface-*` names stay as aliases so component CSS is untouched. */
 :root[data-theme] .app-shell--home {
   --material-mist-radius: var(--radius-surface);
-  --material-mist-film: rgba(250,252,255,.30);
-  --material-mist-tail: rgba(244,249,255,.14);
-  --material-mist-sheen: rgba(255,255,255,.12);
-  --material-mist-edge: rgba(74,96,122,.07);
-  --material-mist-edge-hover: rgba(74,96,122,.10);
+  --material-mist-film: rgba(255, 255, 255, .64);
+  --material-mist-tail: rgba(247, 250, 255, .44);
+  --material-mist-sheen: rgba(255, 255, 255, .34);
+  --material-mist-edge: rgba(28, 50, 82, .085);
+  --material-mist-edge-hover: rgba(28, 50, 82, .14);
   --material-mist-edge-focus: rgba(74,96,122,.30);
   /* 玻璃边缘：上沿接光的高光 + 极淡内圈，比加粗描边更接近真实玻璃 */
-  --material-mist-rim: inset 0 1px 0 rgba(255,255,255,.72), inset 0 0 0 1px rgba(255,255,255,.34);
-  --material-mist-rim-hover: inset 0 1px 0 rgba(255,255,255,.86), inset 0 0 0 1px rgba(255,255,255,.44);
+  --material-mist-rim: inset 0 1px 0 rgba(255, 255, 255, .90), inset 0 0 0 1px rgba(255, 255, 255, .44);
+  --material-mist-rim-hover: inset 0 1px 0 rgba(255, 255, 255, .96), inset 0 0 0 1px rgba(255, 255, 255, .56);
   /* 玻璃靠“落影 + 上沿接光”立起来，而不是靠描边 */
-  --material-mist-shadow: 0 10px 26px -18px rgba(40,64,90,.22), 0 2px 6px -4px rgba(40,64,90,.10);
-  --material-mist-shadow-hover: 0 14px 32px -18px rgba(40,64,90,.28), 0 3px 8px -4px rgba(40,64,90,.12);
+  --material-mist-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 26px -16px rgba(25, 48, 84, .15);
+  --material-mist-shadow-hover: 0 2px 4px rgba(15, 23, 42, .05), 0 14px 32px -16px rgba(25, 48, 84, .21);
   --material-mist-filter: blur(8px) saturate(1.03);
   --material-mist-feather: 22px;
   --material-mist-fallback: rgba(246,250,254,.88);
@@ -639,32 +556,32 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
   --home-label-size: 14px;
   --home-label-tracking: .04em;
   --home-label-color: var(--home-secondary);
-  --home-control-fill: rgba(250,252,255,.32);
-  --home-control-hover: rgba(250,252,255,.46);
-  --home-control-edge: rgba(74,96,122,.10);
-  --home-control-edge-hover: rgba(74,96,122,.18);
+  --home-control-fill: rgba(255, 255, 255, .56);
+  --home-control-hover: rgba(255, 255, 255, .78);
+  --home-control-edge: rgba(28, 50, 82, .11);
+  --home-control-edge-hover: rgba(28, 50, 82, .20);
   --home-control-shadow: 0 2px 8px -7px rgba(40,64,90,.08);
   --home-control-filter: var(--home-surface-filter);
   --home-control-selected: var(--home-tint);
 }
 /* 首页不再覆写画布与光场：画布、光场、顶栏膜已全站统一（见本文件上半段的 --home-* 基准）。 */
 :root[data-theme='dark'] .app-shell--home {
-  --home-surface-film: rgba(22,15,43,.46);
-  --home-surface-tail: rgba(16,10,35,.30);
-  --home-surface-sheen: rgba(193,172,232,.055);
-  --home-surface-edge: rgba(167,142,225,.10);
-  --home-surface-edge-hover: rgba(167,142,225,.18);
-  --home-surface-rim: inset 0 1px 0 rgba(214,198,255,.14), inset 0 0 0 1px rgba(214,198,255,.06);
-  --home-surface-rim-hover: inset 0 1px 0 rgba(214,198,255,.20), inset 0 0 0 1px rgba(214,198,255,.10);
+  --home-surface-film: rgba(34, 24, 62, .62);
+  --home-surface-tail: rgba(21, 14, 42, .48);
+  --home-surface-sheen: rgba(206, 188, 245, .07);
+  --home-surface-edge: rgba(176, 154, 235, .14);
+  --home-surface-edge-hover: rgba(176, 154, 235, .24);
+  --home-surface-rim: inset 0 1px 0 rgba(226, 214, 255, .16), inset 0 0 0 1px rgba(214, 198, 255, .07);
+  --home-surface-rim-hover: inset 0 1px 0 rgba(232, 222, 255, .22), inset 0 0 0 1px rgba(214, 198, 255, .11);
   --home-surface-edge-focus: rgba(167,142,225,.35);
-  --home-surface-shadow: 0 8px 24px -20px rgba(0,0,0,.32);
-  --home-surface-shadow-hover: 0 10px 26px -20px rgba(0,0,0,.38);
+  --home-surface-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 12px 28px -18px rgba(0, 0, 0, .52);
+  --home-surface-shadow-hover: 0 2px 6px rgba(0, 0, 0, .34), 0 16px 34px -18px rgba(0, 0, 0, .62);
   --home-surface-filter: blur(10px) saturate(1.1);
   --home-surface-fallback: rgba(16,10,32,.92);
-  --home-control-fill: rgba(23,16,38,.38);
-  --home-control-hover: rgba(32,23,48,.52);
-  --home-control-edge: rgba(167,142,225,.14);
-  --home-control-edge-hover: rgba(167,142,225,.24);
+  --home-control-fill: rgba(30, 21, 52, .56);
+  --home-control-hover: rgba(42, 31, 68, .72);
+  --home-control-edge: rgba(176, 154, 235, .18);
+  --home-control-edge-hover: rgba(196, 178, 245, .30);
   --home-control-shadow: 0 2px 8px -7px rgba(0,0,0,.20);
 }
 @media (max-width: 700px) {

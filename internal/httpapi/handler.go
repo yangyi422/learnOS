@@ -31,7 +31,6 @@ type Handler struct {
 	misconceptions *service.MisconceptionService
 	exploration    *service.ExplorationService
 	curriculum     *service.CurriculumService
-	grounding      *service.GroundingService
 	backups        *service.BackupService
 	databaseHealth *service.DatabaseHealthService
 	export         *service.ExportService
@@ -58,7 +57,6 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 	var misconceptionService *service.MisconceptionService
 	var explorationService *service.ExplorationService
 	var curriculumService *service.CurriculumService
-	var groundingService *service.GroundingService
 	var backupService *service.BackupService
 	var databaseHealthService *service.DatabaseHealthService
 	var exportService *service.ExportService
@@ -94,8 +92,6 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 			explorationService = value
 		case *service.CurriculumService:
 			curriculumService = value
-		case *service.GroundingService:
-			groundingService = value
 		case *service.BackupService:
 			backupService = value
 		case *service.DatabaseHealthService:
@@ -144,7 +140,7 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 			apiTokenService = value
 		}
 	}
-	return &Handler{recent: recentService, images: imageService, library: libraryService, reviews: reviewService, courses: courses, graph: graph, cognitive: cognitiveService, challenges: challengeService, misconceptions: misconceptionService, exploration: explorationService, curriculum: curriculumService, grounding: groundingService, backups: backupService, databaseHealth: databaseHealthService, export: exportService, consistency: consistencyService, domainInit: domainInitService, aiConfig: aiConfigurationService, nextLesson: nextLessonService, users: userService, projects: projectService, inbox: inboxService, life: lifeService, assets: assetService, finance: financeService, valueItems: valueItemService, records: recordService, workspace: workspaceService, dailyFocus: dailyFocusService, toolStates: toolStateService, apiTokens: apiTokenService}
+	return &Handler{recent: recentService, images: imageService, library: libraryService, reviews: reviewService, courses: courses, graph: graph, cognitive: cognitiveService, challenges: challengeService, misconceptions: misconceptionService, exploration: explorationService, curriculum: curriculumService, backups: backupService, databaseHealth: databaseHealthService, export: exportService, consistency: consistencyService, domainInit: domainInitService, aiConfig: aiConfigurationService, nextLesson: nextLessonService, users: userService, projects: projectService, inbox: inboxService, life: lifeService, assets: assetService, finance: financeService, valueItems: valueItemService, records: recordService, workspace: workspaceService, dailyFocus: dailyFocusService, toolStates: toolStateService, apiTokens: apiTokenService}
 }
 
 // AuthenticateAPIToken is the middleware hook for bearer credentials. It is a
@@ -1264,259 +1260,6 @@ func parseCurriculumIDs(c *gin.Context) (uint, uint, bool) {
 	return courseID, draftID, ok
 }
 
-func (h *Handler) ListSources(c *gin.Context) {
-	limit := 100
-	if raw := c.Query("limit"); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
-			limit = parsed
-		}
-	}
-	sources, err := h.grounding.ListSources(c.Request.Context(), c.Query("q"), c.Query("source_type"), limit)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": sources})
-}
-
-func (h *Handler) CreateSource(c *gin.Context) {
-	var input service.SourceInput
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source request"})
-		return
-	}
-	source, err := h.grounding.CreateSource(c.Request.Context(), input)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, gin.H{"data": source})
-}
-
-func (h *Handler) GetSource(c *gin.Context) {
-	sourceID, ok := parseID(c.Param("sourceId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source id"})
-		return
-	}
-	view, err := h.grounding.GetSource(c.Request.Context(), sourceID)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": view})
-}
-
-func (h *Handler) UpdateSource(c *gin.Context) {
-	sourceID, ok := parseID(c.Param("sourceId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source id"})
-		return
-	}
-	var patch service.SourcePatch
-	if err := c.ShouldBindJSON(&patch); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source update"})
-		return
-	}
-	view, err := h.grounding.UpdateSource(c.Request.Context(), sourceID, patch)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": view})
-}
-
-func (h *Handler) CreateSourceEvidence(c *gin.Context) {
-	sourceID, ok := parseID(c.Param("sourceId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source id"})
-		return
-	}
-	var input service.EvidenceInput
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid evidence request"})
-		return
-	}
-	evidence, err := h.grounding.AddEvidence(c.Request.Context(), sourceID, input)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, gin.H{"data": evidence})
-}
-
-func (h *Handler) ListSourceEvidence(c *gin.Context) {
-	sourceID, ok := parseID(c.Param("sourceId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source id"})
-		return
-	}
-	evidence, err := h.grounding.ListEvidence(c.Request.Context(), sourceID)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": evidence})
-}
-
-func (h *Handler) ListSourceGroundingLinks(c *gin.Context) {
-	sourceID, ok := parseID(c.Param("sourceId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source id"})
-		return
-	}
-	links, err := h.grounding.ListSourceLinks(c.Request.Context(), sourceID)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": links})
-}
-
-func (h *Handler) UpdateSourceEvidence(c *gin.Context) {
-	evidenceID, ok := parseID(c.Param("evidenceId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid evidence id"})
-		return
-	}
-	var patch service.EvidencePatch
-	if err := c.ShouldBindJSON(&patch); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid evidence update"})
-		return
-	}
-	evidence, err := h.grounding.UpdateEvidence(c.Request.Context(), evidenceID, patch)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": evidence})
-}
-
-func (h *Handler) CreateGroundingLink(c *gin.Context) {
-	var input service.GroundingLinkInput
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid grounding link request"})
-		return
-	}
-	link, err := h.grounding.CreateLink(c.Request.Context(), input)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, gin.H{"data": link})
-}
-
-func (h *Handler) ListGroundingLinks(c *gin.Context) {
-	targetID, ok := parseID(c.Query("target_id"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid target id"})
-		return
-	}
-	links, err := h.grounding.ListLinks(c.Request.Context(), c.Query("target_type"), targetID)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": links})
-}
-
-func (h *Handler) ReviewGroundingLink(c *gin.Context) { h.reviewGroundingLink(c, true) }
-func (h *Handler) RejectGroundingLink(c *gin.Context) { h.reviewGroundingLink(c, false) }
-func (h *Handler) reviewGroundingLink(c *gin.Context, review bool) {
-	linkID, ok := parseID(c.Param("linkId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid grounding link id"})
-		return
-	}
-	var target *service.GroundingTargetView
-	var err error
-	if review {
-		target, err = h.grounding.ReviewLink(c.Request.Context(), linkID)
-	} else {
-		target, err = h.grounding.RejectLink(c.Request.Context(), linkID)
-	}
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": target})
-}
-
-func (h *Handler) ListSourceCredibility(c *gin.Context) {
-	sourceID, ok := parseID(c.Param("sourceId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source id"})
-		return
-	}
-	items, err := h.grounding.ListCredibility(c.Request.Context(), sourceID)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": items})
-}
-
-func (h *Handler) CreateSourceCredibility(c *gin.Context) {
-	sourceID, ok := parseID(c.Param("sourceId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source id"})
-		return
-	}
-	var input service.CredibilityInput
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid credibility request"})
-		return
-	}
-	item, err := h.grounding.CreateCredibility(c.Request.Context(), sourceID, input)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, gin.H{"data": item})
-}
-
-func (h *Handler) ReviewSourceCredibility(c *gin.Context) {
-	assessmentID, ok := parseID(c.Param("assessmentId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid credibility assessment id"})
-		return
-	}
-	item, err := h.grounding.ReviewCredibility(c.Request.Context(), assessmentID)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": item})
-}
-
-func (h *Handler) GetGroundingTarget(c *gin.Context) {
-	targetID, ok := parseID(c.Param("targetId"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid target id"})
-		return
-	}
-	view, err := h.grounding.GetTarget(c.Request.Context(), c.Param("targetType"), targetID)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": view})
-}
-
-func (h *Handler) GetGroundingCoverage(c *gin.Context) {
-	courseID, ok := parseID(c.Param("id"))
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid course id"})
-		return
-	}
-	view, err := h.grounding.GetCoverage(c.Request.Context(), courseID)
-	if err != nil {
-		h.respondServiceError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": view})
-}
-
 func explorationCourseID(c *gin.Context) (uint, bool) {
 	return parseID(c.Query("course_id"))
 }
@@ -1572,12 +1315,6 @@ func (h *Handler) respondServiceError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": gin.H{"code": "CURRICULUM_DRAFT_ALREADY_PENDING", "message": "你已经有一份待审核的课程草案。", "retryable": false}})
 	case errors.Is(err, service.ErrCurriculumDraftApplied), errors.Is(err, service.ErrCurriculumKeyConflict):
 		c.JSON(http.StatusConflict, gin.H{"error": "curriculum draft cannot be applied"})
-	case errors.Is(err, service.ErrKnowledgeSourceNotFound), errors.Is(err, service.ErrSourceEvidenceNotFound), errors.Is(err, service.ErrGroundingLinkNotFound), errors.Is(err, service.ErrCredibilityNotFound), errors.Is(err, service.ErrGroundingTargetNotFound):
-		c.JSON(http.StatusNotFound, gin.H{"error": "grounding resource not found"})
-	case errors.Is(err, service.ErrSourceDuplicate), errors.Is(err, service.ErrGroundingLinkConflict):
-		c.JSON(http.StatusConflict, gin.H{"error": "grounding resource already exists"})
-	case errors.Is(err, service.ErrSourceInvalid), errors.Is(err, service.ErrEvidenceInvalid), errors.Is(err, service.ErrGroundingLinkInvalid), errors.Is(err, service.ErrCredibilityInvalid):
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid grounding request"})
 	case errors.Is(err, service.ErrDomainDraftNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "domain initialization draft not found"})
 	case errors.Is(err, service.ErrDomainAlreadyExists):

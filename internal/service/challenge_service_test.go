@@ -71,7 +71,6 @@ func newChallengeFixture(t *testing.T) challengeFixture {
 		&model.CognitiveEvidence{}, &model.CognitiveStateEvent{}, &model.AssessmentChallenge{}, &model.ChallengeAttempt{},
 		&model.MisconceptionEvent{}, &model.MisconceptionPatternLink{},
 		&model.CurriculumBlueprint{}, &model.CurriculumBlueprintUnit{}, &model.CurriculumBlueprintLesson{}, &model.CurriculumBlueprintRelation{}, &model.CurriculumDraft{},
-		&model.KnowledgeSource{}, &model.SourceEvidence{}, &model.GroundingLink{}, &model.SourceCredibilityAssessment{}, &model.GroundingReviewEvent{},
 	); err != nil {
 		t.Fatalf("migrate test database: %v", err)
 	}

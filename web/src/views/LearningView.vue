@@ -62,8 +62,8 @@
         <el-input ref="answerInput" id="lesson-answer" v-model="answer" type="textarea" :rows="2" maxlength="5000" placeholder="提问、说说你的理解，或继续探索…" :disabled="submitting || nextActionLoading" @keydown="handleAnswerShortcut" />
         <div class="composer-actions">
           <span class="muted-text" role="status">{{ lessonStateText }}<small v-if="draftStatus"> · {{ draftStatus }}</small></span>
-          <el-button native-type="submit" :loading="submitting" :disabled="!answer.trim() || submitting || nextActionLoading">发送</el-button>
-          <el-button v-if="!isExploration && (!terminalLesson || conversation?.has_next)" type="primary" :loading="nextActionLoading" :disabled="submitting || loading" @click="advanceLesson">{{ terminalLesson ? '继续下一课' : conversation?.completion_suggested ? '完成并进入下一课' : '跳过并进入下一课' }}</el-button>
+          <el-button type="primary" native-type="submit" :loading="submitting" :disabled="!answer.trim() || submitting || nextActionLoading">发送</el-button>
+          <el-button v-if="!isExploration && (!terminalLesson || conversation?.has_next)" :type="terminalLesson || conversation?.completion_suggested ? 'primary' : 'default'" :loading="nextActionLoading" :disabled="submitting || loading" @click="advanceLesson">{{ terminalLesson ? '继续下一课' : conversation?.completion_suggested ? '完成并进入下一课' : '跳过并进入下一课' }}</el-button>
           <el-button v-else-if="!isExploration" type="primary" @click="router.push(`/courses/${courseID}/map`)">返回知识结构</el-button>
         </div>
       </el-form>
@@ -596,9 +596,11 @@ onBeforeUnmount(() => {
 .learning-context-header h1 { font-size: var(--font-page-title); }
 .learning-context-header h1 small { font-size: 14px; font-weight: 400; margin-left: 12px; }
 .lesson-notes { padding: 20px 0; border-bottom: 1px solid var(--border-default); }
-.notes-toggle { background: transparent; border: 0; color: var(--text-secondary); cursor: pointer; padding: 4px 0; font: inherit; }
+.notes-toggle { display: inline-flex; align-items: center; margin-bottom: 14px; padding: 4px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: var(--glass-control); color: var(--text-secondary); cursor: pointer; font: inherit; font-size: 12px; font-weight: 500; transition: border-color 150ms ease, color 150ms ease; }
+.notes-toggle:hover { border-color: var(--color-primary); color: var(--color-primary); }
 .lesson-copy, .guiding-question { font-size: var(--font-reading); white-space: pre-wrap; line-height: 1.85; max-width: 78ch; }
-.guiding-question strong { color: var(--text-secondary); font-size: 13px; margin-right: 8px; }
+.guiding-question { margin: 18px 0 4px; padding: 14px 16px; border-left: 3px solid var(--color-accent); border-radius: 0 10px 10px 0; background: var(--home-tint); }
+.guiding-question strong { display: inline-block; color: var(--color-primary); font-size: 12px; font-weight: 650; letter-spacing: .04em; margin-right: 10px; }
 .conversation-stream { height: clamp(240px, 45dvh, 650px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 8px 20px 0; }
 .conversation-stream.is-empty { height: auto; min-height: 100px; }
 .conversation-turn { margin-bottom: 24px; }
@@ -606,9 +608,11 @@ onBeforeUnmount(() => {
 .conversation-turn strong { flex: 0 0 42px; font-size: 12px; color: var(--text-secondary); }
 .conversation-user { background: var(--bg-subtle); padding: 12px; border-radius: var(--radius-control); }
 .conversation-assistant { padding: 8px 12px; }
-.learning-details, .supplemental-rail, .legacy-history { max-width: var(--width-lesson); margin: 20px auto; color: var(--text-secondary); }
-.learning-details summary, .supplemental-rail summary, .legacy-history summary { cursor: pointer; padding: 10px 0; }
-.learning-composer { position: fixed; z-index: 20; bottom: 16px; left: calc(var(--sidebar-width) + var(--page-gutter)); right: var(--page-gutter); max-width: var(--width-lesson); margin-inline: auto; padding: 14px 20px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-control); box-shadow: var(--shadow-card); }
+.learning-details { width: 100%; margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); }
+.supplemental-rail, .legacy-history { width: 100%; max-width: var(--page-reading-width); margin: 12px auto; padding: 4px 18px; border: 1px solid var(--material-surface-edge); border-radius: 12px; background: var(--material-reading-fill); color: var(--text-secondary); }
+.learning-details summary, .supplemental-rail summary, .legacy-history summary { cursor: pointer; padding: 10px 0; font-size: 13.5px; font-weight: 500; transition: color 150ms ease; }
+.learning-details summary:hover, .supplemental-rail summary:hover, .legacy-history summary:hover { color: var(--text-primary); }
+.learning-composer { position: fixed; z-index: 20; bottom: 16px; left: calc(var(--sidebar-width) + var(--page-gutter)); right: var(--page-gutter); max-width: var(--width-lesson); margin-inline: auto; padding: 14px 20px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-surface); box-shadow: var(--material-surface-rim), var(--material-surface-shadow); }
 .learning-composer form { max-width: 940px; margin: auto; }
 .composer-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .composer-actions > span { flex: 1; font-size: 12px; }

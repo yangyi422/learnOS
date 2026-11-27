@@ -221,34 +221,9 @@ func (r *CourseRepository) Delete(ctx context.Context, courseID uint) error {
 		if err := tx.Model(&model.CurriculumBlueprint{}).Where("course_id = ?", courseID).Pluck("id", &blueprintIDs).Error; err != nil {
 			return fmt.Errorf("collect course blueprints: %w", err)
 		}
-		var blueprintLessonIDs []uint
-		if len(blueprintIDs) > 0 {
-			if err := tx.Model(&model.CurriculumBlueprintLesson{}).Where("blueprint_id IN ?", blueprintIDs).Pluck("id", &blueprintLessonIDs).Error; err != nil {
-				return fmt.Errorf("collect blueprint lessons: %w", err)
-			}
-		}
 		var misconceptionIDs []uint
 		if err := tx.Model(&model.Misconception{}).Where("course_id = ?", courseID).Pluck("id", &misconceptionIDs).Error; err != nil {
 			return fmt.Errorf("collect misconceptions: %w", err)
-		}
-
-		for _, target := range []struct {
-			typeName string
-			ids      []uint
-		}{
-			{model.GroundingTargetCurriculumBlueprint, blueprintIDs},
-			{model.GroundingTargetBlueprintLesson, blueprintLessonIDs},
-			{model.GroundingTargetLesson, lessonIDs},
-		} {
-			if len(target.ids) == 0 {
-				continue
-			}
-			if err := tx.Where("target_type = ? AND target_id IN ?", target.typeName, target.ids).Delete(&model.GroundingLink{}).Error; err != nil {
-				return fmt.Errorf("delete %s grounding links: %w", target.typeName, err)
-			}
-			if err := tx.Where("target_type = ? AND target_id IN ?", target.typeName, target.ids).Delete(&model.GroundingReviewEvent{}).Error; err != nil {
-				return fmt.Errorf("delete %s grounding events: %w", target.typeName, err)
-			}
 		}
 
 		if err := tx.Where("course_id = ? OR target_course_id = ?", courseID, courseID).Delete(&model.ExplorationQuestion{}).Error; err != nil {

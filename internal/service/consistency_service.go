@@ -175,20 +175,6 @@ func (s *ConsistencyService) Check(ctx context.Context) (*ConsistencyReport, err
 			addError("BLUEPRINT_LESSON_MAPPING_MISSING", fmt.Sprintf("blueprint_lesson:%d", item.ID), "BlueprintLesson 映射的正式 Lesson 不存在")
 		}
 	}
-	var links []model.GroundingLink
-	if err := s.db.WithContext(ctx).Find(&links).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range links {
-		var evidenceItem model.SourceEvidence
-		if err := s.db.WithContext(ctx).First(&evidenceItem, item.EvidenceID).Error; err != nil {
-			addError("GROUNDING_EVIDENCE_MISSING", fmt.Sprintf("link:%d", item.ID), "GroundingLink 对应 Evidence 不存在")
-			continue
-		}
-		if !existsByID(ctx, s.db, &model.KnowledgeSource{}, evidenceItem.SourceID) {
-			addError("GROUNDING_SOURCE_MISSING", fmt.Sprintf("link:%d", item.ID), "Evidence 对应 Source 不存在")
-		}
-	}
 	return report, nil
 }
 
@@ -202,8 +188,6 @@ func consistencyIssueHelp(code string) (string, string) {
 		return "学习历史", "保留原始记录并创建备份，再检查关联的 Lesson 或迁移挑战是否缺失。"
 	case "EXPLORATION_TARGET_MISSING", "EXPLORATION_DIRECTION_MISSING":
 		return "探索数据", "创建备份后重新生成对应探索方向；不要把旧问题错误归属到当前领域。"
-	case "GROUNDING_EVIDENCE_MISSING", "GROUNDING_SOURCE_MISSING":
-		return "来源与证据", "检查知识来源和证据条目的关联，确认来源后再重建连接。"
 	default:
 		return "其他", "创建备份并记录问题代码，再进行有针对性的修复。"
 	}

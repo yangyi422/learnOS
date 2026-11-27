@@ -75,7 +75,6 @@ func New(cfg config.Config) (*App, error) {
 	misconceptionRepository := repository.NewMisconceptionRepository(db)
 	explorationRepository := repository.NewExplorationRepository(db)
 	curriculumRepository := repository.NewCurriculumRepository(db)
-	groundingRepository := repository.NewGroundingRepository(db)
 	domainInitializationRepository := repository.NewDomainInitializationRepository(db)
 	provider := ai.AIProvider(ai.NewMockProvider())
 	if cfg.AIProvider == "deepseek" {
@@ -114,7 +113,6 @@ func New(cfg config.Config) (*App, error) {
 	curriculumService.SetCurriculumDraftProvider(runtimeProvider)
 	curriculumService.SetDomainInitializationProvider(runtimeProvider)
 	nextLessonService := service.NewNextLessonService(courseRepository, knowledgeGraphRepository, curriculumRepository, cognitiveRepository, learningRepository)
-	groundingService := service.NewGroundingService(groundingRepository, curriculumRepository, courseRepository)
 	domainInitializationService := service.NewDomainInitializationService(domainInitializationRepository)
 	domainInitializationService.SetProvider(runtimeProvider)
 	backupService := service.NewBackupService(db, cfg)
@@ -137,7 +135,7 @@ func New(cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("load embedded web assets: %w", err)
 	}
 
-	handler := httpapi.NewHandler(courseService, knowledgeGraphService, cognitiveStateService, challengeService, misconceptionService, explorationService, curriculumService, groundingService, backupService, databaseHealthService, exportService, consistencyService, domainInitializationService, aiConfigurationService, nextLessonService, userService, projectService, inboxService, recordService, workspaceService, recentService, lifeService, financeService, valueItemService, assetService, reviewService, libraryService, imageService, dailyFocusService, toolStateService, apiTokenService)
+	handler := httpapi.NewHandler(courseService, knowledgeGraphService, cognitiveStateService, challengeService, misconceptionService, explorationService, curriculumService, backupService, databaseHealthService, exportService, consistencyService, domainInitializationService, aiConfigurationService, nextLessonService, userService, projectService, inboxService, recordService, workspaceService, recentService, lifeService, financeService, valueItemService, assetService, reviewService, libraryService, imageService, dailyFocusService, toolStateService, apiTokenService)
 	handler.SetMedia(service.NewMediaService(repository.NewMediaRepository(db)))
 	router := httpapi.NewRouter(cfg, handler, dist, userService)
 

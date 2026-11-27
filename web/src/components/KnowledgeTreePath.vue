@@ -3,7 +3,7 @@
     <svg class="knowledge-tree-path__connections" :width="svgSize.width" :height="svgSize.height" :viewBox="`0 0 ${svgSize.width} ${svgSize.height}`" aria-hidden="true">
       <defs>
         <marker id="knowledge-path-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
-          <path d="M0,0 L7,3.5 L0,7 z" fill="#c7d3e0" />
+          <path d="M0,0 L7,3.5 L0,7 z" fill="var(--text-tertiary)" />
         </marker>
       </defs>
       <path v-for="connection in connections" :key="connection.id" :d="connection.path" marker-end="url(#knowledge-path-arrow)" />

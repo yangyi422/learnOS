@@ -30,7 +30,6 @@ type Config struct {
 	AITimeoutSeconds                     int
 	ChallengeGenerationTimeoutSeconds    int
 	CurriculumDraftTimeoutSeconds        int
-	SourceCredibilityTimeoutSeconds      int
 	DomainSkeletonTimeoutSeconds         int
 	DomainStarterBlueprintTimeoutSeconds int
 	DomainInitialWorldTimeoutSeconds     int
@@ -99,7 +98,6 @@ func Load() (Config, error) {
 		AITimeoutSeconds:                     45,
 		ChallengeGenerationTimeoutSeconds:    60,
 		CurriculumDraftTimeoutSeconds:        60,
-		SourceCredibilityTimeoutSeconds:      45,
 		DomainSkeletonTimeoutSeconds:         120,
 		DomainStarterBlueprintTimeoutSeconds: 120,
 		DomainInitialWorldTimeoutSeconds:     180,
@@ -142,13 +140,6 @@ func Load() (Config, error) {
 			return Config{}, errors.New("AI_CURRICULUM_DRAFT_TIMEOUT_SECONDS must be a positive integer")
 		}
 		cfg.CurriculumDraftTimeoutSeconds = timeout
-	}
-	if rawTimeout := strings.TrimSpace(os.Getenv("AI_SOURCE_CREDIBILITY_TIMEOUT_SECONDS")); rawTimeout != "" {
-		timeout, err := strconv.Atoi(rawTimeout)
-		if err != nil || timeout <= 0 {
-			return Config{}, errors.New("AI_SOURCE_CREDIBILITY_TIMEOUT_SECONDS must be a positive integer")
-		}
-		cfg.SourceCredibilityTimeoutSeconds = timeout
 	}
 	for _, item := range []struct {
 		env    string

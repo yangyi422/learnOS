@@ -35,7 +35,7 @@ Token 归属：调色与语义 token 在 `workspace-theme.css`；材质配方在
 | 共享语义与 Element Plus 映射 | `web/src/workspace-theme.css`、`web/src/glass-system.css`；加载顺序见 `web/src/main.ts` | 不为修一页改根级变量或全局 `.el-*`，先检查共享别名与 cascade |
 | 页面结构 | AppShell、PageShell、PageHeader、SectionHeader | 先用既有 props / slots；不另建框架或为局部样式改全站壳 |
 | 首页材质、控件与标签 | `.app-shell--home` 下的 `--home-surface-*` / `--home-control-*` / `--home-label-*` | 六卡共用材质、内容表达层级，不恢复 Hero 专用外观；不得泄漏到其他路由 |
-| 首页环境 | `HomeAmbient` 的 `.is-home` 局部变量与原有 CSS / 可选 WebGL 降级机制 | 不把浅色光场映射到深色，不新增 Canvas、Shader、装饰层或动画依赖 |
+| 首页环境 | `HomeAmbient` 宿主与纯 CSS `HomeLightField` 共享光场 | 不把浅色光场映射到深色，不新增 Canvas、Shader、装饰层或动画依赖 |
 
 ## 1. 产品与视觉原则
 
@@ -69,22 +69,20 @@ LifeOS / LearnOS 是每天使用的个人数字工作台，包含学习、项目
 
 浅色局部基底为 #f2f6fc → #eaf1fb → #f5f7fb。保留原有三个不对称光区的中心和大小，仅降低灰蓝沉降：冷白入射 alpha .70、右侧 rgba(181,202,231,.12)、底部 rgba(211,223,240,.12)。不新增背景层、纹理、动画或 Shader；深色保留现有 #09051b 与紫色地平线光场的几何和颜色。
 
-统一参数仅定义于 `.app-shell--home` 的 `--home-surface-*`，不修改全站根级玻璃映射。两主题卡片本体均透明，16px 圆角；`::before` 为内容下方独立膜层，使用两层低强度线性渐变（轻反射与薄膜），无局部径向灯。双轴 mask 以 intersect（WebKit 用 source-in）在四边各羽化 22px；遮罩不施加到文字、图标、按钮和输入区。浅色膜由 rgba(250,252,255,.30) 过渡至 rgba(244,249,255,.14)，反射 alpha .12、边界 .07、滤镜 blur(8px) saturate(1.03)；深色膜由 rgba(22,15,43,.46) 过渡至 rgba(16,10,35,.30)，淡紫反射 .055、边界 .10、滤镜 blur(10px) saturate(1.1)。所有卡片共享 Hover / Focus 规则。无 backdrop-filter 或 mask-composite 时关闭膜层与滤镜，回退可读静态面板。
+统一参数仅定义于 `.app-shell--home` 的 `--home-surface-*`，不修改全站根级玻璃映射。两主题卡片本体均透明，16px 圆角；`::before` 为内容下方独立膜层，使用两层低强度线性渐变（轻反射与薄膜），无局部径向灯。双轴 mask 以 intersect（WebKit 用 source-in）在四边各羽化 22px；遮罩不施加到文字、图标、按钮和输入区。浅色膜由 rgba(255,255,255,.64) 过渡至 rgba(247,250,255,.44)，反射 alpha .34、边界 .085、滤镜 blur(8px) saturate(1.03)；深色膜由 rgba(34,24,62,.62) 过渡至 rgba(21,14,42,.48)，淡紫反射 .07、边界 .14、滤镜 blur(10px) saturate(1.1)。所有卡片共享单一家族落影与 Hover / Focus 规则（不再叠加第二层重阴影）。无 backdrop-filter 或 mask-composite 时关闭膜层与滤镜，回退可读静态面板。
 
-#### 卡片边界：靠光与影，不靠描边（2026-11-06 修订）
+#### 卡片边界：靠光与影，不靠描边（2026-11-27 校准）
 
-曾把描边提到 `rgba(74,96,122,.12)` 以解决"边界太淡"，结果玻璃感消失——描边一重，卡片就变成"画框"。现行规则：**描边保持一丝（浅色 .07 / 深色 .10），轮廓由两件事建立**：
+描边保持克制（浅色 .085 / 深色 .14），轮廓由两件事建立：
 
-- **上沿接光** `--material-mist-rim`：`inset 0 1px 0 rgba(255,255,255,.72)` + 内圈 `inset 0 0 0 1px rgba(255,255,255,.34)`（深色换成淡紫白 `rgba(214,198,255,.14)` / `.06`）；
-- **柔和落影** `--material-mist-shadow`：`0 10px 26px -18px rgba(40,64,90,.22), 0 2px 6px -4px rgba(40,64,90,.10)`，hover 提到 `-.28` / `-.12`。
+- **上沿接光** `--material-mist-rim`：`inset 0 1px 0 rgba(255,255,255,.90)` + 内圈 `inset 0 0 0 1px rgba(255,255,255,.44)`（深色换成淡紫白 `rgba(226,214,255,.16)` / `rgba(214,198,255,.07)`）；
+- **单一层级落影** `--material-mist-shadow`：`0 1px 2px rgba(15,23,42,.04), 0 10px 26px -16px rgba(25,48,84,.15)`（深色 `0 1px 2px rgba(0,0,0,.28), 0 12px 28px -18px rgba(0,0,0,.52)`），避免叠加重复阴影发灰。
 
-需要更清楚的轮廓时，**优先加深落影**，不要加粗边框；需要更"厚玻璃"时提高 `--material-mist-film` 的奶白度。完整取值、层级、状态与验收方法见 [docs/HOME_DESIGN.md](docs/HOME_DESIGN.md)。
+需要更清楚的轮廓时，**优先微调落影或薄膜奶白度**，不要加粗描边；完整取值、层级、状态与验收方法见 [docs/HOME_DESIGN.md](docs/HOME_DESIGN.md)。
 
-导航胶囊、搜索、快捷记录、头像、移动导航按钮、场景筛选和卡内记录入口统一使用首页 `--home-control-*` 薄膜、弱边界与同源滤镜；紧凑控件不使用卡片的 22px 遮罩。选中态仍使用交互色，键盘焦点有清晰 2px 轮廓，Disabled 不响应 Hover。导航底边透明且无阴影；浅色顶栏膜 alpha .12、深色 .72，保留原76/68px高度、sticky定位与几何。浅色既有环境层继续覆盖顶栏背后；深色环境位置不改。离开首页后恢复原全站控件与主题值。
+导航胶囊、搜索、快捷记录、头像、移动导航按钮、场景筛选和卡内记录入口统一使用首页 `--home-control-*` 薄膜、弱边界与同源滤镜；紧凑控件不使用卡片的 22px 遮罩。选中态仍使用交互色，键盘焦点有清晰 2px 轮廓，Disabled 不响应 Hover。导航底边透明且无阴影；浅色顶栏膜 alpha .12、深色 .72，保留原76/68px高度、sticky定位与几何。浅色既有环境层继续覆盖顶栏背后；深色环境位置不改。离开首页后恢复原全站控件与主题值。「今日焦点」状态徽标独立于元信息行，元信息采用纯排版分隔符 `·`，不套叠多层药丸标签。
 
-浅色默认 CSS Static Ambient，停用实验玻璃折射 pass 和 Spotlight 亮斑，但继续支持可选单一 WebGL Ambient 与静态CSS降级；WebGL 显示时隐藏 CSS 光场，由不透明画布提供同源背景，不让两层光场重复叠加；CSS 底色只位于画布后方，不遮挡 WebGL。已有自动化逐尺寸验证关闭任一光场确实改变页面像素而不改变卡片几何。切回深色后原实验行为保持。保留已有布局、排版与交互，不引入新 Shader 或 Canvas。
-
-CSS `HomeLightField` 与现有 WebGL Ambient 从同一宿主读取中心、半径、光色和垂直基底；ResizeObserver 只在尺寸变化时同步参数，主题切换不重建 Context。Reduced Motion 和 WebGL 不可用继续显示同位置的静态 CSS 光场。不增加 Canvas、Shader 场景或动画。以下共享光场历史参数仍供非首页使用。
+全站环境光统一由纯 CSS `HomeLightField` 渲染，不引入 WebGL Canvas、Shader 场景或动画；Reduced Motion 下继续保持静态可读光场。以下共享光场参数同时覆盖首页与非首页。
 
 全页共用一层环境光。主光从左上视口之外漫入，右下为更弱的邻近色反射，底部为低强度反照；不同尺度和衰减叠加，形成连续空间。
 
@@ -137,8 +135,8 @@ CSS `HomeLightField` 与现有 WebGL Ambient 从同一宿主读取中心、半�
 | 表面角色 | 当前实现要求 |
 | --- | --- |
 | 卡片、领域、任务、生活条目、目录、财务总览 | 共享透明膜、反射、轮廓与悬停 |
-| 学习正文、资料阅读、收集箱和财务内容 | 稳定阅读底板，浅色 `rgba(244,249,255,.54)`，深色 `rgba(15,9,30,.76)` |
-| 输入与选择控件 | 稳定底膜，浅色 `rgba(245,250,255,.72)`，深色 `rgba(23,15,39,.88)` |
+| 学习正文、资料阅读、收集箱和财务内容 | 稳定阅读底板，浅色 `rgba(255,255,255,.74)`，深色 `rgba(22,15,42,.80)` |
+| 输入与选择控件 | 稳定底膜（浅色 `rgba(255,255,255,.80)`，深色 `rgba(24,17,44,.82)`）配合 1px 全周内描边 `--control-border` |
 | 弹窗、抽屉、下拉层 | 更接近不透明的可读背景，避免多层文字穿透；弹窗/抽屉背景模糊 20px |
 | 表格与知识图谱 | 保留清楚的标题、行悬停及节点状态，不对每一行或节点叠加背景模糊 |
 
@@ -195,7 +193,7 @@ Business-page `PageHeader` (Phase 2A, 2026-10-29): `h1` stays `--font-page-title
 
 当前截图：`design/home-concepts-2026-10-19/global-glass/`（材质与全局色系），`design/home-concepts-2026-10-19/global-topnav/`（最新顶部导航）。前者部分截图早于导航统一，只用于材质参考；当前导航以本文和后者为准。
 
-进一步实现说明见 [全站玻璃系统](docs/GLASS_DESIGN_SYSTEM.md)；历史方案归档见 [旧参考与迭代记录](docs/design-history/wope-and-iterations-2026-10-19.md)。
+进一步实现说明见 [全站玻璃系统](docs/GLASS_DESIGN_SYSTEM.md)。
 
 ## Phase 11.1a 场景控件
 
