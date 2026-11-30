@@ -3,16 +3,20 @@
     <div class="kanban-grid">
       <section v-for="column in columns" :key="column.status" class="kanban-column" :class="[`kanban-column--${column.status}`, { 'is-drop-target': dropTarget === column.status }]" :aria-label="column.label">
         <header class="kanban-column__header">
-          <div><div class="kanban-column__title"><span class="kanban-column__dot" aria-hidden="true" /><h2>{{ column.label }}</h2></div><small v-if="column.status === 'doing' && counts.doing > 3">建议减少同时进行的任务</small></div>
-          <span class="kanban-column__count">{{ counts[column.status] }}</span>
+          <div>
+            <div class="kanban-column__title">
+              <span class="kanban-column__dot" aria-hidden="true" />
+              <h2>{{ column.label }}</h2>
+              <span class="kanban-column__count" :class="{ 'is-active': column.status === 'doing' && counts.doing > 0 }">{{ counts[column.status] }}</span>
+            </div>
+            <small v-if="column.status === 'doing' && counts.doing > 3">建议减少同时进行的任务</small>
+          </div>
+          <button type="button" class="kanban-column__quick-add" :aria-label="`在${column.label}新建任务`" :title="`添加到${column.label}`" @click="$emit('add', column.status)">+</button>
         </header>
-        <div v-if="column.status === 'done' && lists.done.length" class="archive-controls">
-          <el-button text size="small" :disabled="busy" @click="selecting = !selecting; selectedIDs = []">{{ selecting ? '取消选择' : '批量归档' }}</el-button>
-          <el-button v-if="selecting" text size="small" :disabled="busy || !selectedIDs.length" @click="$emit('archive', selectedIDs)">归档所选（{{ selectedIDs.length }}）</el-button>
-        </div>
         <VueDraggable
           v-model="lists[column.status]"
           class="kanban-column__cards"
+          :class="{ 'is-dragging-empty': isDragging && !lists[column.status].length }"
           :data-status="column.status"
           :group="{ name: 'project-tasks' }"
           :disabled="busy"
@@ -34,7 +38,7 @@
             v-for="task in lists[column.status]"
             :key="task.id"
             class="task-card"
-            :class="{ 'task-card--selected': activeTaskId === task.id }"
+            :class="{ 'task-card--selected': activeTaskId === task.id, 'task-card--done': column.status === 'done' }"
             :data-task-id="task.id"
             role="button"
             tabindex="0"
@@ -43,11 +47,13 @@
             @keydown.enter.stop.prevent="openTaskFromCard(task)"
             @keydown.space.stop.prevent="openTaskFromCard(task)"
           >
-            <input v-if="selecting && column.status === 'done'" class="archive-checkbox" type="checkbox" :checked="selectedIDs.includes(task.id)" :aria-label="`选择归档：${task.title}`" :disabled="busy" @click.stop @keydown.stop @change="toggleSelected(task.id)" />
-            <div class="task-card__top">
-              <div class="task-card__body" tabindex="-1">
-                <strong>{{ task.title }}</strong>
-                <span v-if="task.description" class="task-card__summary">{{ task.description }}</span>
+            <div class="task-card__head">
+              <input v-if="selecting && column.status === 'done'" class="archive-checkbox" type="checkbox" :checked="selectedSet.has(task.id)" :aria-label="`选择归档：${task.title}`" :disabled="busy" @click.stop @keydown.stop @change="$emit('toggleSelect', task.id)" />
+              <div class="task-card__top">
+                <div class="task-card__body" tabindex="-1">
+                  <strong>{{ task.title }}</strong>
+                  <span v-if="task.description" class="task-card__summary">{{ task.description }}</span>
+                </div>
               </div>
             </div>
             <div v-if="selectedProjectId === null || task.priority !== 'normal' || task.due_date" class="task-card__footer">
@@ -70,13 +76,13 @@ import { VueDraggable } from 'vue-draggable-plus'
 import { localCalendarDate, taskDueDate } from '@/utils/projectTasks'
 import type { Project, ProjectTask, TaskPriority, TaskStatus } from '@/api/projects'
 
-const props = defineProps<{ tasks: ProjectTask[]; projects: Record<number, Project>; selectedProjectId: number | null; activeTaskId?: number | null; doneCount: number; busy: boolean; today?: string }>()
+const props = defineProps<{ tasks: ProjectTask[]; projects: Record<number, Project>; selectedProjectId: number | null; activeTaskId?: number | null; doneCount: number; busy: boolean; today?: string; selecting?: boolean; selectedIds?: number[] }>()
 const emit = defineEmits<{
   (e: 'open', task: ProjectTask): void
   (e: 'add', status: TaskStatus): void
   (e: 'move', payload: { task: ProjectTask; status: TaskStatus; before_id?: number; after_id?: number }): void
   (e: 'moreDone'): void
-  (e: 'archive', ids: number[]): void
+  (e: 'toggleSelect', id: number): void
 }>()
 const columns: { status: TaskStatus; label: string }[] = [
   { status: 'inbox', label: '待整理' },
@@ -85,11 +91,9 @@ const columns: { status: TaskStatus; label: string }[] = [
   { status: 'done', label: '已完成' },
 ]
 const lists = reactive<Record<TaskStatus, ProjectTask[]>>({ inbox: [], next: [], doing: [], done: [] })
-const selecting = ref(false)
-const selectedIDs = ref<number[]>([])
-function toggleSelected(id: number) { selectedIDs.value = selectedIDs.value.includes(id) ? selectedIDs.value.filter(value => value !== id) : [...selectedIDs.value, id] }
-watch(() => props.tasks, () => { selectedIDs.value = []; selecting.value = false })
+const selectedSet = computed(() => new Set(props.selectedIds ?? []))
 const suppressCardClick = ref(false)
+const isDragging = ref(false)
 const dropTarget = ref<TaskStatus | null>(null)
 let dragScope: number | null = null
 let clickSuppressionTimer: number | undefined
@@ -111,7 +115,7 @@ onBeforeUnmount(() => window.clearTimeout(clickSuppressionTimer))
 
 function openTaskFromCard(task: ProjectTask, event?: MouseEvent) {
   if (suppressCardClick.value) return
-  if (selecting.value && task.status === 'done') { toggleSelected(task.id); return }
+  if (props.selecting && task.status === 'done') { emit('toggleSelect', task.id); return }
   const clickedBody = event?.target instanceof HTMLElement ? event.target.closest<HTMLElement>('.task-card__body') : null
   const focusTarget = clickedBody || (event?.currentTarget instanceof HTMLElement ? event.currentTarget : null)
   focusTarget?.focus({ preventScroll: true })
@@ -120,6 +124,7 @@ function openTaskFromCard(task: ProjectTask, event?: MouseEvent) {
 function onDragStart() {
   if (clickSuppressionTimer) window.clearTimeout(clickSuppressionTimer)
   suppressCardClick.value = true
+  isDragging.value = true
   dragScope = props.selectedProjectId
 }
 function onDragMove(event: { to: HTMLElement }) {
@@ -143,6 +148,7 @@ function onDragEnd(event: { item: HTMLElement; to: HTMLElement; from?: HTMLEleme
     const index = Math.min(event.newIndex ?? otherIDs.length, otherIDs.length)
     emit('move', { task, status, before_id: otherIDs[index - 1], after_id: otherIDs[index] })
   } finally {
+    isDragging.value = false
     dropTarget.value = null
     // Sortable dispatches click after dragend. Keep the card from opening the
     // drawer when a long press was used to move it.
@@ -170,45 +176,54 @@ function dueLabel(value: string, status: TaskStatus) {
 </script>
 
 <style scoped>
-.archive-checkbox { width: 16px; height: 16px; accent-color: var(--color-primary); cursor: pointer; }
-.archive-controls { display: flex; flex-wrap: wrap; margin-bottom: 8px; }
-.kanban-scroll { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 0 0 14px; scrollbar-color: var(--border-default) transparent; }
-.kanban-grid { display: grid; grid-template-columns: repeat(4, minmax(260px, 1fr)); gap: 16px; min-width: 1088px; align-items: start; }
-.kanban-column { min-width: 0; min-height: 360px; padding: 0 0 12px; border-left: 0; }
-.kanban-column.is-drop-target { background: var(--color-primary-soft); outline: 1px solid var(--color-primary); outline-offset: -1px; border-radius: 8px; }
-.kanban-column:first-child { padding-left: 0; border-left: 0; }
-.kanban-column:last-child { padding-right: 0; }
-.kanban-column__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; min-height: 42px; margin-bottom: 13px; padding: 4px 2px 10px; }
-.kanban-column__title { display: flex; align-items: center; gap: 9px; }
-.kanban-column__dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-tertiary); }
-.kanban-column--next .kanban-column__dot { background: var(--color-primary); }
-.kanban-column--doing .kanban-column__dot { background: var(--color-cyan); }
+.archive-checkbox { width: 16px; height: 16px; margin: 3px 0 0; flex: none; accent-color: var(--color-primary); cursor: pointer; }
+.kanban-scroll { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 2px 6px 18px; margin: 0 -6px; scrollbar-color: var(--border-default) transparent; }
+.kanban-grid { display: grid; grid-template-columns: repeat(4, minmax(256px, 1fr)); gap: 22px; min-width: 1090px; align-items: start; }
+.kanban-column { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: 16px; background: transparent; transition: background-color 150ms ease, outline-color 150ms ease; }
+.kanban-column.is-drop-target { background: color-mix(in srgb, var(--steep-peach) 34%, transparent); outline: 1.5px dashed var(--steep-sienna); outline-offset: 8px; }
+.kanban-column__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; min-height: 36px; margin-bottom: 0; padding: 2px 2px 11px; border-bottom: 1px solid var(--color-border); }
+.kanban-column__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.kanban-column__dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--text-tertiary); }
+.kanban-column--next .kanban-column__dot { background: var(--steep-sienna); }
+.kanban-column--doing .kanban-column__dot { background: var(--color-warning); }
 .kanban-column--done .kanban-column__dot { background: var(--color-success); }
-.kanban-column__header h2 { margin: 0; color: var(--text-primary); font-size: 14px; font-weight: 690; letter-spacing: -.01em; }
-.kanban-column__header small { display: block; margin: 7px 0 0 16px; color: var(--color-warning); font-size: 11px; line-height: 1.4; }
-.kanban-column__count { display: grid; min-width: 23px; height: 22px; place-items: center; padding: 0 6px; border-radius: 6px; background: var(--board-count-bg); color: var(--text-tertiary); font-size: 11px; font-variant-numeric: tabular-nums; }
-.kanban-column__cards { display: grid; align-content: start; gap: 9px; min-height: 42px; }
-.task-card { position: relative; display: grid; min-width: 0; gap: 13px; padding: 15px 16px 14px; border: 1px solid var(--card-border); border-radius: var(--radius-card); background: var(--card-surface); box-shadow: var(--shadow-card); cursor: grab; transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
+.kanban-column__header h2 { margin: 0; color: var(--text-primary); font-size: 13.5px; font-weight: 650; letter-spacing: -.01em; }
+.kanban-column__header small { display: block; margin: 6px 0 0 16px; color: var(--color-warning); font-size: 11px; line-height: 1.4; }
+.kanban-column__count { display: inline-grid; min-width: 21px; height: 20px; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--color-surface-subtle); color: var(--text-tertiary); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kanban-column__count.is-active { background: var(--steep-peach); color: var(--steep-sienna); }
+.kanban-column__quick-add { display: grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-tertiary); font-size: 16px; line-height: 1; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
+.kanban-column__quick-add:hover, .kanban-column__quick-add:focus-visible { border-color: var(--color-border); background: var(--color-surface); color: var(--text-primary); box-shadow: var(--studio-card-shadow); }
+.kanban-column__cards { display: grid; align-content: start; gap: 10px; padding-top: 12px; min-height: 20px; transition: min-height 140ms ease; }
+.kanban-column__cards.is-dragging-empty { min-height: 112px; }
+.task-card { position: relative; display: grid; min-width: 0; gap: 10px; padding: 15px 16px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); cursor: grab; transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease, transform 140ms ease, opacity 140ms ease; }
 .task-card:active { cursor: grabbing; }
-.task-card::before { position: absolute; top: 0; right: 8px; left: 8px; height: 1px; background: linear-gradient(90deg, transparent, var(--card-highlight), transparent); content: ''; pointer-events: none; }
-.task-card:hover { border-color: var(--card-border-hover); background: var(--card-surface-hover); box-shadow: var(--shadow-card-hover); }
+.task-card:hover { border-color: var(--control-border-hover); background: var(--color-surface); box-shadow: var(--studio-card-shadow-hover); transform: translateY(-1px); }
 .task-card:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--focus-ring), var(--shadow-card-hover); }
 .task-card--selected { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--focus-ring), var(--shadow-card); }
+.task-card--done { opacity: .88; }
+.task-card--done:hover { opacity: 1; }
 .task-card--ghost { opacity: .55; border-color: var(--color-cyan); background: var(--color-primary-soft); }
 .task-card--chosen { border-color: var(--color-cyan); box-shadow: 0 0 0 2px var(--focus-ring), var(--shadow-card-hover); }
 .task-card--dragging { border-color: var(--color-primary); background: var(--card-surface-hover); box-shadow: 0 0 0 2px var(--focus-ring), var(--shadow-card-hover); }
-.task-card__top { display: block; min-width: 0; }
+.task-card__head { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.task-card__top { display: block; flex: 1; min-width: 0; }
 .task-card__body { display: block; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--text-primary); text-align: left; cursor: inherit; }
-.task-card__body strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 15px; font-weight: 650; line-height: 1.45; }
-.task-card__summary { display: -webkit-box; overflow: hidden; margin-top: 8px; color: var(--text-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.task-card__body strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 14.5px; font-weight: 630; line-height: 1.45; }
+.task-card--done .task-card__body strong { color: var(--text-secondary); }
+.task-card__summary { display: -webkit-box; overflow: hidden; margin-top: 6px; color: var(--text-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .task-card__footer { display: flex; min-width: 0; align-items: center; gap: 7px; color: var(--text-tertiary); font-size: 12px; line-height: 1.35; min-height: 16px; }
 .task-card__project { display: inline-flex; flex: 1; min-width: 0; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-card__project::before { width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--project-accent); content: ''; }
+.task-card__project::before { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--project-accent); content: ''; }
 .task-card__priority { flex: none; }
 .task-card__due { flex: none; margin-left: auto; white-space: nowrap; }
-.task-card__priority--high, .task-card__due--overdue { color: var(--color-danger); }
+.task-card__priority--high { padding: 1px 6px; border-radius: 5px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 11px; font-weight: 600; }
+.task-card__due--overdue { padding: 1px 6px; border-radius: 5px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 11px; font-weight: 500; }
 .task-card__priority--low { color: var(--text-tertiary); }
-.kanban-column__add, .kanban-column__more { display: block; width: 100%; margin-top: 5px; padding: 8px 9px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-secondary); font-size: 12px; text-align: left; cursor: pointer; }
-.kanban-column__add:hover, .kanban-column__add:focus-visible, .kanban-column__more:hover { border-color: var(--border-subtle); background: var(--color-primary-soft); color: var(--color-primary); }
-@media (max-width: 760px) { .kanban-grid { min-width: 1020px; } .kanban-column { padding-right: 12px; padding-left: 12px; } }
+.kanban-column__add, .kanban-column__more { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text-tertiary); font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
+.kanban-column__add:hover, .kanban-column__add:focus-visible, .kanban-column__more:hover, .kanban-column__more:focus-visible { border-color: var(--color-border); background: var(--color-surface); color: var(--text-primary); box-shadow: var(--studio-card-shadow); }
+@media (max-width: 760px) { .kanban-grid { gap: 16px; min-width: 1020px; } }
+@media (prefers-reduced-motion: reduce) {
+  .task-card { transition: none; }
+  .task-card:hover { transform: none; }
+}
 </style>

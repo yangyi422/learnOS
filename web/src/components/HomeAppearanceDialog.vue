@@ -11,15 +11,15 @@
       <legend>界面色系</legend>
       <div class="appearance-palettes">
         <button v-for="preset in homeColorPresets" :key="preset.name" type="button" :aria-label="preset.name + '色系'" :aria-pressed="accent === preset.color" @click="setHomeAccent(preset.color)">
-          <span class="appearance-swatch" :style="{ '--swatch': preset.color || '#4653df' }" aria-hidden="true" />
+          <span class="appearance-swatch" :style="{ '--swatch': preset.color || '#17191c' }" aria-hidden="true" />
           <span>{{ preset.name }}</span>
         </button>
       </div>
     </fieldset>
     <label class="appearance-custom">
-      <span><strong>自定义颜色</strong><small>各页面的背景光与主题色同步变化</small></span>
+      <span><strong>自定义颜色</strong><small>按钮与强调链接同步变化</small></span>
       <code>{{ accent || '默认' }}</code>
-      <input type="color" aria-label="自定义界面颜色" :value="accent || '#4653df'" @input="chooseColor">
+      <input type="color" aria-label="自定义界面颜色" :value="accent || '#17191c'" @input="chooseColor">
     </label>
     <p v-if="!canPersist" class="appearance-warning" role="status">浏览器未允许保存偏好，本次调整仍然有效，刷新后可能恢复。</p>
     <template #footer>

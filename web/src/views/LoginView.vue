@@ -38,10 +38,11 @@ async function submit() {
 </script>
 
 <style scoped>
-.login-page { min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; isolation: isolate; background: var(--home-environment); color: var(--text-primary); }
+.login-page { min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; isolation: isolate; background: var(--color-canvas); color: var(--text-primary); }
 .login-ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-.login-card { position: relative; width: min(100%, 420px); padding: 12px; border-color: var(--border-default); background: var(--bg-surface); }
-.login-card h1 { font-size: var(--font-page-title); font-family: var(--font-display); font-weight: 700; line-height: 1.35; margin: 0 0 10px; }
+.login-card { position: relative; width: min(100%, 420px); padding: 20px; border: 1px solid var(--color-border); border-radius: 20px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
+.login-card .eyebrow { display: inline-flex; align-items: center; margin: 0 0 14px; padding: 3px 10px; border-radius: 999px; background: var(--steep-peach); color: var(--steep-sienna); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
+.login-card h1 { font-size: 28px; font-family: var(--font-ui); font-weight: 600; line-height: 1.25; letter-spacing: -.025em; margin: 0 0 10px; }
 .login-card .muted { margin: 0 0 24px; color: var(--text-secondary); }
 .login-card .el-alert { margin-bottom: 18px; }
 </style>

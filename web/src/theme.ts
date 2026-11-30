@@ -24,7 +24,7 @@ function applyTheme() {
   const theme = resolvedTheme()
   document.documentElement.dataset.theme = theme
   document.documentElement.style.colorScheme = theme
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0a0118' : '#e1eaf5')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0d0e11' : '#ffffff')
 }
 
 export function initializeTheme() {

@@ -129,9 +129,9 @@ onBeforeUnmount(() => { candidateRequest?.abort(); clearTimeout(searchTimer) })
 <style scoped>
 .inline-action { min-height:36px; padding:0; border:0; background:transparent; color:var(--home-link); font:inherit; cursor:pointer; }
 .inline-action:focus-visible,.plan-reminders summary:focus-visible { outline:2px solid var(--home-link); outline-offset:3px; }
-.plan-summary { margin:0 0 6px; font-size:13px; line-height:1.7; color:var(--home-muted); }
-.plan-reminders { margin-top:18px; padding-top:16px; border-top:1px solid var(--home-edge); }
-.plan-reminders summary { padding:6px 0; color:var(--home-secondary); cursor:pointer; font-size:14px; }
+.plan-summary { margin:0 0 10px; font-size:12.5px; line-height:1.6; color:var(--home-muted); }
+.plan-reminders { margin-top:6px; padding-top:12px; border-top:1px solid var(--home-edge); }
+.plan-reminders summary { padding:6px 0; color:var(--home-secondary); cursor:pointer; font-size:13px; font-weight:500; }
 .plan-reminders h3 { margin:18px 0 0; font-size:13px; color:var(--home-secondary); font-weight:600; }
 .plan-reminders h3 span { margin-left:8px; color:var(--home-muted); font-weight:400; }
 .plan-feedback,.plan-error { margin:12px 0 0; font-size:13px; line-height:1.7; overflow-wrap:anywhere; }

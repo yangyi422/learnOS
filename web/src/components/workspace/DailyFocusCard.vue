@@ -15,6 +15,7 @@
     </div>
 
     <template v-else-if="hasAnyFocus">
+      <div class="daily-focus-slots" :class="{ 'is-dual': compact }">
       <div
         v-for="slot in slots"
         :key="slot.context"
@@ -65,6 +66,7 @@
           <button v-if="conflicts[slot.context]" type="button" class="focus-action focus-action--reload" @click="$emit('reload')">刷新</button>
           <button v-else type="button" class="focus-action focus-action--retry" @click="$emit('retry', slot.context)">重试</button>
         </p>
+      </div>
       </div>
     </template>
 
@@ -170,78 +172,74 @@ function emptySlotCopy(context: DailyFocusContext) {
 </script>
 
 <style scoped>
-.daily-focus-card { gap: 20px; }
+.daily-focus-card { gap: 18px; }
 .daily-focus-card.is-switching > * { visibility: hidden; }
 .daily-focus-card__heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
-.daily-focus-card__heading .section-kicker { display: flex; align-items: center; gap: 10px; font-size: var(--home-label-size, 18px); font-weight: 600; letter-spacing: var(--home-label-tracking, 0); color: var(--home-label-color, var(--home-ink)); }
-.daily-focus-card__heading .section-kicker svg { width: 22px; height: 22px; color: var(--home-muted); }
+.daily-focus-card__heading .section-kicker { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; background: var(--steep-peach); color: var(--steep-sienna); font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.daily-focus-card__heading .section-kicker svg { width: 14px; height: 14px; color: var(--steep-sienna); }
 .daily-focus-card__hint { color: var(--home-muted); font-size: 12px; }
-.daily-focus-slot { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 1; }
-.daily-focus-slot + .daily-focus-slot { padding-top: 18px; border-top: 1px solid var(--home-edge); }
-.daily-focus-slot__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.daily-focus-context { color: var(--home-secondary); font-size: 13px; font-weight: 600; letter-spacing: .04em; }
-.daily-focus-state { border: 1px solid var(--home-edge); border-radius: 999px; padding: 1px 9px; background: var(--home-tint); color: var(--home-secondary); font-size: 11.5px; font-weight: 500; line-height: 1.6; }
-.daily-focus-state.is-done { color: var(--color-success, var(--home-link)); }
-.daily-focus-state.is-invalid { color: var(--color-warning); }
-.daily-focus-state.is-empty { color: var(--home-muted); background: transparent; }
-.daily-focus-heading { margin: 0; min-width: 0; font-weight: 600; letter-spacing: -.01em; }
-.daily-focus-title { display: inline-block; color: var(--home-ink); font-size: 36px; font-weight: 600; line-height: 1.45; text-decoration: none; overflow-wrap: anywhere; border-radius: 6px; }
+.daily-focus-slots { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.daily-focus-slots.is-dual { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; align-items: start; }
+.daily-focus-slot { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1; }
+.daily-focus-slots:not(.is-dual) .daily-focus-slot + .daily-focus-slot { padding-top: 18px; border-top: 1px solid var(--home-edge); }
+.daily-focus-slots.is-dual .daily-focus-slot + .daily-focus-slot { padding-left: 28px; border-left: 1px solid var(--home-edge); }
+.daily-focus-slot__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.daily-focus-context { color: var(--home-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.daily-focus-state { border: 0; border-radius: 999px; padding: 1px 8px; background: var(--home-tint); color: var(--home-secondary); font-size: 11px; font-weight: 500; line-height: 1.65; }
+.daily-focus-state.is-done { background: var(--color-success-soft); color: var(--color-success); }
+.daily-focus-state.is-invalid { background: var(--color-warning-soft); color: var(--color-warning); }
+.daily-focus-state.is-empty { color: var(--home-muted); background: transparent; padding-inline: 0; }
+.daily-focus-heading { margin: 2px 0 0; min-width: 0; font-weight: 600; letter-spacing: -.02em; }
+.daily-focus-title { display: inline-block; color: var(--home-ink); font-family: var(--font-ui); font-size: 26px; font-weight: 600; line-height: 1.32; letter-spacing: -.02em; text-decoration: none; overflow-wrap: anywhere; border-radius: 6px; }
 a.daily-focus-title { text-underline-offset: 4px; }
 a.daily-focus-title:hover { color: var(--home-link); text-decoration: underline; }
 a.daily-focus-title:focus-visible { outline: 2px solid var(--home-link); outline-offset: 4px; }
-.daily-focus-title.is-muted { color: var(--home-secondary); font-size: 28px; }
+.daily-focus-title.is-muted { color: var(--home-secondary); font-size: 20px; }
 .daily-focus-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--home-muted); font-size: 13px; line-height: 1.6; }
 .daily-focus-meta span { display: inline-flex; align-items: center; padding: 0; border: 0; background: transparent; }
 .daily-focus-meta span + span::before { content: '·'; margin-right: 8px; opacity: .5; }
-.daily-focus-reason { margin: 0; font-size: 14px; line-height: 1.75; color: var(--home-secondary); overflow-wrap: anywhere; }
+.daily-focus-reason { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--home-secondary); overflow-wrap: anywhere; }
 .daily-focus-reason.is-invalid { color: var(--color-warning); }
 .daily-focus-reason.is-done { color: var(--home-secondary); }
-.daily-focus-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 4px; }
-.focus-action { min-height: 36px; padding: 6px 16px; border: 1px solid var(--home-edge); border-radius: 999px; background: var(--home-tint); color: var(--home-ink); font: inherit; font-size: 13px; line-height: 1.5; cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease; }
-.focus-action:hover:not(:disabled) { border-color: var(--home-reflection); color: var(--home-link); }
+.daily-focus-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.focus-action { min-height: 34px; padding: 5px 15px; border: 1px solid var(--control-border); border-radius: 999px; background: transparent; color: var(--home-ink); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.45; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+.focus-action:hover:not(:disabled) { border-color: var(--control-border-hover); background: var(--home-tint); color: var(--home-ink); }
 .focus-action:focus-visible { outline: 2px solid var(--home-link); outline-offset: 3px; }
 .focus-action:disabled { opacity: .55; cursor: wait; }
-.focus-action--complete { border-color: transparent; background: var(--home-primary); color: var(--button-primary-text, #fff); }
-.focus-action--complete:hover:not(:disabled) { color: #fff; filter: brightness(1.06); }
-:root[data-theme='light'] .focus-action {
-  border-color: rgba(74,96,122,.16);
-  background: rgba(255,255,255,.50);
-}
-:root[data-theme='light'] .focus-action:hover:not(:disabled) {
-  border-color: rgba(74,96,122,.24);
-  background: rgba(255,255,255,.72);
-}
-:root[data-theme='light'] .focus-action--complete {
-  border-color: transparent;
-  background: var(--home-primary);
-}
-:root[data-theme='light'] .focus-action--clear {
-  background: transparent;
-}
-.focus-action--clear { background: transparent; color: var(--home-secondary); }
-.focus-action--pick { border-color: var(--home-edge); background: var(--home-tint); color: var(--home-link); }
+.focus-action--complete { border-color: transparent; background: var(--home-primary); color: var(--home-primary-text); }
+.focus-action--complete:hover:not(:disabled) { background: var(--home-primary-hover); border-color: transparent; color: var(--home-primary-text); }
+.focus-action--clear { background: transparent; color: var(--home-muted); border-color: transparent; padding-inline: 10px; }
+.focus-action--clear:hover:not(:disabled) { border-color: transparent; background: var(--home-tint); color: var(--home-ink); }
+.focus-action--pick { border-color: var(--control-border); background: transparent; color: var(--home-ink); }
 .daily-focus-saving { color: var(--home-muted); font-size: 12px; }
 .daily-focus-error { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--color-danger); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .daily-focus-error .focus-action { min-height: 32px; padding: 2px 12px; }
 .daily-focus-load-error { padding: 6px 0; }
-.daily-focus-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; min-width: 0; }
-.daily-focus-empty h2 { margin: 0; color: var(--home-ink); font-size: 30px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
-.daily-focus-empty p { margin: 0; max-width: 48ch; color: var(--home-secondary); font-size: 14px; line-height: 1.8; }
-.daily-focus-empty__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.daily-focus-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding-block: 6px; }
+.daily-focus-empty h2 { margin: 0; color: var(--home-ink); font-family: var(--font-ui); font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.35; overflow-wrap: anywhere; }
+.daily-focus-empty p { margin: 0; max-width: 48ch; color: var(--home-secondary); font-size: 14px; line-height: 1.75; }
+.daily-focus-empty__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .daily-focus-empty__actions :deep(.el-button + .el-button) { margin-left: 0; }
-.daily-focus-empty__actions :deep(.el-button) { min-height: 36px; padding-inline: 18px; border-radius: 999px; border-color: var(--home-edge); background: var(--home-tint); color: var(--home-link); font-size: 13px; }
+.daily-focus-empty__actions :deep(.el-button) { min-height: 36px; padding-inline: 18px; border-radius: 999px; border-color: var(--control-border); background: transparent; color: var(--home-ink); font-size: 13px; font-weight: 500; }
+.daily-focus-empty__actions :deep(.el-button:first-child) { border-color: transparent; background: var(--home-primary); color: var(--home-primary-text); }
+.daily-focus-empty__actions :deep(.el-button:first-child:hover) { background: var(--home-primary-hover); }
+.daily-focus-empty__actions :deep(.el-button:not(:first-child):hover) { border-color: var(--control-border-hover); background: var(--home-tint); }
 .daily-focus-empty__actions :deep(.el-button:focus-visible) { outline: 2px solid var(--home-link); outline-offset: 3px; }
-/* All-context view keeps both scenes as compact summaries instead of two large cards. */
-.daily-focus-slot--compact .daily-focus-title { font-size: 20px; line-height: 1.5; }
-.daily-focus-slot--compact .daily-focus-title.is-muted { font-size: 18px; }
-.daily-focus-slot--compact .daily-focus-actions { gap: 6px 8px; }
-.daily-focus-slot--compact .focus-action { min-height: 32px; padding: 4px 14px; font-size: 12px; }
+/* All-context view keeps both scenes side-by-side and compact. */
+.daily-focus-slot--compact .daily-focus-title { font-size: 18.5px; line-height: 1.42; letter-spacing: -.015em; }
+.daily-focus-slot--compact .daily-focus-title.is-muted { font-size: 16.5px; }
+.daily-focus-slot--compact .daily-focus-actions { gap: 6px; margin-top: 6px; }
+.daily-focus-slot--compact .focus-action { min-height: 30px; padding: 4px 12px; font-size: 12px; }
 .daily-focus-slot--compact .daily-focus-slot__empty-copy { margin: 0; color: var(--home-muted); font-size: 13px; line-height: 1.7; }
 .daily-focus-slot__empty-copy { margin: 0; color: var(--home-secondary); font-size: 14px; line-height: 1.75; }
+@media (max-width: 680px) {
+  .daily-focus-slots.is-dual { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .daily-focus-slots.is-dual .daily-focus-slot + .daily-focus-slot { padding-left: 0; padding-top: 18px; border-left: 0; border-top: 1px solid var(--home-edge); }
+}
 @media (max-width: 700px) {
-  .daily-focus-title { font-size: 26px; }
+  .daily-focus-title { font-size: 22px; }
   .daily-focus-slot--compact .daily-focus-title { font-size: 18px; }
-  .daily-focus-empty h2 { font-size: 24px; }
+  .daily-focus-empty h2 { font-size: 21px; }
   .focus-action, .daily-focus-empty__actions :deep(.el-button) { min-height: 44px; }
   .daily-focus-slot--compact .focus-action { min-height: 44px; }
 }

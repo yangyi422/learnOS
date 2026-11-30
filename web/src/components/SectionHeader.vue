@@ -27,5 +27,5 @@ h2 { margin: 0; color: var(--text-primary); font-size: var(--font-section-title)
 .section-header__description { margin: var(--space-2) 0 0; color: var(--text-secondary); font-size: var(--font-meta); line-height: 1.5; }
 .section-header__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .section-header__actions :deep(.el-button + .el-button) { margin-left: 0; }
-@media (max-width: 768px) { .section-header { flex-wrap: wrap; gap: var(--space-3); } .section-header__actions { justify-content: flex-start; } }
+@media (max-width: 820px) { .section-header { align-items: flex-start; flex-wrap: wrap; gap: var(--space-3); } .section-header__actions { justify-content: flex-start; } }
 </style>

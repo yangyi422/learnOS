@@ -256,8 +256,8 @@ const { preference } = useTheme()
 const appearanceOpen = ref(false)
 const themeOptions: { value: ThemePreference; label: string; description: string; icon: 'system' | 'sun' | 'moon' }[] = [
   { value: 'system', label: '跟随系统', description: '随操作系统明暗设置变化', icon: 'system' },
-  { value: 'light', label: '浅色主题', description: '透明玻璃与柔和环境色', icon: 'sun' },
-  { value: 'dark', label: '深色主题', description: '使用深紫画布与玻璃表面', icon: 'moon' },
+  { value: 'light', label: '浅色主题', description: '暖白纸面与单一暖桃焦点', icon: 'sun' },
+  { value: 'dark', label: '深色主题', description: '暖炭黑纸面与低饱和对比', icon: 'moon' },
 ]
 const descriptionColumns = computed(() => window.matchMedia('(max-width: 700px)').matches ? 1 : 2)
 const providerChanged = computed(() => Boolean(aiConfig.value && aiForm.value.provider !== aiConfig.value.provider))
@@ -417,6 +417,7 @@ async function revokeToken(item: APITokenView) {
 <style scoped>
 
 .appearance-settings { margin-bottom: 18px; }
+:deep(.page-header h1) { font-family: var(--font-ui); font-weight: 600; font-size: 26px; }
 .appearance-settings__copy { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .appearance-settings__eyebrow { color: var(--text-tertiary); font-size: var(--font-meta); font-weight: 500; letter-spacing: normal; }
 .appearance-settings h2 { margin: 5px 0 4px; color: var(--text-primary); font-size: 18px; }
@@ -454,7 +455,7 @@ async function revokeToken(item: APITokenView) {
 .consistency-group article + article { margin-top: 8px; }
 .consistency-group code, .consistency-group p { color: var(--text-secondary); font-size: 12px; }
 .consistency-group p { margin: 0; }
-.advanced-settings { border: 1px solid var(--border-default); border-radius: var(--radius-card); padding: 0 18px; background: var(--bg-surface); }
+.advanced-settings { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 0 18px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
 .timeout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .timeout-grid div { padding: 14px; background: var(--bg-subtle); border-radius: 8px; display: flex; justify-content: space-between; gap: 10px; }
 @media (max-width: 700px) {

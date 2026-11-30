@@ -255,8 +255,8 @@ test('Current Focus 使用最近学习位置作为回退', async ({ page }) => {
     learning: [learning],
   })
   await page.goto('/')
-  // Learning is a global entry in the middle column, never the middle action focus.
-  const learningSection = page.locator('.home-focus-lane .learning-section')
+  // Learning is a global entry in the right stream lane, never the action focus.
+  const learningSection = page.locator('.home-right-lane .learning-section')
   await expect(learningSection).toContainText(learning.lesson_title)
   await expect(learningSection).toContainText(learning.course_name)
   await expect(learningSection.getByRole('link').first()).toBeVisible()
@@ -599,47 +599,61 @@ for (const theme of ['light', 'dark'] as const) for (const width of [1920, 1440,
     await expect(page.locator('.home-light-field')).toHaveCount(1)
     await expect(page.locator('.home-light-field')).toHaveAttribute('aria-hidden', 'true')
     const rect = async (selector: string) => (await page.locator(selector).boundingBox())!
-    const focus = await rect('.focus-card'), projects = await rect('.projects-section'), today = await rect('.today-section'), lesson = await rect('.learning-section'), recent = await rect('.recent-section')
-    if (width >= 1100) {
+    const focus = await rect('.focus-card'), projects = await rect('.projects-section'), today = await rect('.today-section'), capture = await rect('.capture-section'), lesson = await rect('.learning-section'), recent = await rect('.recent-section')
+    if (width >= 1180) {
       await expect(page.getByRole('navigation', { name: '主要导航' })).toBeVisible()
       const nav = await rect('.home-topnav')
-      expect(Math.abs(nav.x + nav.width / 2 - focus.x - focus.width / 2)).toBeLessThan(1)
+      const bar = await rect('.home-topbar')
+      expect(Math.abs(nav.x + nav.width / 2 - bar.x - bar.width / 2)).toBeLessThan(2)
       const actions = await rect('.home-header-actions')
       expect(nav.x + nav.width).toBeLessThanOrEqual(actions.x)
-      expect(projects.x + projects.width).toBeLessThan(focus.x)
-      expect(focus.x + focus.width).toBeLessThan(recent.x)
-      expect(Math.abs(today.y - focus.y)).toBeLessThan(1)
-      expect(recent.y).toBeGreaterThan(focus.y)
-      expect(today.y).toBeLessThan(projects.y)
-      expect(lesson.y).toBeGreaterThan(recent.y)
-      expect(focus.width).toBeGreaterThan(projects.width)
-      expect(focus.height).toBeGreaterThan(320)
-    } else if (width > 700) {
-      await expect(page.getByLabel('打开导航')).toBeVisible()
-      expect(focus.x + focus.width).toBeLessThan(projects.x)
-      expect(lesson.y).toBeGreaterThan(focus.y + focus.height)
     } else {
+      await expect(page.getByLabel('打开导航')).toBeVisible()
+    }
+    if (width > 960) {
       expect(focus.y).toBeLessThan(today.y)
       expect(today.y).toBeLessThan(projects.y)
-      expect(projects.y).toBeLessThan(recent.y)
-      expect(recent.y).toBeLessThan(lesson.y)
+      expect(focus.x + focus.width).toBeLessThan(capture.x)
+      expect(focus.x + focus.width).toBeLessThan(recent.x)
+      expect(capture.y).toBeLessThan(lesson.y)
+      expect(lesson.y).toBeLessThan(recent.y)
+      expect(focus.width).toBeGreaterThan(recent.width)
+      expect(focus.height).toBeGreaterThan(220)
+    } else {
+      expect(focus.y).toBeLessThan(capture.y)
+      expect(capture.y).toBeLessThan(today.y)
+      expect(today.y).toBeLessThan(projects.y)
+      expect(projects.y).toBeLessThan(lesson.y)
+      expect(lesson.y).toBeLessThan(recent.y)
     }
     const material = await page.evaluate(() => {
-      const cards = ['.focus-card', '.projects-section', '.today-section', '.learning-section', '.capture-section', '.recent-section'].map(s => document.querySelector(s)!)
-      const styles = cards.map(el => getComputedStyle(el))
-      return { opacity: styles.map(s => s.opacity), fills: styles.map(s => s.backgroundColor), blur: styles.map(s => s.backdropFilter), materials: cards.map(el => {
-        const s = getComputedStyle(el), p = getComputedStyle(el, '::before')
-        return JSON.stringify([s.backgroundColor, s.backgroundImage, s.borderTopColor, s.boxShadow, s.backdropFilter, p.backgroundImage, p.maskImage])
-      }), light: getComputedStyle(document.querySelector('.home-light-field')!, '::before').backgroundImage, pointer: getComputedStyle(document.querySelector('.home-light-field')!).pointerEvents, overflow: document.documentElement.scrollWidth > innerWidth, ambient: getComputedStyle(document.querySelector('.home-ambient-host')!).backgroundImage }
+      const elevated = ['.focus-card', '.learning-section', '.capture-entry'].map(s => document.querySelector(s)!)
+      const frameless = ['.today-section', '.projects-section', '.recent-section'].map(s => document.querySelector(s)!)
+      const elevatedStyles = elevated.map(el => getComputedStyle(el))
+      const framelessStyles = frameless.map(el => getComputedStyle(el))
+      return {
+        opacity: [...elevatedStyles, ...framelessStyles].map(s => s.opacity),
+        elevatedBgs: elevatedStyles.map(s => s.backgroundColor),
+        elevatedShadows: elevatedStyles.map(s => s.boxShadow),
+        elevatedBlurs: elevatedStyles.map(s => s.backdropFilter),
+        framelessBgs: framelessStyles.map(s => s.backgroundColor),
+        framelessShadows: framelessStyles.map(s => s.boxShadow),
+        light: getComputedStyle(document.querySelector('.home-light-field')!, '::before').backgroundImage,
+        pointer: getComputedStyle(document.querySelector('.home-light-field')!).pointerEvents,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+        ambient: getComputedStyle(document.querySelector('.home-ambient-host')!).backgroundImage,
+      }
     })
+    const expectedCardBg = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(22, 23, 28)'
     expect(material.opacity.every(value => value === '1')).toBe(true)
-    expect(material.fills.every(value => /^rgba/.test(value))).toBe(true)
-    expect(new Set(material.materials).size).toBe(1)
-    expect(material.blur.every(value => value === (theme === 'light' ? 'blur(8px) saturate(1.03)' : 'blur(10px) saturate(1.1)'))).toBe(true)
-    expect(material.light.match(/radial-gradient/g)).toHaveLength(3)
+    expect(material.elevatedBgs.every(value => value === expectedCardBg)).toBe(true)
+    expect(material.elevatedShadows.every(value => value !== 'none')).toBe(true)
+    expect(material.elevatedBlurs.every(value => value === 'none')).toBe(true)
+    expect(material.framelessBgs.every(value => value === 'rgba(0, 0, 0, 0)')).toBe(true)
+    expect(material.framelessShadows.every(value => value === 'none')).toBe(true)
+    expect(material.light).toBe('none')
     expect(material.pointer).toBe('none')
-    if (theme === 'dark') expect(material.ambient).toBe('none')
-    else expect(material.ambient).toContain('linear-gradient')
+    expect(material.ambient).toBe('none')
     expect(material.overflow).toBe(false)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.mouse.move(0, 0)
@@ -765,14 +779,25 @@ test.describe('Home border continuity', () => {
     test(`complete base outlines in ${theme}`, async ({ page }, info) => {
       await page.setViewportSize({ width: 1440, height: 1000 })
       await page.addInitScript(theme => localStorage.setItem('learnos-theme', theme), theme)
-      await installWorkspaceMocks(page, {}, { recent: recentFacts })
+      const learning: WorkspaceLearningItem = {
+        course_id: 21, course_name: '认知科学', unit_title: '认知偏差', lesson_id: 22,
+        lesson_title: '为什么我们会高估自己的判断？', core_question: '从真实判断中识别直觉与证据。',
+        current_level: 'understand', cognitive_status: 'stable', last_learning_at: timestamp,
+        has_current_lesson: true, updated_at: timestamp,
+      }
+      await installWorkspaceMocks(page, { learning: [learning] }, { recent: recentFacts })
       await installRecentSourceMocks(page)
       await page.goto('/')
       await expect(page.locator('.home-recent-row')).toHaveCount(4)
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      let sharedHover: string[] | undefined
-      for (const selector of ['.focus-card', '.today-section', '.projects-section', '.capture-section', '.recent-section']) {
-        const card = page.locator(selector)
+      const expectedCards: [string, string][] = [
+        ['.focus-card', '20px'],
+        ['.learning-section', '18px'],
+        ['.capture-entry', '18px'],
+        ['.project-row', '16px'],
+      ]
+      for (const [selector, radius] of expectedCards) {
+        const card = page.locator(selector).first()
         await card.scrollIntoViewIfNeeded()
         await page.mouse.move(0, 0)
         const base = await card.evaluate(el => {
@@ -787,23 +812,15 @@ test.describe('Home border continuity', () => {
         expect(new Set(base.colors).size).toBe(1)
         expect(base.colors[0]).not.toBe('rgba(0, 0, 0, 0)')
         expect(base.widths).toEqual(['1px', '1px', '1px', '1px'])
-        expect(base.radii).toEqual(['16px', '16px', '16px', '16px'])
+        expect(base.radii).toEqual([radius, radius, radius, radius])
         expect(base.opacity).toBe('1')
         expect(base.outline).toBe('none')
-        if (selector !== '.focus-card') {
-          // Since the unified film, the card element paints no fill at all; the
-          // material lives on ::before (design.md §3), so there is nothing to clip.
-          expect(await card.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none')
-          expect(await card.evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('gradient')
-        }
+        expect(await card.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none')
         const bounds = (await card.boundingBox())!
         const name = selector.slice(1)
         await card.screenshot({ path: info.outputPath(`border-${theme}-${name}-default-2x.png`) })
         await card.hover()
         await expect.poll(() => card.evaluate(el => getComputedStyle(el).borderTopColor)).not.toBe(base.colors[0])
-        const hover = await card.evaluate(el => { const s = getComputedStyle(el); return [s.borderTopColor, s.backgroundColor, s.boxShadow] })
-        if (sharedHover) expect(hover).toEqual(sharedHover)
-        else sharedHover = hover
         expect(await card.boundingBox()).toEqual(bounds)
         expect(await card.evaluate(el => getComputedStyle(el).borderBottomColor)).toBe(await card.evaluate(el => getComputedStyle(el).borderTopColor))
         await card.screenshot({ path: info.outputPath(`border-${theme}-${name}-hover-2x.png`) })
@@ -832,14 +849,14 @@ test('首页色系支持自定义、刷新保留、主题切换与恢复默认',
   await openAppearance()
   const dialog = page.getByRole('dialog', { name: '外观设置' })
   await dialog.getByRole('button', { name: '浅色', exact: true }).click()
-  await dialog.getByRole('button', { name: '玫瑰色系', exact: true }).click()
+  await dialog.getByRole('button', { name: '梅紫色系', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-home-accent', 'custom')
-  await expect(dialog.getByRole('button', { name: '玫瑰色系' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.focus-card')).toHaveCSS('--home-primary', '#be477d')
+  await expect(dialog.getByRole('button', { name: '梅紫色系' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.focus-card')).toHaveCSS('--home-primary', '#6b3fa0')
   await page.screenshot({ path: info.outputPath('appearance-desktop.png') })
   await dialog.getByRole('button', { name: '完成', exact: true }).click()
   await page.reload()
-  await expect(page.locator('.focus-card')).toHaveCSS('--home-primary', '#be477d')
+  await expect(page.locator('.focus-card')).toHaveCSS('--home-primary', '#6b3fa0')
   await openAppearance()
   await dialog.getByLabel('自定义界面颜色').fill('#ffff00')
   await expect(page.locator('html')).toHaveCSS('--home-user-foreground', '#000000')
@@ -851,7 +868,7 @@ test('首页色系支持自定义、刷新保留、主题切换与恢复默认',
   await page.screenshot({ path: info.outputPath('appearance-mobile.png') })
   await dialog.getByRole('button', { name: '恢复默认色系' }).click()
   await expect(page.locator('html')).not.toHaveAttribute('data-home-accent')
-  await expect(page.locator('.focus-card')).toHaveCSS('--home-primary', '#713dff')
+  await expect(page.locator('.focus-card')).toHaveCSS('--home-primary', '#f4f3f0')
   await dialog.getByRole('button', { name: '完成', exact: true }).click()
   await page.reload()
   await expect(page.locator('html')).not.toHaveAttribute('data-home-accent')
@@ -882,8 +899,8 @@ test('普通用户可调色，存储不可用时仍即时生效并提示', async
   await page.getByRole('button', { name: '个人空间菜单' }).click()
   await page.getByRole('menuitem', { name: '外观设置', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '外观设置' })
-  await dialog.getByRole('button', { name: '冰川蓝色系', exact: true }).click()
-  await expect(page.locator('.focus-card')).toHaveCSS('--home-primary', '#2864d7')
+  await dialog.getByRole('button', { name: '深蓝色系', exact: true }).click()
+  await expect(page.locator('.focus-card')).toHaveCSS('--home-primary', '#1f4a7c')
   await expect(dialog.getByRole('status')).toContainText('未允许保存')
 })
 
@@ -1066,17 +1083,49 @@ test('继续上次只在建议与今日焦点不同时出现', async ({ page }) 
   await expect(resume).toContainText('下一步')
 })
 
-test('右栏的快速记录入口打开同一个弹层', async ({ page }) => {
-  await installWorkspaceMocks(page)
+test('右栏的快速记录支持直接输入保存且不弹窗', async ({ page }) => {
+  const inbox = await installWorkspaceMocks(page, {}, { failCreateTimes: 1 })
   await page.goto('/')
-  await expect(page.locator('.home-right-lane .capture-section')).toBeVisible()
-  await page.locator('.capture-entry').click()
-  const capture = page.getByRole('dialog', { name: '快速记录', exact: true })
-  await expect(capture).toBeVisible()
-  await expect(capture.getByRole('textbox', { name: '快速记录到收集箱' })).toBeVisible()
+  const section = page.locator('.home-right-lane .capture-section')
+  await expect(section).toBeVisible()
+  const input = section.getByRole('textbox', { name: '记下一个想法，或一条链接' })
+  await expect(input).toBeVisible()
+  const submit = section.getByRole('button', { name: '保存到收集箱' })
+  await expect(submit).toBeDisabled()
+
+  // Failed write keeps input text and shows error inline without opening a dialog.
+  await input.fill('需要保留的记录')
+  await expect(submit).toBeEnabled()
+  await input.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(section.getByRole('alert')).toContainText('请检查收集内容')
+  await expect(input).toHaveValue('需要保留的记录')
+
+  // Retrying via Enter saves, clears draft, and refreshes inbox count.
+  await input.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const toast = page.locator('.el-message').last()
+  await expect(toast).toContainText('已保存到收集箱')
+  await expect(toast).toHaveCSS('top', '76px')
+  const toastBox = (await toast.boundingBox())!
+  const topbarBox = (await page.locator('.home-topbar').boundingBox())!
+  expect(toastBox.y).toBeGreaterThanOrEqual(topbarBox.y + topbarBox.height)
+  await expect(input).toHaveValue('')
+  await expect(page.getByRole('link', { name: '收集箱 · 2 条待整理' })).toBeVisible()
+  expect(inbox[0]?.content).toBe('需要保留的记录')
+
+  // Shift+Enter inserts newline without submitting; submitting via + saves URL.
+  await input.click()
+  await input.type('https://example.com/note')
+  await input.press('Shift+Enter')
+  await input.type('第二行说明')
+  await expect(input).toHaveValue('https://example.com/note\n第二行说明')
+  await submit.click()
+  await expect(input).toHaveValue('')
+  await expect(page.getByRole('link', { name: '收集箱 · 3 条待整理' })).toBeVisible()
 })
 
-test('全局学习固定在中栏焦点卡下方，最近内容固定在右栏', async ({ page }) => {
+test('全局学习与最近内容固定在右栏且顺序稳定', async ({ page }) => {
   const learning: WorkspaceLearningItem = {
     course_id: 21, course_name: '认知科学', unit_title: '认知偏差', lesson_id: 22,
     lesson_title: '为什么我们会高估自己的判断？', core_question: '从真实判断中识别直觉与证据。',
@@ -1086,8 +1135,13 @@ test('全局学习固定在中栏焦点卡下方，最近内容固定在右栏',
   await installWorkspaceMocks(page, { learning: [learning] }, { recent: recentFacts })
   await installRecentSourceMocks(page)
   await page.goto('/')
-  await expect(page.locator('.home-focus-lane .learning-section')).toBeVisible()
-  await expect(page.locator('.home-right-lane .recent-section')).toBeVisible()
-  await expect(page.locator('.home-right-lane .learning-section')).toHaveCount(0)
-  await expect(page.locator('.home-focus-lane .recent-section')).toHaveCount(0)
+  const learningSection = page.locator('.home-right-lane .learning-section')
+  const recentSection = page.locator('.home-right-lane .recent-section')
+  await expect(learningSection).toBeVisible()
+  await expect(recentSection).toBeVisible()
+  await expect(page.locator('.home-left-lane .learning-section')).toHaveCount(0)
+  await expect(page.locator('.home-left-lane .recent-section')).toHaveCount(0)
+  const learningBox = (await learningSection.boundingBox())!
+  const recentBox = (await recentSection.boundingBox())!
+  expect(learningBox.y).toBeLessThan(recentBox.y)
 })

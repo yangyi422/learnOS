@@ -55,8 +55,11 @@ for (const width of [1920, 1440, 1280, 1024, 390]) {
         const boardCap = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--width-board')))
         expect(metrics.width, url).toBeLessThanOrEqual(Math.min(width, boardCap) + 0.5)
       }
-      // Home is anchored to the same frame as every other route now.
-      if (url !== '/projects') {
+      // Home keeps its own 1120px studio frame; board keeps --width-board.
+      if (url === '/') {
+        expect(metrics.width, url).toBeLessThanOrEqual(Math.min(width, 1120) + 0.5)
+      }
+      if (url !== '/projects' && url !== '/') {
         if (baselines.has(metrics.variant)) expect(Math.abs(metrics.left - baselines.get(metrics.variant)!), url).toBeLessThan(1)
         else baselines.set(metrics.variant, metrics.left)
       }
@@ -73,9 +76,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.route('**/api/v1/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: new URL(route.request().url()).pathname.endsWith('/auth/me') ? { id: 1, role: 'admin' } : { date: stamp, focus: { kind: 'empty' }, daily_focus: { work: null, life: null }, today: { doing: [], due: [], next: [] }, projects: [], learning: [], inbox: { count: 0, items: [] }, errors: {} } }) }))
     await page.goto('/')
     await expect(page.locator('.page-header h1')).toBeVisible()
-    await expect(page.locator('.page-header h1')).toHaveCSS('font-size', '44px')
+    await expect(page.locator('.page-header h1')).toHaveCSS('font-size', '36px')
     await expect(page.getByRole('button', { name: '快速记录', exact: true })).toHaveCSS('border-radius', '999px')
-    if (theme === 'dark') await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 1, 24)')
+    if (theme === 'dark') await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 14, 17)')
     const colors = await page.evaluate(() => {
       const resolve = (name: string) => {
         const element = document.createElement('span'); element.style.color = `var(${name})`; document.body.append(element)
@@ -130,7 +133,7 @@ test('default light keeps an explicit system or dark preference working', async 
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/login')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e1eaf5')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff')
   // 'system' still follows the OS, and an explicit dark choice still wins.
   await page.evaluate(() => localStorage.setItem('learnos-theme', 'system'))
   await page.reload()

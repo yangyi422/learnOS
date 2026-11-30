@@ -3,9 +3,12 @@ import AppShell from '@/components/AppShell.vue'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
+const messageConfig = { offset: 76 }
 </script>
 
 <template>
-  <RouterView v-if="route.path === '/login'" />
-  <AppShell v-else />
+  <el-config-provider :message="messageConfig">
+    <RouterView v-if="route.path === '/login'" />
+    <AppShell v-else />
+  </el-config-provider>
 </template>

@@ -52,3 +52,7 @@ async function toggleStatus(user: User) { const status = user.status === 'active
 async function showCourses(user: User) { selected.value = user; coursesOpen.value = true; coursesLoading.value = true; try { courses.value = await listUserCourses(user.id) } catch (reason) { ElMessage.error(reason instanceof Error ? reason.message : '课程读取失败') } finally { coursesLoading.value = false } }
 onMounted(load)
 </script>
+
+<style scoped>
+:deep(.page-header h1) { font-family: var(--font-ui); font-weight: 600; font-size: 26px; }
+</style>

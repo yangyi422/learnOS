@@ -7,10 +7,10 @@ let initialized = false
 
 export const homeColorPresets = [
   { name: '默认', color: '' },
-  { name: '冰川蓝', color: '#2864d7' },
-  { name: '极光紫', color: '#8054dc' },
-  { name: '玫瑰', color: '#be477d' },
-  { name: '松石绿', color: '#147e75' },
+  { name: '赭棕', color: '#5d2a1a' },
+  { name: '墨松', color: '#1f5c47' },
+  { name: '深蓝', color: '#1f4a7c' },
+  { name: '梅紫', color: '#6b3fa0' },
 ]
 
 export function normalizeAccent(value: unknown): string {

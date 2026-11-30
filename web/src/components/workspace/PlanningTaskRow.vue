@@ -24,20 +24,26 @@ defineEmits<{ complete: [task: PlanningTask]; open: [task: PlanningTask]; today:
 function contextLabel(value: string) { return value === 'work' ? '工作' : value === 'life' ? '生活' : '未分类' }
 </script>
 <style scoped>
-.plan-task { display:flex; align-items:flex-start; gap:10px; padding:14px 0; border-bottom:1px solid var(--home-edge); }
-.plan-task__complete,.plan-task__more { flex:none; display:grid; place-items:center; min-width:32px; min-height:32px; padding:6px; border:1px solid var(--home-edge); border-radius:9px; background:transparent; color:var(--home-secondary); cursor:pointer; }
-.plan-task__complete svg,.plan-task__more svg { width:18px; height:18px; }
-.plan-task__complete:hover { color:var(--home-link); background:var(--home-tint); }
+.plan-task { display:flex; align-items:flex-start; gap:12px; padding:12px 10px; margin-inline:-10px; border-radius:12px; border-bottom:1px solid var(--home-edge); transition:background-color 140ms ease; }
+.plan-task:last-of-type { border-bottom-color:transparent; }
+.plan-task:hover { background:var(--color-surface); }
+.plan-task__complete { flex:none; display:grid; place-items:center; width:20px; height:20px; margin-top:3px; padding:0; border:1.5px solid var(--control-border-hover); border-radius:50%; background:transparent; color:transparent; cursor:pointer; transition:border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
+.plan-task__complete svg { width:12px; height:12px; stroke-width:2.4; }
+.plan-task__complete:hover { border-color:var(--home-primary); background:var(--home-primary); color:var(--home-primary-text); }
+.plan-task__more { flex:none; display:grid; place-items:center; width:28px; height:28px; padding:0; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--home-muted); cursor:pointer; }
+.plan-task__more svg { width:16px; height:16px; }
+.plan-task__more:hover { background:var(--home-tint); color:var(--home-ink); }
 .plan-task__copy { flex:1; min-width:0; }
-.plan-task__title { padding:3px 0; border:0; background:transparent; color:var(--home-ink); font:inherit; font-size:14px; line-height:1.6; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
+.plan-task__title { padding:0; border:0; background:transparent; color:var(--home-ink); font:inherit; font-size:14.5px; font-weight:500; line-height:1.5; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
 .plan-task__title:hover { color:var(--home-link); }
-.plan-task__meta,.plan-task__date { display:flex; flex-wrap:wrap; gap:4px 8px; margin:4px 0 0; font-size:12px; line-height:1.6; color:var(--home-muted); overflow-wrap:anywhere; }
-.plan-task__focus { border:1px solid var(--home-edge); border-radius:999px; padding:0 7px; color:var(--home-link); font-size:11px; line-height:1.7; }
-.plan-task__date.is-overdue { color:var(--color-danger); }
+.plan-task__meta,.plan-task__date { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; margin:3px 0 0; font-size:12px; line-height:1.55; color:var(--home-muted); overflow-wrap:anywhere; }
+.plan-task__meta span + span:not(.plan-task__focus)::before { content:'·'; margin-right:6px; opacity:.45; }
+.plan-task__focus { margin-left:2px; border:0; border-radius:999px; padding:0 7px; background:var(--steep-peach); color:var(--steep-sienna); font-size:11px; font-weight:600; line-height:1.7; }
+.plan-task__date.is-overdue { color:var(--color-danger); font-weight:500; }
 .plan-task__actions { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:none; }
-.plan-task__more { border-color:transparent; }
-.plan-task__today { min-height:32px; border:0; background:transparent; color:var(--home-link); font:inherit; font-size:12px; cursor:pointer; }
+.plan-task__today { min-height:28px; padding:0 8px; border:1px solid var(--home-edge); border-radius:999px; background:var(--color-surface); color:var(--home-ink); font:inherit; font-size:12px; cursor:pointer; }
+.plan-task__today:hover { border-color:var(--control-border-hover); }
 button:focus-visible { outline:2px solid var(--home-link); outline-offset:3px; }
 button:disabled { opacity:.55; cursor:wait; }
-@media(max-width:700px) { .plan-task__complete,.plan-task__more,.plan-task__today { min-width:44px; min-height:44px; } }
+@media(max-width:700px) { .plan-task__complete,.plan-task__more,.plan-task__today { min-width:44px; min-height:44px; } .plan-task__complete { width:44px; height:44px; border:0; position:relative; } .plan-task__complete::before { content:''; position:absolute; width:22px; height:22px; border:1.5px solid var(--control-border-hover); border-radius:50%; } }
 </style>

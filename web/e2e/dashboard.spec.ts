@@ -80,3 +80,29 @@ for (const state of ['empty', 'domain', 'continue'] as const) {
     })
   }
 }
+
+test('loading state does not flash temporary 学习空间 heading', async ({ page }) => {
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/v1/**', async (route: Route) => {
+    const path = new URL(route.request().url()).pathname
+    const reply = (data: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) })
+    if (path === '/api/v1/auth/me') return reply({ id: 1, username: 'visual-test', role: 'admin', status: 'active' })
+    if (path === '/api/v1/courses') {
+      await gate
+      return reply([baseCourse, continuingCourse])
+    }
+    if (path === '/api/v1/courses/2/current-lesson') return reply({
+      course: { id: 2, name: continuingCourse.name }, unit: { id: 10, title: '饮水判断', objective: '判断补水需求。' },
+      lesson: { id: 101, title: '口渴是否可靠', core_question: '只要不口渴，是否说明身体不缺水？', status: 'learning', content_role: 'application', depth_level: 2 },
+    })
+    if (path.endsWith('/lessons/101/cognitive-state')) return reply({ state: { current_level: 'understand', status: 'stable' } })
+    if (path === '/api/v1/exploration/radar') return reply({ directions: [] })
+    return reply({})
+  })
+  await page.goto('/learn')
+  await expect(page.locator('.dashboard-loading')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '学习空间' })).toHaveCount(0)
+  release()
+  await expect(page.getByRole('heading', { name: '继续你的学习' })).toBeVisible()
+})

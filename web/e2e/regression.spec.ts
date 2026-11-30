@@ -692,7 +692,7 @@ test('深色主题下首页和课程档案保持基础可读性', async ({ page 
   if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: testInfo.outputPath('learning-dark.png'), fullPage: true })
   await page.goto('/login')
   await expect(page.getByRole('heading', { name: '登录你的学习空间' })).toBeVisible()
-  expect(await page.getByRole('button', { name: '登录' }).evaluate(button => getComputedStyle(button).color)).toBe('rgb(255, 255, 255)')
+  expect(await page.getByRole('button', { name: '登录' }).evaluate(button => getComputedStyle(button).color)).toBe('rgb(23, 25, 28)')
   if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: testInfo.outputPath('login-dark.png'), fullPage: true })
 })
 

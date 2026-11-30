@@ -176,13 +176,13 @@ onBeforeUnmount(() => { ++sequence; ++detailSequence })
 .finance-tabs .finance-value-entry:hover { background: transparent; color: var(--color-link); }
 .finance-tabs .finance-value-entry:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .finance-page .finance-querybar { align-items: flex-end; gap: 12px; padding: 16px 0 12px; }
-.finance-period { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--material-surface-edge); border-radius: var(--radius-surface); background: color-mix(in srgb, var(--glass-control) 55%, transparent); }
+.finance-period { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
 .finance-period-label { color: var(--text-secondary); font-size: var(--font-meta); margin-right: 8px; }
 .finance-period-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .finance-period-field label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
 .finance-period .el-select { width: 150px; }
 .finance-period-hint { color: var(--text-secondary); font-size: 12px; }
-.finance-querybar :deep(.el-select__wrapper), .finance-querybar :deep(.el-input__wrapper) { min-height: 38px; border: 1px solid var(--material-surface-edge); border-radius: var(--radius-field); box-shadow: none; background: var(--glass-control); }
+.finance-querybar :deep(.el-select__wrapper), .finance-querybar :deep(.el-input__wrapper) { min-height: 38px; border: 1px solid var(--control-border); border-radius: var(--radius-field); box-shadow: none; background: var(--color-surface); }
 .finance-querybar :deep(.el-select__wrapper.is-focused), .finance-querybar :deep(.el-input__wrapper.is-focus) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .finance-querybar > .el-button { min-height: 38px; margin-bottom: 13px; }
 .finance-querybar > .el-select, .finance-querybar > .el-input { margin-bottom: 13px; }

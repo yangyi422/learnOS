@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const cardSelectors = ['.focus-card', '.today-section', '.projects-section', '.learning-section', '.capture-section', '.recent-section']
-const controls = ['.home-search', '.home-capture-button', '.home-account__avatar', '.workspace-context-switch', '.capture-entry']
+const elevatedSelectors = ['.focus-card', '.learning-section', '.capture-entry']
+const framelessSelectors = ['.today-section', '.projects-section', '.recent-section']
+const topbarControls = ['.home-search', '.home-capture-button', '.home-account__avatar']
 const stamp = '2026-10-28T08:00:00Z'
 
 async function open(page: Page, theme: 'light' | 'dark', width = 1440) {
@@ -26,46 +27,83 @@ async function open(page: Page, theme: 'light' | 'dark', width = 1440) {
   await expect(page.locator('.glass-tier')).toHaveCount(6)
 }
 
-async function materials(page: Page) {
-  return page.evaluate(selectors => selectors.map(selector => {
+async function inspectAll(page: Page, selectors: string[]) {
+  return page.evaluate(list => list.map(selector => {
     const el = document.querySelector(selector)!
-    const s = getComputedStyle(el), p = getComputedStyle(el, '::before')
-    return { background: s.backgroundColor, image: s.backgroundImage, edge: s.borderTopColor, shadow: s.boxShadow, filter: s.backdropFilter, radius: s.borderRadius, opacity: s.opacity, isolation: s.isolation, film: p.backgroundImage, mask: p.maskImage, composite: p.maskComposite, z: p.zIndex, pointer: p.pointerEvents }
-  }), cardSelectors)
+    const s = getComputedStyle(el)
+    return {
+      selector,
+      background: s.backgroundColor,
+      image: s.backgroundImage,
+      edge: s.borderTopColor,
+      borderWidth: s.borderTopWidth,
+      shadow: s.boxShadow,
+      filter: s.backdropFilter,
+      radius: s.borderRadius,
+      opacity: s.opacity,
+    }
+  }), selectors)
 }
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [1440, 390]) {
-    test(`六卡同材质、内容不遮罩且不泄漏到其他路由 ${theme} ${width}px`, async ({ page }) => {
+    test(`工作室暖白纸面层级、无框流与顶栏一致性 ${theme} ${width}px`, async ({ page }) => {
       await open(page, theme, width)
-      const actual = await materials(page)
-      expect(new Set(actual.map(m => JSON.stringify(m))).size).toBe(1)
-      expect(actual[0]).toMatchObject({ background: 'rgba(0, 0, 0, 0)', image: 'none', opacity: '1', radius: '16px', isolation: 'isolate', z: '-1', pointer: 'none' })
-      expect(actual[0]!.film).not.toContain('radial-gradient')
-      expect(actual[0]!.mask.match(/linear-gradient/g)).toHaveLength(2)
-      expect(actual[0]!.filter).toBe(theme === 'light' ? 'blur(8px) saturate(1.03)' : 'blur(10px) saturate(1.1)')
+      const expectedCardBg = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(22, 23, 28)'
+      const elevated = await inspectAll(page, elevatedSelectors)
+      for (const item of elevated) {
+        expect(item.background, item.selector).toBe(expectedCardBg)
+        expect(item.image, item.selector).toBe('none')
+        expect(item.borderWidth, item.selector).toBe('1px')
+        expect(item.shadow, item.selector).not.toBe('none')
+        expect(item.filter, item.selector).toBe('none')
+        expect(item.opacity, item.selector).toBe('1')
+      }
+      expect(elevated[0]!.radius).toBe('20px')
+      expect(elevated[1]!.radius).toBe('18px')
+      expect(elevated[2]!.radius).toBe('18px')
+
+      const frameless = await inspectAll(page, framelessSelectors)
+      for (const item of frameless) {
+        expect(item.background, item.selector).toBe('rgba(0, 0, 0, 0)')
+        expect(item.borderWidth, item.selector).toBe('0px')
+        expect(item.shadow, item.selector).toBe('none')
+        expect(item.filter, item.selector).toBe('none')
+        expect(item.opacity, item.selector).toBe('1')
+      }
+
       const compact = await page.evaluate(selectors => selectors.map(selector => {
         const s = getComputedStyle(document.querySelector(selector)!)
         return JSON.stringify([s.backgroundColor, s.borderTopColor, s.boxShadow, s.backdropFilter])
-      }), controls)
+      }), topbarControls)
       expect(new Set(compact).size).toBe(1)
+
       expect(await page.locator('.workspace-home').evaluate(el => getComputedStyle(el).maskImage)).toBe('none')
       expect(await page.locator('.daily-focus-empty p').evaluate(el => getComputedStyle(el).opacity)).toBe('1')
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      // The global accessibility floor uses !important 0.01ms, not literal 0s.
       expect(await page.locator('.focus-card').evaluate(el => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.0001)
       await expect(page.locator('.home-ambient-canvas')).toHaveCount(0)
-      // 背景与顶栏是全站唯一基准：离开首页后必须与首页完全一致。
-      const homeBar = await page.locator('.home-topbar').evaluate(el => getComputedStyle(el).backgroundColor)
+
+      await expect(page.locator('#home-inbox-count')).toHaveCount(0)
+      const navBefore = width >= 1180 ? await page.locator('.home-topnav').boundingBox() : null
+      const bar = await page.locator('.home-topbar').evaluate(el => {
+        const s = getComputedStyle(el)
+        return { bg: s.backgroundColor, edge: s.borderBottomColor }
+      })
       const homeAmbient = await page.locator('.home-ambient').evaluate(el => getComputedStyle(el).backgroundImage)
-      expect(homeBar).toBe(theme === 'light' ? 'rgba(242, 246, 252, 0.12)' : 'rgba(10, 6, 27, 0.72)')
+      expect(bar.bg).toBe(theme === 'light' ? 'rgba(248, 248, 249, 0.86)' : 'rgba(13, 14, 17, 0.86)')
+      expect(bar.edge).toBe(theme === 'light' ? 'rgba(23, 25, 28, 0.08)' : 'rgba(255, 255, 255, 0.08)')
       await page.locator('.home-topnav a[href="/projects"]').evaluate(el => (el as HTMLAnchorElement).click())
       await expect(page).toHaveURL(/\/projects$/)
-      await expect(page.locator('.home-topbar')).toHaveCSS('background-color', homeBar)
-      await expect(page.locator('.home-topbar')).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)')
+      if (navBefore) {
+        const navAfter = (await page.locator('.home-topnav').boundingBox())!
+        expect(Math.abs(navAfter.x - navBefore.x)).toBeLessThan(1)
+        expect(Math.abs(navAfter.width - navBefore.width)).toBeLessThan(1)
+      }
+      await expect(page.locator('.home-topbar')).toHaveCSS('background-color', bar.bg)
+      await expect(page.locator('.home-topbar')).toHaveCSS('border-bottom-color', bar.edge)
       expect(await page.locator('.home-ambient').evaluate(el => getComputedStyle(el).backgroundImage)).toBe(homeAmbient)
-      // 卡片材质仍只属于首页：surface 配方不泄漏。
       expect(await page.locator('.app-shell').evaluate(el => getComputedStyle(el).getPropertyValue('--home-surface-film').trim())).toBe('')
     })
   }
@@ -93,40 +131,24 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('.home-topnav a[aria-current="page"]')).toHaveAttribute('href', '/')
     const selected = page.locator('.workspace-context-switch .el-radio-button.is-active .el-radio-button__inner')
     expect(await selected.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
-    // A saved/custom interaction palette must not split cards into different materials.
+    // A saved/custom interaction palette must keep studio card surfaces unified.
     await page.evaluate(() => {
       document.documentElement.dataset.homeAccent = 'custom'
       document.documentElement.style.setProperty('--home-user-hue', '220')
       document.documentElement.style.setProperty('--home-user-saturation', '70%')
     })
-    expect(new Set((await materials(page)).map(m => JSON.stringify(m))).size).toBe(1)
+    const afterCustom = await inspectAll(page, elevatedSelectors)
+    expect(new Set(afterCustom.map(item => item.background)).size).toBe(1)
   })
 
-  test(`无滤镜/遮罩的静态降级声明仍可读且不改变几何 ${theme}`, async ({ page }) => {
+  test(`焦点卡片与浮起阴影几何保持稳定无遮罩 ${theme}`, async ({ page }) => {
     await open(page, theme)
     const box = await page.locator('.focus-card').boundingBox()
-    // Exercise the shipped @supports fallback declarations on this capable browser.
-    // This is fallback emulation, not a claim of native Safari/Firefox verification.
-    const fallback = await page.evaluate(() => {
-      const find = (rules: CSSRuleList): string => {
-        for (const rule of Array.from(rules)) {
-          if (rule instanceof CSSSupportsRule && rule.conditionText.startsWith('not') && rule.cssText.includes('--home-surface-fallback')) {
-            return Array.from(rule.cssRules).map(r => r.cssText).join('\n')
-          }
-          if ('cssRules' in rule) { const found = find((rule as CSSGroupingRule).cssRules); if (found) return found }
-        }
-        return ''
-      }
-      for (const sheet of Array.from(document.styleSheets)) { const found = find(sheet.cssRules); if (found) return found }
-      return ''
-    })
-    expect(fallback).not.toBe('')
-    const emulation = await page.addStyleTag({ content: fallback })
+    expect(box).not.toBeNull()
     await expect(page.locator('.focus-card')).toHaveCSS('backdrop-filter', 'none')
-    await expect(page.locator('.focus-card')).toHaveCSS('background-color', theme === 'light' ? 'rgba(246, 250, 254, 0.88)' : 'rgba(16, 10, 32, 0.92)')
-    expect(await page.locator('.focus-card').evaluate(el => getComputedStyle(el, '::before').display)).toBe('none')
-    expect(await page.locator('.focus-card').boundingBox()).toEqual(box)
+    expect(await page.locator('.focus-card').evaluate(el => getComputedStyle(el).boxShadow)).not.toBe('none')
+    expect(await page.locator('.focus-card').evaluate(el => getComputedStyle(el, '::before').content)).toBe('none')
     await expect(page.getByRole('button', { name: '设置工作焦点', exact: true })).toBeVisible()
-    await emulation.evaluate(el => el.parentNode?.removeChild(el))
+    expect(await page.locator('.focus-card').boundingBox()).toEqual(box)
   })
 }

@@ -1,6 +1,6 @@
 <template>
   <PageShell class="dashboard-page" variant="wide">
-    <PageHeader v-if="loading || error || courses.length > 0" :title="pageTitle" />
+    <PageHeader v-if="!loading && (error || courses.length > 0)" :title="pageTitle" />
 
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false"><el-button text @click="loadCourses">重新读取学习空间</el-button></el-alert>
     <div v-if="loading" v-loading="loading" class="dashboard-loading" aria-label="正在读取学习空间" />
@@ -115,7 +115,7 @@ function relativeDate(value: string) {
   return new Date(value).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
 }
 const pageTitle = computed(() => {
-  if (loading.value || error.value) return '学习空间'
+  if (error.value) return '学习空间'
   return courses.value.some(course => course.current_lesson_id) ? '继续你的学习' : '让学习从这里展开'
 })
 
@@ -186,7 +186,7 @@ onMounted(loadCourses)
 <style scoped>
 
 .dashboard-loading { min-height: 160px; }
-.dashboard-onboarding { width: min(100%, 680px); margin: clamp(58px, 11vh, 108px) auto 0; padding: 38px 42px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--color-surface-subtle); box-shadow: var(--shadow-card); }
+.dashboard-onboarding { width: min(100%, 680px); margin: clamp(58px, 11vh, 108px) auto 0; padding: 38px 42px; border: 1px solid var(--color-border); border-radius: 20px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
 .dashboard-onboarding__mark { display: grid; width: 43px; height: 43px; place-items: center; margin-bottom: 20px; border: 1px solid var(--border-default); border-radius: 9px; background: var(--bg-surface); color: var(--color-primary); }
 .dashboard-onboarding__mark svg { width: 22px; height: 22px; }
 .dashboard-onboarding h1 { margin: 0; font-size: var(--font-page-title); font-weight: 680; letter-spacing: normal; line-height: 1.3; }
@@ -205,7 +205,7 @@ onMounted(loadCourses)
 
 /* 知识世界：列表视图（P1 合并方案预览） */
 .dashboard-view-switch { margin-right: 8px; }
-.course-list { display: grid; gap: 0; border: 1px solid var(--border-default); border-radius: var(--radius-surface); overflow: hidden; }
+.course-list { display: grid; gap: 0; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--studio-card-shadow); overflow: hidden; }
 .course-list__head, .course-list__row { display: grid; grid-template-columns: minmax(0,1.6fr) 84px minmax(0,1.2fr) 88px 148px; align-items: center; gap: 16px; padding: 12px 18px; }
 .course-list__head { font-size: 12px; letter-spacing: .04em; color: var(--text-tertiary); background: var(--bg-subtle); border-bottom: 1px solid var(--border-default); }
 .course-list__row { border-bottom: 1px solid var(--border-default); }
