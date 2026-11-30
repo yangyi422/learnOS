@@ -6,6 +6,24 @@ export const lifeDomains = [
 export const goalStatuses = [['considering', '考虑中'], ['active', '进行中'], ['paused', '暂停'], ['achieved', '已实现'], ['ended', '已结束']] as const
 export const domainLabel = (key: string) => lifeDomains.find(d => d[0] === key)?.[1] ?? ''
 export const goalStatusLabel = (key: string) => goalStatuses.find(d => d[0] === key)?.[1] ?? key
+export function lifeSourceLabel(type: string) {
+  return ({ project: '项目', course: '课程', inbox: '收集箱' })[type as 'project' | 'course' | 'inbox'] ?? '来源'
+}
+export function lifeSourceText(
+  event: Pick<LifeEvent, 'title' | 'description' | 'source_type' | 'source_id' | 'source_title'>,
+  separator = ' · ',
+) {
+  if (!event.source_id) return ''
+  const base = `来自${lifeSourceLabel(event.source_type)}`
+  const sourceTitle = event.source_title?.trim() ?? ''
+  if (event.source_type === 'inbox' || !sourceTitle) return base
+  const normalize = (value: string) => value.trim().replace(/\s+/g, ' ')
+  const normSource = normalize(sourceTitle)
+  const normTitle = normalize(event.title ?? '')
+  const normDesc = normalize(event.description ?? '')
+  if (normSource === normTitle || normSource === normDesc || (normDesc && normDesc.includes(normSource))) return base
+  return `${base}${separator}${sourceTitle}`
+}
 export interface LifeEventInput {
   creation_key?: string; title: string; occurred_on: string; description: string; primary_domain: string; secondary_domain: string
   milestone: boolean; goal_id: number | null; external_url: string; link_name: string; source_type?: string; source_id?: number | null

@@ -1,7 +1,12 @@
 <template>
-  <PageShell class="value-page" title="物品价值" description="用得越久，每一天的成本越轻。记录耐用品，看见长期使用的价值。">
-    <template #breadcrumbs><nav class="life-breadcrumb" aria-label="当前位置"><RouterLink to="/life">生活</RouterLink><span>/</span><RouterLink to="/life/finance">财务档案</RouterLink><span>/</span><span aria-current="page">物品价值</span></nav></template>
-    <template #actions><el-button type="primary" @click="create">新增物品</el-button></template>
+  <section class="value-page value-archive" aria-label="物品价值">
+    <div class="asset-heading">
+      <div>
+        <h2>物品价值</h2>
+        <p class="finance-muted">用得越久，每一天的成本越轻。记录耐用品，看见长期使用的价值。</p>
+      </div>
+      <el-button type="primary" @click="create">新增物品</el-button>
+    </div>
 
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon><el-button text @click="refresh">重试读取</el-button></el-alert>
     <el-card shadow="never" class="value-summary" aria-label="在用物品统计" :aria-busy="loading">
@@ -47,11 +52,11 @@
     </section>
 
     <ValueItemEditor v-model="editorOpen" :item="editing" :categories="categories" @saved="refresh" />
-    <el-dialog align-center v-model="deleteOpen" title="删除物品" width="440px" class="value-item-dialog" :close-on-click-modal="false" :close-on-press-escape="!deleting" :show-close="!deleting">
+    <el-dialog append-to-body v-model="deleteOpen" title="删除物品" width="440px" class="value-item-dialog" :close-on-click-modal="false" :close-on-press-escape="!deleting" :show-close="!deleting">
       <p class="value-delete-copy">确认删除「{{ detail?.name }}」？删除后无法恢复，已有账单不受影响。</p><el-alert v-if="deleteError" :title="deleteError" type="error" :closable="false" />
       <template #footer><el-button :disabled="deleting" @click="deleteOpen = false">取消</el-button><el-button type="danger" :loading="deleting" @click="remove">确认删除</el-button></template>
     </el-dialog>
-  </PageShell>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -59,7 +64,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ValueItemEditor from '@/components/ValueItemEditor.vue'
 import { ElMessage } from 'element-plus'
-import PageShell from '@/components/PageShell.vue'
 import SectionHeader from '@/components/SectionHeader.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { valueGrade } from '@/utils/valueItemsPresentation'
@@ -122,7 +126,7 @@ onBeforeUnmount(() => { ++sequence; clearTimeout(debounce); clearInterval(timer)
 .value-section-header.section-header { align-items: flex-start; text-align: left; }
 small { font-size: var(--font-meta); font-weight: 400; color: var(--text-secondary); }
 .value-page .value-summary.el-card, .value-page .value-card.el-card { box-shadow: 0 5px 16px -12px color-mix(in srgb, var(--text-primary) 16%, transparent); }
-.value-page .value-summary.el-card { margin-bottom: 28px; }
+.value-page .value-summary.el-card { margin-top: 16px; margin-bottom: 28px; }
 .value-summary :deep(.el-card__body) { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); align-items: center; gap: 40px; padding: 22px 28px; }
 .value-summary-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .value-summary-main > span, .value-summary p, .value-summary dt, .value-caption, .value-item p, .value-cost-label, .value-item-bottom { color: var(--text-secondary); font-size: var(--font-meta); }

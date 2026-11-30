@@ -32,7 +32,7 @@ const router = createRouter({
     { path: '/learn', component: DashboardView, meta: { title: '学习' } },
     { path: '/life', component: LifeView, meta: { title: '生活' } },
     { path: '/life/reviews', component: MonthlyReviewView, meta: { title: '月度回顾' } },
-    { path: '/life/finance/value-items', component: () => import('@/views/ValueItemsView.vue'), meta: { title: '物品价值' } },
+    { path: '/life/finance/value-items', redirect: to => ({ path: '/life/finance', query: { ...to.query, tab: 'value-items' } }) },
       { path: '/life/finance/value-items/:id', component: () => import('@/views/ValueItemDetailView.vue'), meta: { title: '物品详情' } },
     { path: '/life/finance', component: FinanceView, meta: { title: '财务档案' } },
     { path: '/inbox', component: InboxView, meta: { title: '收集箱' } },

@@ -2,9 +2,9 @@
   <PageShell class="finance-page" variant="standard">
 
     <PageHeader title="财务档案" description="保存收支历史与资产快照，回顾变化并追溯原始记录。"><template #breadcrumbs><nav class="life-breadcrumb" aria-label="当前位置"><RouterLink :to="lifeReturn">生活</RouterLink><span>/</span><span>财务档案</span><span>/</span><span aria-current="page">{{ tabs.find(t => t[0] === tab)?.[1] }}</span></nav></template><template #actions><RouterLink class="finance-back" :to="lifeReturn">返回生活</RouterLink><el-button type="primary" @click="switchTab('imports')">导入钱迹 CSV</el-button></template></PageHeader>
-    <nav class="life-tabs finance-tabs" aria-label="财务视图" role="tablist"><button v-for="item in tabs" :key="item[0]" role="tab" type="button" :aria-selected="tab === item[0]" @click="switchTab(item[0])">{{ item[1] }}</button><RouterLink class="finance-value-entry" role="tab" :aria-selected="false" to="/life/finance/value-items">物品价值</RouterLink></nav>
-    <el-alert v-if="error && tab !== 'assets'" :title="error" type="error" :closable="false" show-icon><el-button text @click="refresh">重试读取</el-button></el-alert>
-    <div class="finance-filters finance-querybar" v-if="ledgers.length && tab !== 'imports' && tab !== 'assets'">
+    <nav class="life-tabs finance-tabs" aria-label="财务视图" role="tablist"><button v-for="item in tabs" :key="item[0]" role="tab" type="button" :aria-selected="tab === item[0]" @click="switchTab(item[0])">{{ item[1] }}</button></nav>
+    <el-alert v-if="error && !isIndependentTab" :title="error" type="error" :closable="false" show-icon><el-button text @click="refresh">重试读取</el-button></el-alert>
+    <div class="finance-filters finance-querybar" v-if="ledgers.length && tab !== 'imports' && !isIndependentTab">
       <div class="finance-period" role="group" aria-label="统计期间">
         <span class="finance-period-label">统计期间</span>
         <div class="finance-period-field"><label for="finance-year">年份</label><el-select id="finance-year" v-model="year" clearable placeholder="全部年份" aria-label="统计年份"><el-option v-for="y in summary?.years ?? []" :key="y" :label="y + ' 年'" :value="y" /></el-select></div>
@@ -17,7 +17,7 @@
       </template>
       <el-button :aria-expanded="advancedOpen" @click="advancedOpen = !advancedOpen">{{ advancedOpen ? '收起筛选' : '更多筛选' }}</el-button>
     </div>
-    <div v-if="tab !== 'assets' && ledgers.length && (advancedOpen || tab === 'imports')" class="finance-filters finance-advanced">
+    <div v-if="!isIndependentTab && ledgers.length && (advancedOpen || tab === 'imports')" class="finance-filters finance-advanced">
       <el-select v-model="ledgerID" aria-label="来源账本" placeholder="来源账本"><el-option v-for="l in ledgers" :key="l.id" :label="l.name" :value="l.id" /></el-select>
       <template v-if="tab !== 'imports'">
         <el-select v-model="currency" placeholder="选择币种" aria-label="统计币种"><el-option v-for="c in summary?.currencies ?? []" :key="c" :value="c" :label="c" /></el-select>
@@ -30,10 +30,11 @@
         </template>
       </template>
     </div>
-    <p v-if="ledgers.length && tab !== 'imports' && tab !== 'assets'" class="finance-filter-status finance-query-status"><span>{{ selectedLedger }} · {{ periodLabel }} · {{ currency || '选择币种' }}</span><span v-for="label in activeFilters" :key="label" class="finance-filter-chip">{{ label }}</span><el-button v-if="hasFilters" text @click="clearAll">清除全部筛选</el-button></p>
-    <p v-if="summary && tab !== 'imports' && tab !== 'assets'" class="finance-muted">{{ completenessLabel }}</p>
-    <div v-loading="loading && tab !== 'assets'" class="finance-content">
+    <p v-if="ledgers.length && tab !== 'imports' && !isIndependentTab" class="finance-filter-status finance-query-status"><span>{{ selectedLedger }} · {{ periodLabel }} · {{ currency || '选择币种' }}</span><span v-for="label in activeFilters" :key="label" class="finance-filter-chip">{{ label }}</span><el-button v-if="hasFilters" text @click="clearAll">清除全部筛选</el-button></p>
+    <p v-if="summary && tab !== 'imports' && !isIndependentTab" class="finance-muted">{{ completenessLabel }}</p>
+    <div v-loading="loading && !isIndependentTab" class="finance-content">
       <AssetArchive v-if="tab === 'assets'" />
+      <ValueItemsArchive v-else-if="tab === 'value-items'" />
       <EmptyState v-else-if="!loading && !error && !ledgers.length && tab !== 'imports'" title="还没有财务历史" description="从钱迹导出 UTF-8 CSV，先预览，再确认导入。" action-label="导入账本" @action="tab = 'imports'" />
       <template v-else-if="tab === 'overview' && summary && !error">
         <p class="finance-muted">{{ coverageLabel }}<span v-if="summary.last_import"> · 最近导入 {{ localTime(summary.last_import) }}<span v-if="latestBatch"> · {{ latestBatch.filename }}（{{ latestBatch.row_count }} 条）</span></span></p>
@@ -86,6 +87,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useArchiveScroll } from '@/composables/useArchiveScroll'
 import PageHeader from '@/components/PageHeader.vue'
 import AssetArchive from '@/components/finance/AssetArchive.vue'
+import ValueItemsArchive from '@/components/finance/ValueItemsArchive.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { financeHeaders, financeMoney, financeShare, getSummary, getTransaction, importFinance, kindLabel, listBatches, listLedgers, listTransactions, monthIncomplete, previewFinance, undoFinance, type Batch, type Ledger, type Preview, type Summary, type Transaction, type TransactionPage } from '@/api/finance'
 import '@/life.css'
@@ -94,8 +96,9 @@ const route = useRoute(), router = useRouter()
 const restoreScroll = useArchiveScroll()
 const lifeReturn = computed(() => ({ path: '/life', query: { goal: typeof route.query.return_goal === 'string' ? route.query.return_goal : undefined, view: route.query.life_view === 'goals' ? 'goals' : undefined, domain: typeof route.query.life_domain === 'string' ? route.query.life_domain : undefined, milestones: route.query.life_milestones === 'true' ? 'true' : undefined } }))
 const noCategory = '\u0000'
-const tabs = [['overview', '财务概览'], ['analysis', '分类与标签'], ['transactions', '账目明细'], ['assets', '资产档案'], ['imports', '数据导入']] as const
+const tabs = [['overview', '财务概览'], ['analysis', '分类与标签'], ['transactions', '账目明细'], ['assets', '资产档案'], ['imports', '数据导入'], ['value-items', '物品价值']] as const
 const tab = ref<typeof tabs[number][0]>('overview'), ledgers = ref<Ledger[]>([]), ledgerID = ref<number>(), summary = ref<Summary>(), pageData = ref<TransactionPage>(), batches = ref<Batch[]>([]), error = ref(''), loading = ref(false), busy = ref(false)
+const isIndependentTab = computed(() => tab.value === 'assets' || tab.value === 'value-items')
 const year = ref(''), month = ref(''), currency = ref(''), dateRange = ref<string[] | null>(null), page = ref(1), keywordInput = ref('')
 const filters = reactive({ kind: '', category: '', subcategory: '', tag: '', keyword: '', category_empty: '', subcategory_empty: '' })
 const file = ref<File>(), fileInput = ref<HTMLInputElement>(), ledgerName = ref('钱迹个人账本'), complete = ref(false), scope = ref<string[] | null>(null), previewData = ref<Preview>(), removeMissing = ref(false)
@@ -125,7 +128,7 @@ function toggleCategory(name: string) { expanded.value = expanded.value.includes
 const trendMax = computed(() => (summary.value?.months ?? []).reduce((max, m) => [BigInt(m.income_minor), BigInt(m.expense_minor), max].reduce((a, b) => a > b ? a : b), 1n))
 const barWidth = (s: string) => `${Number((BigInt(s) > 0n ? BigInt(s) : 0n) * 10000n / trendMax.value) / 100}%`
 function params(details = false) { const p = new URLSearchParams(); if (currency.value) p.set('currency', currency.value); if (dateRange.value?.length === 2) { p.set('from', dateRange.value[0]!); p.set('to', dateRange.value[1]!) } else if (year.value) { p.set('from', `${year.value}-${month.value || '01'}-01`); const m = Number(month.value || 12); const days = new Date(Number(year.value), m, 0).getDate(); p.set('to', `${year.value}-${month.value || '12'}-${days}`) }; if (details) { for (const [k, v] of Object.entries(filters)) if (v && !(k === 'category' && v === noCategory)) p.set(k, v); p.set('page', String(page.value)); p.set('page_size', '30') }; return p }
-async function refresh() { if (tab.value === 'assets') { ++sequence; loading.value = false; return }; const id = ledgerID.value; if (!id) { try { await loadLedgers(); if (ledgerID.value) await refresh() } catch (e) { error.value = message(e) }; return; }; const token = ++sequence; loading.value = true; error.value = ''; const summaryParams = params(), listParams = params(true); try { const [s, rows, bs] = await Promise.all([getSummary(id, summaryParams), listTransactions(id, listParams), listBatches(id)]); if (token !== sequence) return; summary.value = s; pageData.value = rows; batches.value = bs; void restoreScroll(); if (!currency.value && s.currencies.length) currency.value = s.currencies.includes('CNY') ? 'CNY' : s.currencies[0]! } catch (e) { if (token === sequence) error.value = message(e) } finally { if (token === sequence) loading.value = false } }
+async function refresh() { if (isIndependentTab.value) { ++sequence; loading.value = false; return }; const id = ledgerID.value; if (!id) { try { await loadLedgers(); if (ledgerID.value) await refresh() } catch (e) { error.value = message(e) }; return; }; const token = ++sequence; loading.value = true; error.value = ''; const summaryParams = params(), listParams = params(true); try { const [s, rows, bs] = await Promise.all([getSummary(id, summaryParams), listTransactions(id, listParams), listBatches(id)]); if (token !== sequence) return; summary.value = s; pageData.value = rows; batches.value = bs; void restoreScroll(); if (!currency.value && s.currencies.length) currency.value = s.currencies.includes('CNY') ? 'CNY' : s.currencies[0]! } catch (e) { if (token === sequence) error.value = message(e) } finally { if (token === sequence) loading.value = false } }
 async function loadLedgers() { const ls = await listLedgers(); ledgers.value = ls; if (!ls.some(l => l.id === ledgerID.value)) ledgerID.value = ls[0]?.id }
 function chooseFile(e: Event) { file.value = (e.target as HTMLInputElement).files?.[0]; previewData.value = undefined }
 watch([ledgerName, complete, scope], () => { previewData.value = undefined; removeMissing.value = false }, { deep: true })
@@ -166,15 +169,12 @@ watch(year, () => { if (!year.value) month.value = '' })
 watch([ledgerID, year, month, currency, dateRange, filters], () => { if (restoring || !ready) return; page.value = 1; void router.replace({ query: currentQuery() }); void refresh() }, { deep: true, flush: 'post' })
 watch(page, () => { if (restoring || !ready) return; void router.replace({ query: currentQuery() }); void refresh() }, { flush: 'post' })
 watch(() => route.fullPath, () => { readQuery(); if (ready) void refresh() })
-onMounted(async () => { try { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { await router.replace({ query: currentQuery() }); await refresh() } } catch (e) { ready = true; error.value = message(e) } })
+onMounted(async () => { try { if (!isIndependentTab.value) { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { await router.replace({ query: currentQuery() }); await refresh() } } else { ready = true } } catch (e) { ready = true; error.value = message(e) } })
 onBeforeUnmount(() => { ++sequence; ++detailSequence })
 </script>
 
 <style scoped>
 .finance-page .finance-tabs { margin-bottom: 0; align-items: center; }
-.finance-tabs .finance-value-entry { display: inline-flex; align-items: center; min-height: var(--control-height); padding: var(--space-2) 4px; border-bottom: 2px solid transparent; border-radius: 0; color: var(--text-secondary); font: inherit; text-decoration: none; white-space: nowrap; }
-.finance-tabs .finance-value-entry:hover { background: transparent; color: var(--color-link); }
-.finance-tabs .finance-value-entry:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .finance-page .finance-querybar { align-items: flex-end; gap: 12px; padding: 16px 0 12px; }
 .finance-period { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
 .finance-period-label { color: var(--text-secondary); font-size: var(--font-meta); margin-right: 8px; }
@@ -189,7 +189,6 @@ onBeforeUnmount(() => { ++sequence; ++detailSequence })
 .finance-page .finance-query-status { margin: 0 0 8px; line-height: 1.6; min-width: 0; }
 .finance-query-status > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
-  .finance-tabs .finance-value-entry { min-height: 44px; }
   .finance-page .finance-querybar { align-items: center; gap: 10px; }
   .finance-period { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); width: 100%; padding: 12px; gap: 10px; }
   .finance-period-label, .finance-period-hint { grid-column: 1 / -1; margin: 0; }

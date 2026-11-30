@@ -6,7 +6,7 @@
       <h2>{{ event.title }}</h2><LinkedText v-if="event.description" :content="event.description" /><p v-else class="life-muted">没有补充说明。</p>
       <p v-if="event.goal_id" class="life-muted">长期目标：<RouterLink :to="{ path: '/life', query: { goal: event.goal_id } }" @click="emit('update:modelValue', false)">{{ goals.find(g => g.id === event?.goal_id)?.title || '查看关联目标' }}</RouterLink></p>
       <ExternalLink v-if="event.external_url" :url="event.external_url" :name="event.link_name" />
-      <p v-if="event.source_id" class="life-source">来自{{ sourceLabel }}：{{ event.source_title }} <RouterLink v-if="event.source_available && sourcePath" :to="sourcePath" @click="emit('update:modelValue', false)">查看来源</RouterLink><span v-else>（来源已删除或不可访问，档案仍保留）</span><span v-if="event.source_status === 'archived'"> · 来源已归档</span></p>
+      <p v-if="event.source_id" class="life-source">{{ lifeSourceText(event, '：') }} <RouterLink v-if="event.source_available && sourcePath" :to="sourcePath" @click="emit('update:modelValue', false)">查看来源</RouterLink><span v-else>（来源已删除或不可访问，档案仍保留）</span><span v-if="event.source_status === 'archived'"> · 来源已归档</span></p>
       <small class="life-muted">记录于 {{ displayTime(event.created_at) }}</small>
     </div>
     <el-form v-else label-position="top" class="life-editor" @submit.prevent="save">
@@ -37,7 +37,7 @@ import ExternalLink from '@/components/ExternalLink.vue'
 import type { InboxItem } from '@/api/inbox'
 import { localCalendarDate } from '@/utils/projectTasks'
 import { safeExternalLink } from '@/utils/externalLinks'
-import { deleteLifeEvent, domainLabel, lifeDomains, lifeRequestKey, listLifeGoals, saveLifeEvent, type LifeEvent, type LifeEventInput, type LifeGoal, type LifeSource } from '@/api/life'
+import { deleteLifeEvent, domainLabel, lifeDomains, lifeRequestKey, lifeSourceText, listLifeGoals, saveLifeEvent, type LifeEvent, type LifeEventInput, type LifeGoal, type LifeSource } from '@/api/life'
 const props = defineProps<{ modelValue: boolean; event?: LifeEvent | null; inboxItem?: InboxItem | null; source?: LifeSource | null; goalId?: number | null }>()
 const emit = defineEmits<{ 'update:modelValue': [boolean]; saved: [LifeEvent]; deleted: [number] }>()
 const form = reactive<LifeEventInput>({ title: '', occurred_on: '', description: '', primary_domain: '', secondary_domain: '', milestone: false, goal_id: null, external_url: '', link_name: '' })
@@ -45,7 +45,6 @@ const editing = ref(false), saving = ref(false), error = ref(''), goals = ref<Li
 let returnFocus: HTMLElement | null = null
 function restoreFocus() { if (returnFocus?.isConnected) returnFocus.focus(); else document.querySelector<HTMLElement>('.life-tabs button[aria-selected=true]')?.focus() }
 let snapshot = '', loadSequence = 0
-const sourceLabel = computed(() => ({ project: '项目', course: '课程', inbox: '收集箱' })[props.event?.source_type as 'project' | 'course' | 'inbox'] ?? '来源')
 const sourcePath = computed(() => props.event?.source_type === 'project' ? `/projects?project=${props.event.source_id}&view=board` : props.event?.source_type === 'course' ? `/courses/${props.event.source_id}/archive` : props.event?.source_type === 'inbox' ? '/inbox' : '')
 function reset() { Object.assign(form, { creation_key: lifeRequestKey(), title: '', occurred_on: localCalendarDate(new Date()), description: props.inboxItem?.content ?? '', primary_domain: '', secondary_domain: '', milestone: Boolean(props.source), goal_id: props.goalId ?? null, external_url: props.inboxItem?.source_url ?? '', link_name: '', source_type: props.source?.type ?? (props.inboxItem ? 'inbox' : ''), source_id: props.source?.id ?? props.inboxItem?.id ?? null }); if (props.source) form.title = props.source.title; if (props.event) Object.assign(form, props.event); snapshot = JSON.stringify(form) }
 watch(() => props.modelValue, async open => { const sequence = ++loadSequence; if (!open) return; returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; editing.value = !props.event; error.value = ''; reset(); try { const result = await listLifeGoals(); if (sequence === loadSequence) goals.value = result } catch (reason) { if (sequence === loadSequence) error.value = message(reason) } })

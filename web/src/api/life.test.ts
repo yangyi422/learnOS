@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { domainLabel, goalStatusLabel, lifeDomains, lifeRequestKey, listLifeEvents, saveLifeEvent, addLifeEntry } from './life'
+import { domainLabel, goalStatusLabel, lifeDomains, lifeRequestKey, lifeSourceLabel, lifeSourceText, listLifeEvents, saveLifeEvent, addLifeEntry } from './life'
 import { localCalendarDate } from '../utils/projectTasks'
 afterEach(() => vi.unstubAllGlobals())
 describe('生活档案公共逻辑', () => {
@@ -11,5 +11,15 @@ describe('生活档案公共逻辑', () => {
     const input = { creation_key: 'stable-key', title: '重逢', occurred_on: '2020-01-02', description: '原文', primary_domain: '', secondary_domain: '', milestone: false, goal_id: null, external_url: '', link_name: '' }
     await saveLifeEvent(input, undefined, 9); expect(fetch.mock.calls[1]![0]).toBe('/api/v1/inbox/9/convert-to-life-event'); expect(JSON.parse(fetch.mock.calls[1]![1].body).creation_key).toBe('stable-key')
     await addLifeEntry(2, { creation_key: 'entry-key', occurred_on: '2026-10-08', content: '决定', reason: '' }); expect(fetch.mock.calls[2]![0]).toBe('/api/v1/life/goals/2/entries')
+  })
+  it('来源文案在收集箱或内容重复时不重复展示原文', () => {
+    expect(lifeSourceLabel('inbox')).toBe('收集箱')
+    expect(lifeSourceText({ title: '买保险', description: '今天给自己买了医疗险', source_type: 'inbox', source_id: 3, source_title: '今天给自己买了医疗险' })).toBe('来自收集箱')
+    expect(lifeSourceText({ title: '买保险', description: '今天给自己买了医疗险', source_type: 'inbox', source_id: 3, source_title: '今天给自己买了医疗险' }, '：')).toBe('来自收集箱')
+    expect(lifeSourceText({ title: '经历', description: '', source_type: 'project', source_id: 1, source_title: '独立作品' })).toBe('来自项目 · 独立作品')
+    expect(lifeSourceText({ title: '经历', description: '', source_type: 'project', source_id: 1, source_title: '独立作品' }, '：')).toBe('来自项目：独立作品')
+    expect(lifeSourceText({ title: '微积分入门', description: '完成课程学习', source_type: 'course', source_id: 2, source_title: '微积分入门' })).toBe('来自课程')
+    expect(lifeSourceText({ title: '总结', description: '回顾微积分入门重点章节', source_type: 'course', source_id: 2, source_title: '微积分入门' })).toBe('来自课程')
+    expect(lifeSourceText({ title: '独立记录', description: '', source_type: '', source_id: null, source_title: '不应出现' })).toBe('')
   })
 })

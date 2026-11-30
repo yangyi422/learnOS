@@ -1,7 +1,7 @@
 <template>
   <PageShell class="value-detail-page" title="物品详情" description="记录一件物品，从购入到告别。">
-    <template #breadcrumbs><nav class="life-breadcrumb" aria-label="当前位置"><RouterLink to="/life">生活</RouterLink><span>/</span><RouterLink to="/life/finance">财务档案</RouterLink><span>/</span><RouterLink to="/life/finance/value-items">物品价值</RouterLink><span>/</span><span aria-current="page">物品详情</span></nav></template>
-    <template #actions><RouterLink to="/life/finance/value-items" class="detail-return">返回物品价值</RouterLink><el-button v-if="item" :disabled="loading || busy" @click="editorOpen = true">编辑物品</el-button></template>
+    <template #breadcrumbs><nav class="life-breadcrumb" aria-label="当前位置"><RouterLink to="/life">生活</RouterLink><span>/</span><RouterLink to="/life/finance">财务档案</RouterLink><span>/</span><RouterLink to="/life/finance?tab=value-items">物品价值</RouterLink><span>/</span><span aria-current="page">物品详情</span></nav></template>
+    <template #actions><RouterLink to="/life/finance?tab=value-items" class="detail-return">返回物品价值</RouterLink><el-button v-if="item" :disabled="loading || busy" @click="editorOpen = true">编辑物品</el-button></template>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon><el-button text @click="load">重新读取</el-button></el-alert>
     <div v-loading="loading" class="detail-content" :aria-busy="loading">
       <template v-if="item">
@@ -90,7 +90,7 @@ async function commit() {
   if (!item.value || busy.value) return
   busy.value = true; operationError.value = ''
   try {
-    if (operation.value === 'delete') { await deleteValueItem(item.value); confirmOpen.value = false; await router.push('/life/finance/value-items') }
+    if (operation.value === 'delete') { await deleteValueItem(item.value); confirmOpen.value = false; await router.push('/life/finance?tab=value-items') }
     else { item.value = await transitionValueItem(item.value, operation.value, operationNote.value); confirmOpen.value = false; today.value = localAssetDate() }
     ElMessage.success(operation.value === 'delete' ? '物品已删除' : '生命周期已更新')
   } catch (e) { operationError.value = message(e) } finally { busy.value = false }

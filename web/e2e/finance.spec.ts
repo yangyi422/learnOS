@@ -37,7 +37,8 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 1024, 390]) te
   await expect(page.getByRole('heading', { name: '财务档案', exact: true })).toBeVisible()
   await expect(page.getByRole('combobox', { name: '统计年份' })).toBeVisible()
   await expect(page.locator('.page-header__actions').getByText('物品价值')).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: '物品价值', exact: true })).toHaveAttribute('href', '/life/finance/value-items')
+  await expect(page.getByRole('tab', { name: '物品价值', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: '物品价值', exact: true })).not.toHaveAttribute('href')
   await expect(page.getByRole('group', { name: '统计期间' })).toBeVisible()
   await expect(page.getByRole('combobox', { name: '统计月份' })).toBeDisabled()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -45,14 +46,17 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 1024, 390]) te
   await writeFile(info.outputPath('context.json'), JSON.stringify({ url: page.url(), theme, width, fixture: true, time: '2026-11-24T08:00:00+08:00', browser: page.context().browser()?.version(), scripts: await page.locator('script[src]').evaluateAll(els => els.map(el => el.getAttribute('src'))) }, null, 2))
 })
 
-test('物品价值紧跟数据导入，点击进入独立页面', async ({ page }) => {
+test('物品价值作为财务档案子标签内嵌展示', async ({ page }) => {
   await mockFinance(page)
   await page.goto('/life/finance')
   const tabs = page.getByRole('tablist', { name: '财务视图' })
   await expect(tabs.getByRole('tab')).toHaveText(['财务概览', '分类与标签', '账目明细', '资产档案', '数据导入', '物品价值'])
   await tabs.getByRole('tab', { name: '物品价值', exact: true }).click()
-  await expect(page).toHaveURL(/\/life\/finance\/value-items$/)
+  await expect(page).toHaveURL(/\/life\/finance\?.*tab=value-items/)
+  await expect(tabs.getByRole('tab', { name: '物品价值', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('heading', { name: '财务档案', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '物品价值', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '新增物品', exact: true })).toBeVisible()
 })
 
 test('年份月份查询保持自然年与二月范围，清除后回到全部时间', async ({ page }) => {
