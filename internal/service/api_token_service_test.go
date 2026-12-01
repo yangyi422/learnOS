@@ -20,6 +20,15 @@ func newAPITokenTest(t *testing.T) (*APITokenService, *gorm.DB) {
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
+	conn, err := db.DB()
+	if err != nil {
+		t.Fatalf("open test connection pool: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := conn.Close(); err != nil {
+			t.Errorf("close test connection pool: %v", err)
+		}
+	})
 	if err := db.AutoMigrate(&model.APIToken{}, &model.User{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

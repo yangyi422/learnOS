@@ -91,6 +91,7 @@ func Open(cfg config.Config) (*gorm.DB, error) {
 		&model.ToolState{},
 		// Schema 33: scoped capture credentials (hashed, revocable, expiring).
 		&model.APIToken{}, &model.MediaItem{},
+		&model.ShelfBook{},
 	); err != nil {
 		if preMigrationBackup.Path != "" {
 			return nil, fmt.Errorf("migrate database: %w (pre-migration backup: %s)", err, preMigrationBackup.Path)

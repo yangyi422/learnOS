@@ -5,7 +5,10 @@
         <RouterLink to="/explore/library">我的资料库</RouterLink><span>/</span>
         <RouterLink to="/explore/library/media">媒体中心</RouterLink><span>/</span><span>{{ label }}</span>
       </nav></template>
-      <template #actions><RouterLink class="library-entry-link" to="/explore/library/media">返回媒体中心</RouterLink></template>
+      <template #actions>
+        <RouterLink v-if="kind === 'book'" class="library-entry-link" to="/explore/library/media/bookshelf">私人书库</RouterLink>
+        <RouterLink class="library-entry-link" to="/explore/library/media">返回媒体中心</RouterLink>
+      </template>
     </PageHeader>
 
     <div v-if="reserved" class="media-reserved">

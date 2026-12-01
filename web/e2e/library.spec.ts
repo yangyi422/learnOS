@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Collection, LibraryPage, Section } from "../src/api/library";
 import type { MediaItem } from "../src/api/media";
+import type { ShelfBook } from "../src/api/bookshelf";
 
 // Media fixtures never modify the user's catalog or contact Jellyfin/Calibre.
 async function mockMovies(page: Page, count = 6, kind: "movie" | "series" | "book" = "movie") {
@@ -65,6 +66,151 @@ for (const kind of ["series", "book"] as const) {
         await page.screenshot({ path: info.outputPath(`${kind}-${theme}-${width}.png`), fullPage: true });
       });
     }
+  }
+}
+
+const shelfRoute = "/explore/library/media/bookshelf";
+const shelfApi = "/api/v1/library/bookshelf";
+const sampleBook: ShelfBook = {
+  id: 7, title: "城市地图与自然观察：一份用于检查移动端长标题、作者和封面占位的合成书目",
+  authors: "合成作者", publisher: "测试出版社", description: "这是一份合成电子书记录。",
+  reading_status: "unread", format: "pdf", original_name: "自然观察.pdf", size: 141 * 1024, version: 1,
+};
+
+async function mockShelf(page: Page, initial: ShelfBook[] = []) {
+  const state = { books: [...initial], trash: [] as ShelfBook[], uploadError: true, listError: false };
+  await mockMovies(page, 6, "book");
+  await page.route(`**${shelfApi}**`, async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const reply = (data: unknown) => route.fulfill({ json: { data } });
+    if (req.method() === "GET" && url.pathname === shelfApi) {
+      if (state.listError) {
+        return route.fulfill({ status: 500, json: { error: { code: "SHELF_ERROR", message: "书库读取失败" } } });
+      }
+      const status = url.searchParams.get("status");
+      const q = url.searchParams.get("q") || "";
+      const books = (url.searchParams.get("view") === "trash" ? state.trash : state.books).filter(
+        book => (!status || status === book.reading_status) && (book.title.includes(q) || book.authors.includes(q)),
+      );
+      return reply({ items: books, total: books.length, page_size: 24 });
+    }
+    if (req.method() === "POST" && url.pathname === shelfApi) {
+      expect(req.postData()).toContain("name=\"file\"");
+      if (state.uploadError) {
+        return route.fulfill({ status: 400, json: { error: { code: "SHELF_FORMAT", message: "请选择有效的 EPUB 或 PDF 文件。" } } });
+      }
+      state.books = [{ ...sampleBook }];
+      return reply(state.books[0]);
+    }
+    if (req.method() === "PATCH") {
+      const book = state.books[0]!;
+      expect(req.postDataJSON().version).toBe(book.version);
+      state.books[0] = { ...book, ...req.postDataJSON(), version: book.version + 1 };
+    }
+    if (url.pathname.endsWith("/file")) {
+      return route.fulfill({
+        body: "%PDF-1.7\n%%EOF\n",
+        headers: { "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="fixture.pdf"' },
+      });
+    }
+    if (url.pathname.endsWith("/trash")) state.trash = state.books.splice(0);
+    if (url.pathname.endsWith("/restore")) state.books = state.trash.splice(0);
+    if (url.pathname.endsWith("/purge")) {
+      expect(req.postDataJSON().confirm).toBe(true);
+      state.trash = [];
+    }
+    return reply({ updated: true });
+  });
+  return state;
+}
+
+test("私人书库上传重试、编辑、搜索、下载与回收恢复", async ({ page }) => {
+  const state = await mockShelf(page);
+  await page.goto("/explore/library/media/books");
+  await page.getByRole("link", { name: "私人书库" }).click();
+  await expect(page.getByText("书架还没有书籍", { exact: false })).toBeVisible();
+  const file = { name: "fixture.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF\n") };
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await expect(page.getByRole("alert").filter({ hasText: "请选择有效的 EPUB 或 PDF 文件" })).toBeVisible();
+  state.uploadError = false;
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await page.getByRole("button", { name: /城市地图与自然观察/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("书名", { exact: true }).fill("更新后的书名");
+  await dialog.getByRole("combobox", { name: "阅读状态" }).press("Enter");
+  await page.getByRole("option", { name: "在读", exact: true }).click();
+  await dialog.getByRole("button", { name: "保存", exact: true }).click();
+  const bookButton = page.getByRole("button", { name: /更新后的书名/ });
+  await expect(bookButton).toContainText("在读");
+  const status = page.getByRole("combobox", { name: "筛选阅读状态" });
+  await status.press("Enter");
+  await page.getByRole("option", { name: "已读", exact: true }).click();
+  await expect(page.getByText("没有符合条件的书籍")).toBeVisible();
+  await status.press("Enter");
+  await page.getByRole("option", { name: "全部状态", exact: true }).click();
+  const search = page.getByRole("textbox", { name: "搜索书名或作者" });
+  await search.fill("不存在");
+  await search.press("Enter");
+  await expect(page.getByText("没有符合条件的书籍")).toBeVisible();
+  await search.fill("合成作者");
+  await search.press("Enter");
+  await bookButton.click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("link", { name: "下载原文件" }).click();
+  expect((await download).suggestedFilename()).toBe("fixture.pdf");
+  await dialog.getByRole("button", { name: "移入回收站" }).click();
+  await expect(bookButton).toHaveCount(0);
+  await page.getByRole("button", { name: "回收站", exact: true }).click();
+  await bookButton.click();
+  await dialog.getByRole("button", { name: "恢复到书架" }).click();
+  await page.getByRole("button", { name: "书架", exact: true }).click();
+  await expect(bookButton).toBeVisible();
+  await bookButton.click();
+  await dialog.getByRole("button", { name: "移入回收站" }).click();
+  await page.getByRole("button", { name: "回收站", exact: true }).click();
+  await bookButton.click();
+  await dialog.getByRole("button", { name: "永久删除", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "永久删除这本书？" });
+  await confirm.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await dialog.getByRole("button", { name: "永久删除", exact: true }).click();
+  await confirm.getByRole("button", { name: "永久删除", exact: true }).click();
+  await expect(page.getByText("没有符合条件的书籍")).toBeVisible();
+  expect(state.trash).toHaveLength(0);
+});
+
+test("私人书库读取失败可重试", async ({ page }) => {
+  const state = await mockShelf(page, [sampleBook]);
+  state.listError = true;
+  await page.goto(shelfRoute);
+  await expect(page.getByText("书库读取失败")).toBeVisible();
+  state.listError = false;
+  await page.getByRole("button", { name: "重试", exact: true }).click();
+  await expect(page.getByRole("button", { name: /城市地图与自然观察/ })).toBeVisible();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 1024, 390]) {
+    test(`私人书库外观 ${theme} ${width}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+      await page.addInitScript(value => localStorage.setItem("learnos-theme", value), theme);
+      await page.clock.setFixedTime(new Date("2026-11-18T08:00:00Z"));
+      await mockShelf(page, [sampleBook, { ...sampleBook, id: 8, title: "合成 EPUB", format: "epub", reading_status: "finished" }]);
+      await page.goto(shelfRoute);
+      const book = page.getByRole("button", { name: /城市地图与自然观察/ });
+      await expect(book).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: info.outputPath("shelf.png"), fullPage: true, animations: "disabled" });
+      await book.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog").getByLabel("书名", { exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: info.outputPath("details.png"), animations: "disabled" });
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+    });
   }
 }
 

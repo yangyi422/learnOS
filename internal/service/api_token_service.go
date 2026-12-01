@@ -68,6 +68,13 @@ func (s *APITokenService) CreateMedia(ctx context.Context, userID uint, name str
 	return s.create(ctx, userID, name, expiresInDays, model.TokenScopeMediaSync)
 }
 
+func (s *APITokenService) CreateBookshelfReader(ctx context.Context, userID uint, name string, expiresInDays int) (*CreatedAPIToken, error) {
+	if strings.TrimSpace(name) == "" {
+		name = "OPDS 阅读器"
+	}
+	return s.create(ctx, userID, name, expiresInDays, model.TokenScopeBookshelfRead)
+}
+
 func (s *APITokenService) create(ctx context.Context, userID uint, name string, expiresInDays int, scope string) (*CreatedAPIToken, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -124,8 +131,8 @@ func (s *APITokenService) Revoke(ctx context.Context, userID, id uint) error {
 	return s.tokens.Revoke(ctx, userID, id)
 }
 
-// AuthenticateToken validates a bearer credential and returns a least-privilege
-// principal: never admin, scoped to inbox capture only.
+// AuthenticateToken validates a credential and returns a non-admin principal
+// with the credential's scopes. Each integration checks its own scope.
 func (s *APITokenService) AuthenticateToken(ctx context.Context, raw string) (auth.Principal, error) {
 	raw = strings.TrimSpace(raw)
 	if !strings.HasPrefix(raw, tokenRawPrefix) {

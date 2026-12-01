@@ -44,8 +44,7 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 		userService = userServices[0]
 	}
 
-	// Quick capture: the only endpoint a scoped API token can reach. The token is
-	// narrowed to `capture:inbox`, while the web UI keeps using its session cookie.
+	// Quick capture accepts capture-scoped credentials or the web session.
 	if userService != nil {
 		capture := router.Group("/api/v1/capture")
 		capture.Use(
@@ -67,6 +66,9 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 			agent.POST("/covers", handler.UploadLibraryImage)
 		}
 	}
+	if handler.shelf != nil && handler.apiTokens != nil {
+		handler.mountShelfOPDS(router, cfg)
+	}
 	api := router.Group("/api/v1")
 	if cfg.Development() {
 		api.Use(middleware.DevelopmentPrincipal())
@@ -78,6 +80,15 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 		}
 	}
 	{
+		if handler.shelf != nil {
+			shelf := api.Group("/library/bookshelf")
+			shelf.GET("", handler.shelfList)
+			shelf.POST("", handler.shelfUpload)
+			shelf.PATCH("/:book", handler.shelfEdit)
+			shelf.POST("/:book/:action", handler.shelfRemove)
+			shelf.GET("/:book/file", handler.shelfFile)
+			shelf.GET("/:book/cover", handler.shelfCover)
+		}
 		if handler.media != nil {
 			api.GET("/library/media", handler.mediaList)
 			api.POST("/library/media/batch-delete", handler.mediaBatchDelete)
@@ -85,7 +96,7 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 			api.GET("/library/media/series/:externalID/episodes", handler.mediaEpisodes)
 		}
 		api.POST("/auth/logout", handler.Logout)
-		// Capture credentials: minted and revoked only from an authenticated
+		// Scoped credentials: minted and revoked only from an authenticated
 		// session, so the browser stays the root of trust.
 		api.GET("/api-tokens", handler.ListAPITokens)
 		api.POST("/api-tokens", handler.CreateAPIToken)

@@ -1,5 +1,11 @@
 # 数据库演进草案
 
+## Schema 39：私人书库
+
+`shelf_books` 以 `user_id + sha256` 唯一索引防止重复上传，按账号和 `deleted_at` 区分可用书架与回收站。原文件、可用封面和书目同一条 SQLite 记录提交。列表和文本导出仅查询元数据。上传在单条写入语句内检查总容量，书目更新和回收动作使用 `version`。
+
+沿用启动前备份和幂等 AutoMigrate。在 SQLite 整库备份中，书籍原文件和元数据随同一快照保存。见 [私人书库](LIBRARY.md#私人书库)。
+
 ## Schema 18：Workspace Home 与 Inbox
 
 新增 `inbox_items` 表：`user_id`、原始 `content`、`inbox / processed / archived` 状态、`manual / url / system` 来源类型、可选 `source_url`、处理目标类型/ID，以及创建、更新、处理和归档时间。按 `(user_id, status, created_at DESC)` 建立列表索引。各行始终按当前用户过滤；Inbox 与 Course/Project 生命周期相互独立。

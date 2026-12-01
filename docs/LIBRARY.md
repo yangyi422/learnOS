@@ -127,3 +127,31 @@ Cards 详情独立阅读，可返回保留搜索条件的画廊；Wiki 保留 28
 管理员可从系统设置的 Agent 访问令牌区域签发或撤销 media:sync 令牌。创建响应仅返回一次完整令牌。
 
 媒体中心增加 R18 显示开关。Agent 同步 Jellyfin 库名；旧记录在下一次新版 Agent 同步后完成分类。
+
+## 私人书库
+
+入口为「我的资料库 → 媒体中心 → 电子书 → 私人书库」，路由 `/explore/library/media/bookshelf`。参考同级 Bookshelf 的上传、下载、阅读状态和回收站流程。已有 Calibre/Agent 同步目录仍可在「电子书」页浏览。
+
+每次上传一份 EPUB 或 PDF，最大 32 MiB。EPUB 读取书名、作者、出版社、简介以及可用的 PNG/JPEG/WebP 封面，无法取得标题时用文件名。PDF 尝试读取基础文档信息中的书名和作者。文件按字节 SHA-256 在账号内去重，上传保留原始字节。书架可按书名/作者搜索、按未读/在读/已读/暂停/已弃读筛选，并可编辑书名、作者和状态。移入回收站后可恢复，永久删除需在回收站中确认。
+
+Schema 39 新增 `shelf_books`，包含当前账号归属、元数据、乐观锁版本、回收时间及原文件/封面的 BLOB。书库文件和封面有合计 1 GiB 容量上限，回收站也计入容量。SQLite 完整备份及恢复包含书籍和原文件，JSON/Markdown 导出包含书目及阅读状态。删除后空闲 SQLite 页可供后续写入复用，数据库文件不会立即缩小。
+
+API 共用 LearnOS 登录会话和 `/api/v1/library/bookshelf`。GET 列表支持 `q`、`status`、`view=shelf|trash` 和 `page`，每页 24 项。POST 以 multipart 的 `file` 字段上传。PATCH `/:book` 提交 `title`、`authors`、`reading_status` 和 `version`。GET `/:book/file` 下载原文件，GET `/:book/cover` 读取封面。POST `/:book/trash|restore|purge` 提交当前 `version`，永久删除还须 `confirm: true`。反向代理如配置了请求体上限，需要允许 32 MiB 文件和 multipart 开销。
+
+首期接入浏览器书架和原文件管理。
+
+2026-11-30 验收：类型检查、79 项前端单元测试、隔离构建、Go 书库 API/迁移/备份专项、`go vet` 和桌面桥接测试通过。扩展浏览器回归首轮 192 项通过，书库流程首次失败后修正并在部署版通过。首页视觉与材质回归 13 项通过。全量 Go 测试有 98 个失败段涉及 Windows 临时 SQLite 文件占用，保留记录于 `.tmp/bookshelf-go-test.log`。
+
+本机 `127.0.0.1:8080` 已部署并验证健康、登录保护、Schema 39 和 Schema 38 迁移前备份。首页从 `index-DR19Retb.js` 切换到 `index-GHdWyL0A.js`，首页 JS 与书库 JS/CSS 响应哈希和隔离构建一致。通过 12 项部署后 Chrome 检查，使用合成书目、固定时间和 Reduced Motion，实际复核浅/深主题 1440、1024 和 390 px 的书架及详情。电子书基线和部署后截图分别在 `.tmp/bookshelf-served-before`、`.tmp/bookshelf-served-after` 与 `.tmp/bookshelf-tablet`。文件读写在临时 SQLite 中验证，本机正式库未写入测试书目。
+
+## OPDS 阅读器访问
+
+进入「系统设置 → OPDS 访问令牌」，用阅读器或设备名创建 90 天令牌。阅读器中添加设置页所示地址，用户名填写 `learnos`，密码填写完整令牌。使用桌面应用配置时，地址应使用 LearnOS 服务端域名或 IP，再加上 `/api/v1/library/bookshelf/opds`。令牌明文只在创建响应显示，可随时撤销。SQLite 沿用 `api_tokens` 和 `bookshelf:read` 权限，无需新迁移。Basic Auth 用于所有 OPDS 目录、封面与文件请求，服务端按令牌所属账号读取当前书架。
+
+目录遵循 [OPDS 1.2](https://specs.opds.io/opds-1.2.html)，列出全部书籍、最近添加、EPUB 与 PDF，按 24 本分页。阅读器可通过 OpenSearch 发现按书名和作者的搜索。书籍链接提供实际文件格式、封面与原文件下载，支持 Range 请求。回收站中的书不会出现在目录中。
+
+默认允许本机直接访问 `http://127.0.0.1:8080/api/v1/library/bookshelf/opds`。其他设备应使用可达的 HTTPS 服务地址。反向代理终止 TLS 时，设置 `OPDS_TRUSTED_PROXIES` 为实际直接代理的 CIDR（可用逗号分隔），代理需保留外部 Host 并覆盖 `X-Forwarded-Proto`。受信任的内网若需 HTTP，可显式设 `OPDS_ALLOW_HTTP=true` 并重启服务。HTTP 会明文传输令牌和书籍。
+
+2026-12-01 验收：Go 配置、书库和凭证专项、`go vet`、前端类型检查、79 项单元测试及隔离构建通过。用隔离的生产配置完成真实 HTTP 登录、上传、OPDS 导航、搜索、下载原文件和撤销验证。首页视觉与材质回归 13 项通过。
+
+本机 `127.0.0.1:8080` 已部署，服务健康、Schema 39 和 OPDS 的匿名 401 认证响应已核实。实际首页 JS/CSS 为 `index-Bj3K_V3-.js` 和 `index-Bs4Lt7kl.css`，响应哈希与构建相同。部署版 8 项 Chrome 复核通过，设置页使用合成账号和令牌，固定时间并启用 Reduced Motion，核查深浅主题和 1440/390px 布局。截图位于 `.tmp/opds-before` 和 `.tmp/opds-served-after`。

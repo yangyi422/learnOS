@@ -86,3 +86,22 @@ func TestLoadDeepSeekRequiresAPIKey(t *testing.T) {
 		t.Fatal("expected missing DeepSeek API key error")
 	}
 }
+
+func TestLoadOPDSTransport(t *testing.T) {
+	t.Setenv("APP_DATA_DIR", t.TempDir())
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("APP_ADDR", "")
+	t.Setenv("APP_USERNAME", "")
+	t.Setenv("APP_PASSWORD_HASH", "")
+	t.Setenv("AI_PROVIDER", "mock")
+	t.Setenv("OPDS_ALLOW_HTTP", "true")
+	t.Setenv("OPDS_TRUSTED_PROXIES", "192.0.2.40/32, 2001:db8::40/128")
+	cfg, err := Load()
+	if err != nil || !cfg.OPDSAllowHTTP || len(cfg.OPDSTrustedProxies) != 2 {
+		t.Fatalf("unexpected OPDS settings: %t %v: %v", cfg.OPDSAllowHTTP, cfg.OPDSTrustedProxies, err)
+	}
+	t.Setenv("OPDS_TRUSTED_PROXIES", "0.0.0.0/0")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "OPDS_TRUSTED_PROXIES") {
+		t.Fatalf("expected unrestricted proxy range to be rejected: %v", err)
+	}
+}

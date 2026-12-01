@@ -81,6 +81,37 @@ func TestProxyRejectsPathsOutsideAPIAndUnknownMethods(t *testing.T) {
 	}
 }
 
+func TestProxyShelfUsesUpstreamOriginAfterLocalGuard(t *testing.T) {
+	var requests int
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		if r.Header.Get("Origin") != "http://"+r.Host {
+			t.Errorf("unexpected upstream origin %q for host %q", r.Header.Get("Origin"), r.Host)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer upstream.Close()
+	b := newTestBridge(t, upstream.URL)
+	for _, tc := range []struct {
+		origin string
+		status int
+	}{
+		{b.origin, http.StatusNoContent},
+		{"https://another.example", http.StatusForbidden},
+	} {
+		req := httptest.NewRequest(http.MethodPost, b.origin+"/api/v1/library/bookshelf", strings.NewReader("book file"))
+		req.Header.Set("Origin", tc.origin)
+		res := httptest.NewRecorder()
+		b.server.Handler.ServeHTTP(res, req)
+		if res.Code != tc.status {
+			t.Fatalf("origin %q: got %d want %d", tc.origin, res.Code, tc.status)
+		}
+	}
+	if requests != 1 {
+		t.Fatalf("expected one request to reach the server, got %d", requests)
+	}
+}
+
 func TestProxyForwardsBodyQueryAndRewritesSessionCookie(t *testing.T) {
 	var (
 		gotPath  string

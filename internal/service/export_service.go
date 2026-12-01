@@ -18,6 +18,7 @@ type ExportService struct{ db *gorm.DB }
 func NewExportService(db *gorm.DB) *ExportService { return &ExportService{db: db} }
 
 type ExportSnapshot struct {
+	ShelfBooks            []model.ShelfBook                   `json:"shelf_books"`
 	LibraryCollections    []model.LibraryCollection           `json:"library_collections"`
 	LibrarySections       []model.LibrarySection              `json:"library_sections"`
 	LibraryPages          []model.LibraryPage                 `json:"library_pages"`
@@ -62,6 +63,9 @@ type ExportSnapshot struct {
 
 func (s *ExportService) Snapshot(ctx context.Context) (*ExportSnapshot, error) {
 	snapshot := &ExportSnapshot{ExportVersion: "1", ExportedAt: time.Now().UTC()}
+	if err := s.db.WithContext(ctx).Omit("Content", "Cover").Find(&snapshot.ShelfBooks).Error; err != nil {
+		return nil, fmt.Errorf("export bookshelf: %w", err)
+	}
 	var financialRows []model.FinanceTransaction
 	if err := s.db.WithContext(ctx).Find(&financialRows).Error; err != nil {
 		return nil, err
@@ -126,6 +130,16 @@ func (s *ExportService) Markdown(ctx context.Context) ([]byte, error) {
 			for _, source := range page.Sources {
 				fmt.Fprintf(&out, "- %s <%s> %s\n", source.Name, source.URL, source.Note)
 			}
+		}
+	}
+	if len(snapshot.ShelfBooks) > 0 {
+		out.WriteString("\n## 私人书库\n\n")
+		for _, book := range snapshot.ShelfBooks {
+			status := map[string]string{"unread": "未读", "reading": "在读", "finished": "已读", "paused": "暂停", "abandoned": "已弃读"}[book.ReadingStatus]
+			if book.DeletedAt != nil {
+				status += " · 回收站"
+			}
+			fmt.Fprintf(&out, "### %s\n\n- 作者：%s\n- 状态：%s\n- 文件：%s\n\n", book.Title, book.Authors, status, book.OriginalName)
 		}
 	}
 	for _, review := range snapshot.MonthlyReviews {

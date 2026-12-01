@@ -154,7 +154,8 @@
       </ul>
     </el-card>
 
-    <MediaAgentTokens :tokens="mediaTokens" @changed="loadTokens" />
+    <IntegrationTokens kind="media" :tokens="mediaTokens" @changed="loadTokens" />
+    <IntegrationTokens kind="opds" :tokens="opdsTokens" @changed="loadTokens" />
 
     <el-card shadow="never" aria-labelledby="data-safety-title">
       <template #header><span id="data-safety-title">数据安全</span></template>
@@ -224,7 +225,7 @@ import {
   requestBackupRestore, testAIConnection, updateAIConfiguration,
 } from '@/api/system'
 import type { AIConfiguration, AIConnectionTest, BackupInfo, ConsistencyIssue, ConsistencyReport, Diagnostics } from '@/api/system'
-import MediaAgentTokens from './MediaAgentTokens.vue'
+import IntegrationTokens from './IntegrationTokens.vue'
 import { createAPIToken, listAPITokens, revokeAPIToken } from '@/api/apiTokens'
 import type { APITokenView } from '@/api/apiTokens'
 
@@ -245,6 +246,7 @@ const aiTesting = ref(false)
 const tokens = ref<APITokenView[]>([])
 const captureTokens = computed(() => tokens.value.filter(token => !token.scopes || token.scopes.includes('capture:inbox')))
 const mediaTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('media:sync')))
+const opdsTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('bookshelf:read')))
 const tokenName = ref('uTools 采集')
 const tokenDays = ref(90)
 const tokenCreating = ref(false)

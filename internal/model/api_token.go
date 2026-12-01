@@ -5,12 +5,11 @@ import (
 	"time"
 )
 
-// Capture credentials are deliberately narrow: one scope, one endpoint. They
-// exist so a third-party client (the uTools quick-capture plugin) can add inbox
-// items without ever holding a session cookie or a password.
+// Each credential is scoped to a single integration.
 const (
-	TokenScopeMediaSync    = "media:sync"
-	TokenScopeCaptureInbox = "capture:inbox"
+	TokenScopeMediaSync     = "media:sync"
+	TokenScopeCaptureInbox  = "capture:inbox"
+	TokenScopeBookshelfRead = "bookshelf:read"
 
 	// tokenPrefix is stored separately so the UI can identify a credential
 	// ("los_pat_3f9c…") without ever persisting the secret.

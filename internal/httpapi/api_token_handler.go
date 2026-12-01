@@ -4,13 +4,14 @@ import (
 	"errors"
 	"net/http"
 
+	"learnos/internal/model"
 	"learnos/internal/repository"
 	"learnos/internal/service"
 
 	"github.com/gin-gonic/gin"
 )
 
-// ListAPITokens returns the signed-in user's capture credentials (never secrets).
+// ListAPITokens returns the signed-in user's credential metadata.
 func (h *Handler) ListAPITokens(c *gin.Context) {
 	userID, ok := projectUserID(c)
 	if !ok {
@@ -28,7 +29,7 @@ func (h *Handler) ListAPITokens(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": tokens})
 }
 
-// CreateAPIToken mints a capture-only credential and returns the secret once.
+// CreateAPIToken mints a scoped credential and returns the secret once.
 func (h *Handler) CreateAPIToken(c *gin.Context) {
 	userID, ok := projectUserID(c)
 	if !ok {
@@ -48,9 +49,13 @@ func (h *Handler) CreateAPIToken(c *gin.Context) {
 		return
 	}
 	create := h.apiTokens.Create
-	if input.Scope == "media:sync" {
+	switch input.Scope {
+	case "", model.TokenScopeCaptureInbox:
+	case model.TokenScopeMediaSync:
 		create = h.apiTokens.CreateMedia
-	} else if input.Scope != "" && input.Scope != "capture:inbox" {
+	case model.TokenScopeBookshelfRead:
+		create = h.apiTokens.CreateBookshelfReader
+	default:
 		mediaError(c, 400, "凭证范围无效")
 		return
 	}

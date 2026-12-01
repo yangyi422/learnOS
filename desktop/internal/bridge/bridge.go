@@ -230,6 +230,13 @@ func (b *Bridge) newProxy() *httputil.ReverseProxy {
 			pr.Out.Host = b.target.Host
 			pr.SetXForwarded()
 			pr.Out.Header.Set("X-Forwarded-Proto", b.target.Scheme)
+			// guard has already verified any browser Origin against the bridge.
+			// The upstream bookshelf writes check their own host.
+			requestPath := pr.In.URL.Path
+			shelfPath := "/api/v1/library/bookshelf"
+			if (requestPath == shelfPath || strings.HasPrefix(requestPath, shelfPath+"/")) && pr.In.Header.Get("Origin") != "" {
+				pr.Out.Header.Set("Origin", b.target.Scheme+"://"+b.target.Host)
+			}
 		},
 		ModifyResponse: func(res *http.Response) error {
 			rewriteCookies(res.Header)

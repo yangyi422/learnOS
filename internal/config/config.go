@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,6 +21,8 @@ type Config struct {
 	DatabasePath                         string
 	BackupDir                            string
 	LibraryUploadQuotaBytes              int64
+	OPDSAllowHTTP                        bool
+	OPDSTrustedProxies                   []netip.Prefix
 	BackupRetentionCount                 int
 	Username                             string
 	PasswordHash                         string
@@ -105,6 +108,22 @@ func Load() (Config, error) {
 
 	if (cfg.Username == "") != (cfg.PasswordHash == "") {
 		return Config{}, errors.New("APP_USERNAME and APP_PASSWORD_HASH must be configured together")
+	}
+	if raw := strings.TrimSpace(os.Getenv("OPDS_ALLOW_HTTP")); raw != "" {
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, errors.New("OPDS_ALLOW_HTTP must be true or false")
+		}
+		cfg.OPDSAllowHTTP = value
+	}
+	if raw := strings.TrimSpace(os.Getenv("OPDS_TRUSTED_PROXIES")); raw != "" {
+		for _, proxy := range strings.Split(raw, ",") {
+			prefix, err := netip.ParsePrefix(strings.TrimSpace(proxy))
+			if err != nil || prefix.Bits() == 0 {
+				return Config{}, errors.New("OPDS_TRUSTED_PROXIES must contain specific IP CIDRs")
+			}
+			cfg.OPDSTrustedProxies = append(cfg.OPDSTrustedProxies, prefix.Masked())
+		}
 	}
 	if cfg.Development() {
 		host, _, err := net.SplitHostPort(cfg.Address)
