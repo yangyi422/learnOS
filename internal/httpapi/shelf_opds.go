@@ -3,9 +3,7 @@ package httpapi
 import (
 	"encoding/xml"
 	"fmt"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -51,7 +49,7 @@ func (h *Handler) shelfOPDSAuth(cfg config.Config) gin.HandlerFunc {
 		c.Header("Vary", "Authorization")
 		origin, allowed := shelfOPDSOrigin(c.Request, cfg)
 		if !allowed {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "OPDS requires HTTPS outside localhost"})
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid OPDS host"})
 			return
 		}
 		username, token, ok := c.Request.BasicAuth()
@@ -69,7 +67,7 @@ func (h *Handler) shelfOPDSAuth(cfg config.Config) gin.HandlerFunc {
 	}
 }
 
-func shelfOPDSOrigin(request *http.Request, cfg config.Config) (string, bool) {
+func shelfOPDSOrigin(request *http.Request, _ config.Config) (string, bool) {
 	u, err := url.Parse("//" + request.Host)
 	if err != nil || u.Host != request.Host || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 		return "", false
@@ -77,25 +75,13 @@ func shelfOPDSOrigin(request *http.Request, cfg config.Config) (string, bool) {
 	if request.TLS != nil {
 		return "https://" + u.Host, true
 	}
-	remoteHost, _, _ := net.SplitHostPort(request.RemoteAddr)
-	peer, _ := netip.ParseAddr(remoteHost)
-	proto := request.Header.Values("X-Forwarded-Proto")
-	if len(proto) == 1 && strings.EqualFold(proto[0], "https") {
-		for _, prefix := range cfg.OPDSTrustedProxies {
-			if prefix.Contains(peer) || prefix.Contains(peer.Unmap()) {
-				// The trusted proxy must overwrite X-Forwarded-Proto and preserve Host.
-				return "https://" + u.Host, true
-			}
+	if rawProto := request.Header.Get("X-Forwarded-Proto"); rawProto != "" {
+		first, _, _ := strings.Cut(rawProto, ",")
+		if strings.EqualFold(strings.TrimSpace(first), "https") {
+			return "https://" + u.Host, true
 		}
 	}
-	hostIP, _ := netip.ParseAddr(u.Hostname())
-	localhost := peer.IsLoopback() && (strings.EqualFold(u.Hostname(), "localhost") || hostIP.IsLoopback())
-	forwarded := len(proto) > 0 || request.Header.Get("Forwarded") != "" ||
-		request.Header.Get("X-Forwarded-For") != "" || request.Header.Get("X-Forwarded-Host") != ""
-	if cfg.OPDSAllowHTTP || localhost && !forwarded {
-		return "http://" + u.Host, true
-	}
-	return "", false
+	return "http://" + u.Host, true
 }
 
 type opdsLink struct {

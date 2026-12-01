@@ -150,7 +150,7 @@ API 共用 LearnOS 登录会话和 `/api/v1/library/bookshelf`。GET 列表支�
 
 目录遵循 [OPDS 1.2](https://specs.opds.io/opds-1.2.html)，列出全部书籍、最近添加、EPUB 与 PDF，按 24 本分页。阅读器可通过 OpenSearch 发现按书名和作者的搜索。书籍链接提供实际文件格式、封面与原文件下载，支持 Range 请求。回收站中的书不会出现在目录中。
 
-默认允许本机直接访问 `http://127.0.0.1:8080/api/v1/library/bookshelf/opds`。其他设备应使用可达的 HTTPS 服务地址。反向代理终止 TLS 时，设置 `OPDS_TRUSTED_PROXIES` 为实际直接代理的 CIDR（可用逗号分隔），代理需保留外部 Host 并覆盖 `X-Forwarded-Proto`。受信任的内网若需 HTTP，可显式设 `OPDS_ALLOW_HTTP=true` 并重启服务。HTTP 会明文传输令牌和书籍。
+服务端默认直接支持本机、局域网 HTTP、公网直连与反向代理访问，无需额外配置 `OPDS_TRUSTED_PROXIES` 或 `OPDS_ALLOW_HTTP`（不会因非本机 HTTP 或反代转发返回 `403`）；目录与下载链接协议会根据请求 TLS 状态或 `X-Forwarded-Proto` 首跳自动识别为 `https` 或 `http`。公网访问仍建议配合反向代理 HTTPS 使用，避免明文传输令牌和书籍。
 
 2026-12-01 验收：Go 配置、书库和凭证专项、`go vet`、前端类型检查、79 项单元测试及隔离构建通过。用隔离的生产配置完成真实 HTTP 登录、上传、OPDS 导航、搜索、下载原文件和撤销验证。首页视觉与材质回归 13 项通过。
 

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"net/url"
 	"strings"
 	"testing"
@@ -123,6 +122,22 @@ func TestShelfOPDSCatalog(t *testing.T) {
 	if len(root.Entries) != 4 || root.Entries[0].Links[0].Href != "https://books.example"+shelfOPDSPath+"/all" {
 		t.Fatalf("bad navigation: %+v", root.Entries)
 	}
+	plainHTTP := httptest.NewRequest("GET", "http://192.0.2.2:8080"+shelfOPDSPath, nil)
+	plainHTTP.RemoteAddr = "192.0.2.10:4321"
+	send(plainHTTP, 401)
+	plainHTTP.SetBasicAuth("learnos", token)
+	plainRes := send(plainHTTP, 200)
+	if !strings.Contains(plainRes.Body.String(), "http://192.0.2.2:8080"+shelfOPDSPath+"/all") {
+		t.Fatalf("expected direct HTTP links in OPDS feed: %s", plainRes.Body)
+	}
+	proxyHTTPS := httptest.NewRequest("GET", "http://books.example"+shelfOPDSPath, nil)
+	proxyHTTPS.RemoteAddr = "10.0.0.2:4321"
+	proxyHTTPS.Header.Set("X-Forwarded-Proto", "https")
+	proxyHTTPS.SetBasicAuth("learnos", token)
+	proxyRes := send(proxyHTTPS, 200)
+	if !strings.Contains(proxyRes.Body.String(), "https://books.example"+shelfOPDSPath+"/all") {
+		t.Fatalf("expected reverse-proxy HTTPS links in OPDS feed: %s", proxyRes.Body)
+	}
 	search := send(opds("GET", "/opensearch.xml", token), 200)
 	if !strings.HasPrefix(search.Header().Get("Content-Type"), opdsOpenSearch) ||
 		!strings.Contains(search.Body.String(), "https://books.example"+shelfOPDSPath+"/search?q={searchTerms}") {
@@ -211,32 +226,30 @@ func TestShelfOPDSCatalog(t *testing.T) {
 
 func TestShelfOPDSTransport(t *testing.T) {
 	for _, tc := range []struct {
-		name, requestURL, peer, proto, want string
-		allowHTTP, trustedProxy             bool
+		name, requestURL, hostOverride, peer, proto, want string
 	}{
-		{"TLS", "https://reading.example:8443/opds", "192.0.2.2:1234", "", "https://reading.example:8443", false, false},
-		{"localhost", "http://localhost:8080/opds", "127.0.0.1:1234", "", "http://localhost:8080", false, false},
-		{"IPv6 loopback", "http://[::1]:8080/opds", "[::1]:1234", "", "http://[::1]:8080", false, false},
-		{"spoofed localhost", "http://localhost:8080/opds", "192.0.2.2:1234", "", "", false, false},
-		{"remote HTTP", "http://reading.example/opds", "192.0.2.2:1234", "", "", false, false},
-		{"proxy HTTP", "http://reading.example/opds", "127.0.0.1:1234", "http", "", false, false},
-		{"spoofed HTTPS", "http://reading.example/opds", "192.0.2.2:1234", "https", "", false, false},
-		{"trusted TLS proxy", "http://reading.example/opds", "192.0.2.2:1234", "https", "https://reading.example", false, true},
-		{"ambiguous proto", "http://reading.example/opds", "192.0.2.2:1234", "https, http", "", false, true},
-		{"HTTP opt in", "http://192.0.2.2:8080/opds", "192.0.2.3:1234", "", "http://192.0.2.2:8080", true, false},
+		{"TLS", "https://reading.example:8443/opds", "", "192.0.2.2:1234", "", "https://reading.example:8443"},
+		{"localhost", "http://localhost:8080/opds", "", "127.0.0.1:1234", "", "http://localhost:8080"},
+		{"IPv6 loopback", "http://[::1]:8080/opds", "", "[::1]:1234", "", "http://[::1]:8080"},
+		{"remote HTTP", "http://reading.example/opds", "", "192.0.2.2:1234", "", "http://reading.example"},
+		{"LAN HTTP", "http://192.0.2.2:8080/opds", "", "192.0.2.3:1234", "", "http://192.0.2.2:8080"},
+		{"proxy HTTP", "http://reading.example/opds", "", "127.0.0.1:1234", "http", "http://reading.example"},
+		{"proxy HTTPS", "http://reading.example/opds", "", "192.0.2.2:1234", "https", "https://reading.example"},
+		{"multi-hop proxy HTTPS", "http://reading.example/opds", "", "192.0.2.2:1234", "https, http", "https://reading.example"},
+		{"invalid host path", "http://reading.example/opds", "bad/host", "127.0.0.1:1234", "", ""},
+		{"invalid host userinfo", "http://reading.example/opds", "user@reading.example", "127.0.0.1:1234", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest("GET", tc.requestURL, nil)
 			req.RemoteAddr = tc.peer
+			if tc.hostOverride != "" {
+				req.Host = tc.hostOverride
+			}
 			if tc.proto != "" {
 				req.Header.Set("X-Forwarded-Proto", tc.proto)
 				req.Header.Set("X-Forwarded-Host", "ignored.example")
 			}
-			cfg := config.Config{OPDSAllowHTTP: tc.allowHTTP}
-			if tc.trustedProxy {
-				cfg.OPDSTrustedProxies = []netip.Prefix{netip.MustParsePrefix("192.0.2.2/32")}
-			}
-			got, ok := shelfOPDSOrigin(req, cfg)
+			got, ok := shelfOPDSOrigin(req, config.Config{})
 			if got != tc.want || ok != (tc.want != "") {
 				t.Fatalf("got origin %q (%v), want %q", got, ok, tc.want)
 			}
