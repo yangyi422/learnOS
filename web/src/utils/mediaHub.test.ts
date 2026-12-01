@@ -49,7 +49,7 @@ describe('media categories', () => {
   })
 
   it('labels sources and reservation state per type', () => {
-    expect(mediaSources.book).toBe('Calibre · OPDS')
+    expect(mediaSources.book).toBe('EPUB / PDF · OPDS')
     expect(mediaSources.game).toBe('Steam · Windows')
     expect(mediaStatusLabel('book')).toBe('已接入')
     expect(mediaStatusLabel('game')).toBe('即将接入')

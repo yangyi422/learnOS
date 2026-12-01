@@ -1,15 +1,15 @@
 <template>
   <PageShell variant="standard" class="bookshelf">
-    <PageHeader title="私人书库" description="收藏自己的 EPUB 和 PDF，记录每本书的阅读状态。">
+    <PageHeader title="电子书" description="上传并管理自己的 EPUB 和 PDF 电子书，记录阅读状态并支持 OPDS 阅读器访问。">
       <template #breadcrumbs>
         <nav class="library-breadcrumb" aria-label="当前位置">
           <RouterLink to="/explore/library">我的资料库</RouterLink><span>/</span>
           <RouterLink to="/explore/library/media">媒体中心</RouterLink><span>/</span>
-          <RouterLink to="/explore/library/media/books">电子书</RouterLink><span>/</span>
-          <span aria-current="page">私人书库</span>
+          <span aria-current="page">电子书</span>
         </nav>
       </template>
       <template #actions>
+        <RouterLink class="library-entry-link" to="/explore/library/media">返回媒体中心</RouterLink>
         <el-button type="primary" :loading="uploading" @click="fileInput?.click()">上传电子书</el-button>
         <input ref="fileInput" type="file" accept=".epub,.pdf" hidden @change="onPickFile" />
       </template>

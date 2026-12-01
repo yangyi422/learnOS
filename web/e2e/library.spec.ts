@@ -48,9 +48,9 @@ async function mockMovies(page: Page, count = 6, kind: "movie" | "series" | "boo
   return state;
 }
 
-for (const kind of ["series", "book"] as const) {
-  const route = kind === "series" ? "series" : "books";
-  const label = kind === "series" ? "电视剧" : "电子书";
+for (const kind of ["series"] as const) {
+  const route = "series";
+  const label = "电视剧";
   for (const theme of ["light", "dark"] as const) {
     for (const width of [1440, 390]) {
       test(`扩展分类页面外观 ${kind} ${theme} ${width}`, async ({ page }, info) => {
@@ -128,7 +128,7 @@ async function mockShelf(page: Page, initial: ShelfBook[] = []) {
 test("私人书库上传重试、编辑、搜索、下载与回收恢复", async ({ page }) => {
   const state = await mockShelf(page);
   await page.goto("/explore/library/media/books");
-  await page.getByRole("link", { name: "私人书库" }).click();
+  await expect(page.getByRole("heading", { name: "电子书", exact: true })).toBeVisible();
   await expect(page.getByText("书架还没有书籍", { exact: false })).toBeVisible();
   const file = { name: "fixture.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF\n") };
   await page.locator('input[type="file"]').setInputFiles(file);
@@ -222,9 +222,9 @@ async function setMovieCheck(page: Page, name: string | RegExp, checked = true) 
   await expect(input).toBeChecked({ checked });
 }
 
-for (const kind of ["series", "book"] as const) {
-  const category = kind === "series" ? "series" : "books";
-  const label = kind === "series" ? "电视剧" : "电子书";
+for (const kind of ["series"] as const) {
+  const category = "series";
+  const label = "电视剧";
   for (const theme of ["light", "dark"] as const) {
     for (const width of [1440, 390]) {
       test(`扩展分类批量选择 ${kind} ${theme} ${width}`, async ({ page }, info) => {
@@ -303,8 +303,8 @@ for (const kind of ["series", "book"] as const) {
 }
 
 test("扩展分类切换清空旧选择，游戏仍为预留入口", async ({ page }) => {
-  const state = await mockMovies(page, 6, "book");
-  await page.goto("/explore/library/media/books");
+  const state = await mockMovies(page, 6, "movie");
+  await page.goto("/explore/library/media/movies");
   await page.getByRole("button", { name: "批量删除", exact: true }).click();
   await setMovieCheck(page, "全选当前页");
   await page.getByRole("link", { name: "返回媒体中心", exact: true }).click();

@@ -19,7 +19,7 @@
             <img
               v-for="(cover, index) in entry.covers"
               :key="cover + index"
-              :src="mediaCoverURL(cover)"
+              :src="cover"
               alt=""
               loading="lazy"
               decoding="async"
@@ -46,10 +46,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PageHeader from "../components/PageHeader.vue";
 import PageShell from "../components/PageShell.vue";
 import { loadMediaOverview, mediaCoverURL, type MediaOverview } from "@/api/media";
+import { listShelf, shelfCoverURL, type ShelfBook } from "@/api/bookshelf";
 import {
   mediaCategoryRoutes,
   mediaCountLabel,
@@ -68,13 +69,27 @@ const ICONS: Record<MediaCategoryKind, string> = {
 };
 
 const overview = ref<MediaOverview | null>(null);
+const shelfOverview = ref<{ total: number; items: ShelfBook[] } | null>(null);
+let shelfRequest: AbortController | undefined;
 const entries = computed(() =>
   mediaKindBadges.map(badge => {
     const kind = badge.value as MediaCategoryKind;
     const reserved = kind === "game";
-    const items = reserved ? [] : overview.value?.previews[kind as "book" | "movie" | "series"] ?? [];
-    const covers = items.map(item => item.cover_id).filter((id): id is string => Boolean(id)).slice(0, 6);
-    const count = reserved ? undefined : overview.value?.counts[kind as "book" | "movie" | "series"];
+    const isBook = kind === "book";
+    const covers = reserved
+      ? []
+      : isBook && shelfOverview.value
+        ? shelfOverview.value.items.filter(item => Boolean(item.cover_mime)).slice(0, 6).map(item => shelfCoverURL(item.id))
+        : (overview.value?.previews[kind as "book" | "movie" | "series"] ?? [])
+            .map(item => item.cover_id)
+            .filter((id): id is string => Boolean(id))
+            .slice(0, 6)
+            .map(id => mediaCoverURL(id));
+    const count = reserved
+      ? undefined
+      : isBook && shelfOverview.value
+        ? shelfOverview.value.total
+        : overview.value?.counts[kind as "book" | "movie" | "series"];
     return {
       kind,
       label: badge.label,
@@ -90,10 +105,21 @@ const entries = computed(() =>
 );
 
 onMounted(async () => {
-  try {
-    overview.value = await loadMediaOverview();
-  } catch {
-    overview.value = { total: 0, counts: {}, recent: [], previews: {}, partial: true };
+  shelfRequest = new AbortController();
+  const [mediaResult, shelfResult] = await Promise.allSettled([
+    loadMediaOverview(),
+    listShelf(new URLSearchParams({ view: "shelf", page: "1" }), shelfRequest.signal),
+  ]);
+  overview.value =
+    mediaResult.status === "fulfilled"
+      ? mediaResult.value
+      : { total: 0, counts: {}, recent: [], previews: {}, partial: true };
+  if (shelfResult.status === "fulfilled" && Array.isArray(shelfResult.value?.items) && typeof shelfResult.value.total === "number") {
+    shelfOverview.value = { total: shelfResult.value.total, items: shelfResult.value.items };
   }
+});
+
+onBeforeUnmount(() => {
+  shelfRequest?.abort();
 });
 </script>

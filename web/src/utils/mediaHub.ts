@@ -62,7 +62,7 @@ export const mediaCategoryByRoute: Record<string, MediaCategoryKind | undefined>
 
 // 入口卡与分类页共用的来源说明。
 export const mediaSources: Record<MediaCategoryKind, string> = {
-  book: 'Calibre · OPDS',
+  book: 'EPUB / PDF · OPDS',
   movie: 'Jellyfin',
   series: 'Jellyfin',
   game: 'Steam · Windows',
