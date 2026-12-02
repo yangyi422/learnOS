@@ -1,6 +1,6 @@
 <template>
   <PageShell class="knowledge-graph-page" variant="wide">
-    <PageHeader eyebrow="课程结构" :title="graph?.course.name || '课程结构'" description="查看课程地图、切换学习节点，并统一管理课程扩充草案与误区记录。">
+    <PageHeader eyebrow="课程结构" :title="graph?.course?.name || '课程结构'" description="查看课程地图、切换学习节点，并统一管理课程扩充草案与误区记录。">
       <template #actions>
         <el-button text @click="router.push('/learn')">学习列表</el-button>
         <el-button v-if="sectionTab === 'map'" text :loading="loading" @click="loadGraph">刷新结构</el-button>
@@ -264,6 +264,10 @@ async function loadGraph() {
       }),
     ])
     if (controller.signal.aborted) return
+    if (!loadedGraph?.course) {
+      graph.value = null
+      return
+    }
     graph.value = loadedGraph
     currentLessonID.value = currentLesson?.lesson.id ?? 0
     if (expandedUnitKeys.value.length === 0) {
