@@ -7,6 +7,7 @@ const stamp = '2026-10-28T08:00:00Z'
 
 async function open(page: Page, theme: 'light' | 'dark', width = 1440) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
+  await page.clock.setFixedTime(new Date(stamp))
   await page.addInitScript(t => localStorage.setItem('learnos-theme', t), theme)
   await page.route('**/api/v1/**', route => {
     const url = new URL(route.request().url())
@@ -90,6 +91,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('.focus-card')).toHaveCount(0)
       await expect(page.locator('.home-capture-button')).toHaveCount(0)
       await expect(page.locator('.home-shortcuts')).toHaveCount(0)
+      if (width === 1440) await expect(page.getByRole('button', { name: '快速记录', exact: true })).toBeHidden()
       await expect(page.locator('.capture-inbox-link')).toContainText('收集箱 · 3 条')
       await expect(page.getByText('隐藏专题页面')).toHaveCount(0)
       await expect(page.getByText('秋日徒步记录')).toBeVisible()
@@ -102,6 +104,17 @@ for (const theme of ['light', 'dark'] as const) {
 
       if (process.env.CAPTURE_VISUALS) {
         await page.screenshot({ path: info.outputPath(`home-${theme}-${width}.png`), fullPage: true })
+        await page.screenshot({ path: info.outputPath(`home-viewport-${theme}-${width}.png`) })
+        const context = await page.evaluate(() => ({
+          url: location.href,
+          theme: document.documentElement.dataset.theme,
+          viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
+          browser: navigator.userAgent,
+          time: new Date().toISOString(),
+          data: 'home-material fixture',
+          resources: Array.from(document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[rel=stylesheet]'), node => node instanceof HTMLScriptElement ? node.src : node.href),
+        }))
+        await info.attach('截图环境', { body: JSON.stringify(context, null, 2), contentType: 'application/json' })
       }
 
       const navBefore = width >= 1180 ? await page.locator('.home-topnav').boundingBox() : null
@@ -114,6 +127,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(bar.edge).toBe(theme === 'light' ? 'rgba(23, 25, 28, 0.08)' : 'rgba(255, 255, 255, 0.08)')
       await page.locator('.home-topnav a[href="/projects"]').evaluate(el => (el as HTMLAnchorElement).click())
       await expect(page).toHaveURL(/\/projects$/)
+      await expect(page.locator('.home-mobile-capture')).toHaveCount(0)
       if (navBefore) {
         const navAfter = (await page.locator('.home-topnav').boundingBox())!
         expect(Math.abs(navAfter.x - navBefore.x)).toBeLessThan(1)
@@ -158,5 +172,81 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await page.locator('.today-section--primary').evaluate(el => getComputedStyle(el, '::before').content)).toBe('none')
     await expect(page.getByRole('button', { name: '加入今天', exact: true })).toBeVisible()
     expect(await page.locator('.today-section--primary').boundingBox()).toEqual(box)
+  })
+
+  test(`手机首页快速记录可在键盘上方保存并保留草稿 ${theme}`, async ({ page }, info) => {
+    await open(page, theme, 390)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const requests: { content: string; capture_key: string }[] = []
+    await page.route('**/api/v1/inbox', async route => {
+      const body = route.request().postDataJSON()
+      requests.push(body)
+      if (requests.length === 1) {
+        return route.fulfill({ status: 503, json: { error: { message: '网络暂时不可用，请重试。', code: 'UNAVAILABLE' } } })
+      }
+      return route.fulfill({ status: 201, json: { data: { id: 41, content: body.content, status: 'inbox' } } })
+    })
+
+    const trigger = page.getByRole('button', { name: '快速记录', exact: true })
+    await page.locator('.home-recent-row').scrollIntoViewIfNeeded()
+    await expect(trigger).toBeInViewport({ ratio: 1 })
+    const scrollBefore = await page.evaluate(() => scrollY)
+    expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await trigger.click()
+
+    const dialog = page.getByRole('dialog', { name: '快速记录' })
+    const input = dialog.getByRole('textbox', { name: '记录内容' })
+    const save = dialog.getByRole('button', { name: '保存到收集箱' })
+    await expect(input).toBeFocused()
+    await expect(save).toBeDisabled()
+    const draft = '手机快速记录\nhttps://example.com/note'
+    await input.fill(draft)
+    await input.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
+    await trigger.click()
+    await expect(input).toHaveValue(draft)
+
+    // Chromium doesn't open the iOS keyboard. Exercise the VisualViewport events with a reduced visible area.
+    const visibleBottom = await page.evaluate(() => {
+      const viewport = window.visualViewport!
+      Object.defineProperties(viewport, { height: { value: 370 }, offsetTop: { value: 40 } })
+      viewport.dispatchEvent(new Event('resize'))
+      viewport.dispatchEvent(new Event('scroll'))
+      return viewport.offsetTop + viewport.height
+    })
+    await expect.poll(async () => {
+      const box = (await save.boundingBox())!
+      return box.y + box.height
+    }).toBeLessThanOrEqual(visibleBottom)
+    if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: info.outputPath(`mobile-capture-${theme}-keyboard-area.png`) })
+
+    await save.click()
+    await expect(dialog.getByRole('alert')).toHaveText('网络暂时不可用，请重试。')
+    await expect(input).toHaveValue(draft)
+    await save.click()
+    await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
+    await expect(page.getByText('已保存到收集箱')).toBeVisible()
+    expect(await page.evaluate(() => scrollY)).toBe(scrollBefore)
+    expect(requests).toHaveLength(2)
+    expect(requests[0]?.capture_key).toBeTruthy()
+    expect(requests[1]).toEqual(requests[0])
+    expect(requests[1]?.content).toBe(draft)
+    await expect(page.locator('.capture-entry__input')).toHaveValue('')
+
+    if (theme === 'light') {
+      await page.setViewportSize({ width: 700, height: 844 })
+      await expect(trigger).toBeInViewport()
+      await trigger.click()
+      await expect(dialog).toBeVisible()
+      await page.setViewportSize({ width: 701, height: 844 })
+      await expect(dialog).toBeHidden()
+      await expect(trigger).toBeHidden()
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto('/?shell=desktop&ambient=css')
+      await expect(page.locator('.workspace-home')).toBeVisible()
+      await expect(page.locator('.home-mobile-capture')).toHaveCount(0)
+    }
   })
 }

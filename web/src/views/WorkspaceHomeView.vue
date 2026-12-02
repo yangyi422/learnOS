@@ -1,5 +1,5 @@
 <template>
-  <PageShell class="workspace-home" variant="wide">
+  <PageShell class="workspace-home" :class="{ 'workspace-home--mobile-capture': showMobileCapture }" variant="wide">
     <PageHeader title="今天，按自己的节奏" :description="dateLabel" />
 
     <Teleport to="#home-header-actions" defer>
@@ -189,11 +189,23 @@
         </section>
       </div>
     </div>
+
+    <MobileHomeCapture
+      v-if="showMobileCapture"
+      ref="mobileCapture"
+      v-model="inlineCaptureContent"
+      :saving="inlineCaptureSaving"
+      :error="inlineCaptureError"
+      @update:model-value="resetCaptureFeedback"
+      @submit="submitInlineCapture"
+      @closed="resizeInlineCapture"
+    />
   </PageShell>
 </template>
 
 <script setup lang="ts">
 import DailyPlanPanel from '@/components/workspace/DailyPlanPanel.vue'
+import MobileHomeCapture from '@/components/workspace/MobileHomeCapture.vue'
 import { subscribeTaskChanges } from '@/task-changes'
 import PageShell from '@/components/PageShell.vue'
 import WorkspaceIcon from '@/components/WorkspaceIcon.vue'
@@ -209,8 +221,11 @@ import PageHeader from '@/components/PageHeader.vue'
 import SectionHeader from '@/components/SectionHeader.vue'
 import { domainLabel } from '@/api/life'
 import { getLifeCalendarReminders, type CalendarReminder } from '@/api/lifeCalendar'
+import { isDesktopShell } from '@/shell'
 
 const router = useRouter()
+const showMobileCapture = !isDesktopShell()
+const mobileCapture = ref<InstanceType<typeof MobileHomeCapture> | null>(null)
 const currentDate = ref(localDate())
 const home = ref<WorkspaceHome | null>(null)
 const loading = ref(true)
@@ -376,9 +391,12 @@ function resizeInlineCapture() {
   el.style.height = 'auto'
   el.style.height = Math.min(el.scrollHeight, 120) + 'px'
 }
-function onInlineCaptureInput() {
+function resetCaptureFeedback() {
   inlineCaptureError.value = ''
   inlineCaptureKey.value = ''
+}
+function onInlineCaptureInput() {
+  resetCaptureFeedback()
   resizeInlineCapture()
 }
 function inlineCaptureKeydown(event: KeyboardEvent) {
@@ -396,6 +414,7 @@ async function submitInlineCapture() {
     inlineCaptureContent.value = ''
     inlineCaptureKey.value = ''
     if (inlineCaptureInput.value) inlineCaptureInput.value.style.height = ''
+    mobileCapture.value?.close()
     captured(item)
     ElMessage.success('已保存到收集箱')
   } catch (reason) {
@@ -702,6 +721,9 @@ onBeforeUnmount(() => {
   .recent-section { order: 5; }
 }
 @media (max-width: 700px) {
+  .workspace-home--mobile-capture { padding-block-end: calc(60px + env(safe-area-inset-bottom, 0px)); }
+  .workspace-home--mobile-capture:has(.capture-entry__input:focus) :deep(.home-mobile-capture) { visibility: hidden; }
+  .workspace-home--mobile-capture .capture-entry__input { font-size: 16px; }
   .workspace-home :deep(.page-header) { margin-bottom: 28px; }
   .workspace-home :deep(.page-header h1) { font-size: 26px; line-height: 1.3; }
   .workspace-home :deep(.page-header__description) { font-size: 12.5px; }

@@ -1111,7 +1111,7 @@ test('右栏的快速记录支持直接输入保存且不弹窗', async ({ page 
   const topbarBox = (await page.locator('.home-topbar').boundingBox())!
   expect(toastBox.y).toBeGreaterThanOrEqual(topbarBox.y + topbarBox.height)
   await expect(input).toHaveValue('')
-  await expect(page.getByRole('link', { name: '收集箱 · 2 条待整理' })).toBeVisible()
+  await expect(section.getByRole('link', { name: '收集箱 · 2 条 →', exact: true })).toBeVisible()
   expect(inbox[0]?.content).toBe('需要保留的记录')
 
   // Shift+Enter inserts newline without submitting; submitting via + saves URL.
@@ -1122,7 +1122,7 @@ test('右栏的快速记录支持直接输入保存且不弹窗', async ({ page 
   await expect(input).toHaveValue('https://example.com/note\n第二行说明')
   await submit.click()
   await expect(input).toHaveValue('')
-  await expect(page.getByRole('link', { name: '收集箱 · 3 条待整理' })).toBeVisible()
+  await expect(section.getByRole('link', { name: '收集箱 · 3 条 →', exact: true })).toBeVisible()
 })
 
 test('全局学习与最近内容固定在右栏且顺序稳定', async ({ page }) => {
