@@ -92,6 +92,8 @@ func Open(cfg config.Config) (*gorm.DB, error) {
 		// Schema 33: scoped capture credentials (hashed, revocable, expiring).
 		&model.APIToken{}, &model.MediaItem{},
 		&model.ShelfBook{},
+		// Schema 40: private life calendar (periods, intimacy counts, special dates).
+		&model.PeriodCycle{}, &model.PeriodSetting{}, &model.IntimacyLog{}, &model.SpecialDate{},
 	); err != nil {
 		if preMigrationBackup.Path != "" {
 			return nil, fmt.Errorf("migrate database: %w (pre-migration backup: %s)", err, preMigrationBackup.Path)

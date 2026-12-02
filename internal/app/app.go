@@ -138,6 +138,7 @@ func New(cfg config.Config) (*App, error) {
 	handler := httpapi.NewHandler(courseService, knowledgeGraphService, cognitiveStateService, challengeService, misconceptionService, explorationService, curriculumService, backupService, databaseHealthService, exportService, consistencyService, domainInitializationService, aiConfigurationService, nextLessonService, userService, projectService, inboxService, recordService, workspaceService, recentService, lifeService, financeService, valueItemService, assetService, reviewService, libraryService, imageService, dailyFocusService, toolStateService, apiTokenService)
 	handler.SetMedia(service.NewMediaService(repository.NewMediaRepository(db)))
 	handler.SetShelf(service.NewShelfService(repository.NewShelfRepository(db)))
+	handler.SetLifeCalendar(service.NewLifeCalendarService(repository.NewLifeCalendarRepository(db)))
 	router := httpapi.NewRouter(cfg, handler, dist, userService)
 
 	return &App{

@@ -8,6 +8,7 @@
         <el-button text @click="copy(catalogURL, '目录地址')">复制目录地址</el-button>
       </div>
     </template>
+    <p v-else-if="kind === 'ical'">供手机或桌面系统自带日历只读订阅提醒（仅输出克制的「贴心周期提醒」与生日/纪念日，不含任何亲密记录），有效期为 365 天。</p>
     <p v-else>供 LifeOS Media Agent 同步媒体使用，权限为 <code>media:sync</code>，有效期为 90 天。</p>
     <form class="media-token-actions" @submit.prevent="create">
       <el-input v-model="name" maxlength="60" :aria-label="panel.inputLabel" />
@@ -15,8 +16,8 @@
     </form>
     <el-alert v-if="created" type="success" :closable="false" title="令牌只显示这一次">
       <p>请妥善保存并录入{{ panel.client }}。隐藏、离开或刷新页面后无法再次查看。</p>
-      <code class="media-token-secret">{{ created.token }}</code>
-      <el-button text @click="copy(created.token, '令牌')">复制令牌</el-button>
+      <code class="media-token-secret">{{ createdDisplayValue }}</code>
+      <el-button text @click="copy(createdDisplayValue, kind === 'ical' ? '订阅地址' : '令牌')">{{ kind === 'ical' ? '复制订阅地址' : '复制令牌' }}</el-button>
       <el-button text @click="created = null">隐藏令牌</el-button>
     </el-alert>
     <el-empty v-if="!tokens.length" :description="`还没有 ${panel.title}`" :image-size="60" />
@@ -35,22 +36,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createAPIToken, revokeAPIToken, type APITokenView } from '@/api/apiTokens'
 
-const props = defineProps<{ kind: 'media' | 'opds'; tokens: APITokenView[] }>()
+const props = defineProps<{ kind: 'media' | 'opds' | 'ical'; tokens: APITokenView[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const panels = {
   media: {
     id: 'media-token-title', title: 'Agent 访问令牌', name: 'LifeOS Media Agent',
-    inputLabel: 'Agent 令牌名称', client: ' Media Agent', scope: 'media:sync',
+    inputLabel: 'Agent 令牌名称', client: ' Media Agent', scope: 'media:sync', days: 90,
     revokeMessage: '撤销后，使用该令牌的 Agent 将无法同步。', revokeTitle: '撤销 Agent 令牌',
   },
   opds: {
     id: 'opds-token-title', title: 'OPDS 访问令牌', name: 'OPDS 阅读器',
-    inputLabel: 'OPDS 令牌名称', client: '阅读器', scope: 'bookshelf:read',
+    inputLabel: 'OPDS 令牌名称', client: '阅读器', scope: 'bookshelf:read', days: 90,
     revokeMessage: '撤销后，使用该令牌的阅读器将无法访问书库。', revokeTitle: '撤销 OPDS 令牌',
+  },
+  ical: {
+    id: 'ical-token-title', title: '生活日历 iCal 订阅', name: '手机日历订阅',
+    inputLabel: '日历订阅名称', client: '手机系统日历', scope: 'calendar:ical', days: 365,
+    revokeMessage: '撤销后，订阅该地址的日历客户端将停止同步提醒。', revokeTitle: '撤销日历订阅',
   },
 } as const
 const panel = panels[props.kind]
@@ -58,13 +64,20 @@ const catalogURL = new URL('/api/v1/library/bookshelf/opds', window.location.ori
 const name = ref<string>(panel.name)
 const creating = ref(false)
 const created = ref<{ id: number; token: string } | null>(null)
+const createdDisplayValue = computed(() => {
+  if (!created.value) return ''
+  if (props.kind === 'ical') {
+    return new URL(`/api/v1/life/calendar/ical/${created.value.token}/calendar.ics`, window.location.origin).href
+  }
+  return created.value.token
+})
 
 async function create() {
   if (creating.value) return
   creating.value = true
   created.value = null
   try {
-    const token = await createAPIToken({ name: name.value.trim() || panel.name, expires_in_days: 90, scope: panel.scope })
+    const token = await createAPIToken({ name: name.value.trim() || panel.name, expires_in_days: panel.days, scope: panel.scope })
     created.value = { id: token.id, token: token.token }
     emit('changed')
   } catch {

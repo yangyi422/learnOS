@@ -73,7 +73,7 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 1024, 390]) te
   await expect(page.getByRole('link', { name: '月度回顾', exact: true })).toBeVisible()
   await expect(page.locator('.page-header__actions').getByRole('link', { name: '月度回顾', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: '财务档案', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: '生活视图' }).getByRole('tab')).toHaveText(['生活时间线', '生活笔记', '长期目标'])
+  await expect(page.getByRole('navigation', { name: '生活视图' }).getByRole('tab')).toHaveText(['生活时间线', '生活日历', '生活笔记', '长期目标'])
   const reviewBox = (await page.getByRole('link', { name: '月度回顾', exact: true }).boundingBox())!
   const tabsBox = (await page.getByRole('navigation', { name: '生活视图' }).boundingBox())!
   expect(reviewBox.y + reviewBox.height).toBeLessThanOrEqual(tabsBox.y)

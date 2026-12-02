@@ -10,6 +10,7 @@ const (
 	TokenScopeMediaSync     = "media:sync"
 	TokenScopeCaptureInbox  = "capture:inbox"
 	TokenScopeBookshelfRead = "bookshelf:read"
+	TokenScopeCalendarICal  = "calendar:ical"
 
 	// tokenPrefix is stored separately so the UI can identify a credential
 	// ("los_pat_3f9c…") without ever persisting the secret.

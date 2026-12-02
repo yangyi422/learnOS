@@ -69,6 +69,10 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 	if handler.shelf != nil && handler.apiTokens != nil {
 		handler.mountShelfOPDS(router, cfg)
 	}
+	if handler.lifeCalendar != nil && handler.apiTokens != nil {
+		router.GET("/api/v1/life/calendar/ical/:token/calendar.ics", handler.ServeLifeCalendarICal)
+		router.HEAD("/api/v1/life/calendar/ical/:token/calendar.ics", handler.ServeLifeCalendarICal)
+	}
 	api := router.Group("/api/v1")
 	if cfg.Development() {
 		api.Use(middleware.DevelopmentPrincipal())
@@ -181,6 +185,20 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 		api.GET("/finance/ledgers/:ledger/transactions/:id", handler.FinanceTransaction)
 		api.GET("/finance/ledgers/:ledger/batches", handler.FinanceBatches)
 		api.GET("/life/events", handler.ListLifeEvents)
+		if handler.lifeCalendar != nil {
+			cal := api.Group("/life/calendar")
+			cal.GET("", handler.GetLifeCalendarMonth)
+			cal.GET("/reminders", handler.GetLifeCalendarReminders)
+			cal.PUT("/settings", handler.UpdateLifeCalendarSetting)
+			cal.POST("/periods", handler.RecordPeriodCycle)
+			cal.PUT("/periods/:id", handler.UpdatePeriodCycle)
+			cal.DELETE("/periods/:id", handler.DeletePeriodCycle)
+			cal.POST("/intimacy", handler.RecordIntimacyLog)
+			cal.DELETE("/intimacy/:date", handler.DeleteIntimacyLog)
+			cal.POST("/dates", handler.CreateSpecialDate)
+			cal.PUT("/dates/:id", handler.UpdateSpecialDate)
+			cal.DELETE("/dates/:id", handler.DeleteSpecialDate)
+		}
 		api.POST("/life/events", handler.CreateLifeEvent)
 		api.GET("/life/events/:id", handler.GetLifeEvent)
 		api.PUT("/life/events/:id", handler.UpdateLifeEvent)
@@ -292,5 +310,5 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 }
 
 func privateFinancePath(path string) bool {
-	return strings.HasPrefix(path, "/api/v1/value-items") || strings.HasPrefix(path, "/api/v1/library") || strings.HasPrefix(path, "/api/v1/life/reviews") || strings.HasPrefix(path, "/api/v1/finance/") || (strings.HasPrefix(path, "/api/v1/life/goals/") && strings.Contains(path, "/assets"))
+	return strings.HasPrefix(path, "/api/v1/life/calendar") || strings.HasPrefix(path, "/api/v1/value-items") || strings.HasPrefix(path, "/api/v1/library") || strings.HasPrefix(path, "/api/v1/life/reviews") || strings.HasPrefix(path, "/api/v1/finance/") || (strings.HasPrefix(path, "/api/v1/life/goals/") && strings.Contains(path, "/assets"))
 }

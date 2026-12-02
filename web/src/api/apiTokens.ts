@@ -23,7 +23,7 @@ export async function listAPITokens(): Promise<APITokenView[]> {
   return (await request<Data<APITokenView[]>>('/api/v1/api-tokens')).data
 }
 
-export async function createAPIToken(input: { name: string; expires_in_days: number; scope?: 'media:sync' | 'bookshelf:read' }): Promise<CreatedAPIToken> {
+export async function createAPIToken(input: { name: string; expires_in_days: number; scope?: 'media:sync' | 'bookshelf:read' | 'calendar:ical' }): Promise<CreatedAPIToken> {
   return (await request<Data<CreatedAPIToken>>('/api/v1/api-tokens', { method: 'POST', body: JSON.stringify(input) })).data
 }
 

@@ -156,6 +156,7 @@
 
     <IntegrationTokens kind="media" :tokens="mediaTokens" @changed="loadTokens" />
     <IntegrationTokens kind="opds" :tokens="opdsTokens" @changed="loadTokens" />
+    <IntegrationTokens kind="ical" :tokens="icalTokens" @changed="loadTokens" />
 
     <el-card shadow="never" aria-labelledby="data-safety-title">
       <template #header><span id="data-safety-title">数据安全</span></template>
@@ -247,6 +248,7 @@ const tokens = ref<APITokenView[]>([])
 const captureTokens = computed(() => tokens.value.filter(token => !token.scopes || token.scopes.includes('capture:inbox')))
 const mediaTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('media:sync')))
 const opdsTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('bookshelf:read')))
+const icalTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('calendar:ical')))
 const tokenName = ref('uTools 采集')
 const tokenDays = ref(90)
 const tokenCreating = ref(false)

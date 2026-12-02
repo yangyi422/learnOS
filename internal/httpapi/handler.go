@@ -21,6 +21,7 @@ type Handler struct {
 	valueItems     *service.ValueItemService
 	media          *service.MediaService
 	shelf          *service.ShelfService
+	lifeCalendar   *service.LifeCalendarService
 	recent         *service.WorkspaceRecentService
 	images         *service.LibraryImageService
 	library        *service.LibraryService

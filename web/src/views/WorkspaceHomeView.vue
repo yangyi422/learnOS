@@ -145,6 +145,29 @@
           <RouterLink v-if="!home.errors.learning && home.learning[0]" :to="learningTarget(home.learning[0])" class="home-card-entry learning-card-entry" :aria-label="(home.learning[0].has_current_lesson ? '继续学习：' : '打开知识地图：') + (home.learning[0].lesson_title || home.learning[0].course_name)"><span aria-hidden="true">↗</span></RouterLink>
         </section>
 
+        <section v-if="calendarReminders.length" class="home-section calendar-reminder-section" aria-labelledby="calendar-reminder-title">
+          <SectionHeader title="近期日历提醒" id="calendar-reminder-title">
+            <template #actions>
+              <RouterLink class="capture-inbox-link" to="/life?view=calendar">生活日历 →</RouterLink>
+            </template>
+          </SectionHeader>
+          <div class="calendar-reminder-list">
+            <RouterLink
+              v-for="rem in calendarReminders.slice(0, 4)"
+              :key="rem.key"
+              to="/life?view=calendar"
+              class="calendar-reminder-item"
+            >
+              <span class="calendar-reminder-dot" :class="`is-${rem.kind}`" aria-hidden="true" />
+              <span class="calendar-reminder-copy">
+                <strong>{{ rem.title }}</strong>
+                <small>{{ rem.subtitle }}</small>
+              </span>
+              <span class="home-muted" aria-hidden="true">→</span>
+            </RouterLink>
+          </div>
+        </section>
+
         <section v-if="recentVisible" class="home-section recent-section glass-tier" aria-labelledby="recent-title">
           <SectionHeader title="最近留下的" id="recent-title">
             <template #actions>
@@ -185,6 +208,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SectionHeader from '@/components/SectionHeader.vue'
 import { domainLabel } from '@/api/life'
+import { getLifeCalendarReminders, type CalendarReminder } from '@/api/lifeCalendar'
 
 const router = useRouter()
 const currentDate = ref(localDate())
@@ -204,6 +228,7 @@ const homeSearch = ref(''), searchFocused = ref(false)
 interface HomeSearchResult { key: string; title: string; group: string; open: () => void }
 const recent = ref<WorkspaceRecent | null>(null)
 const recentLoading = ref(true), recentError = ref('')
+const calendarReminders = ref<CalendarReminder[]>([])
 const recentProblems = computed(() => {
   const errors = recent.value?.errors ?? {}
   return Object.entries(errors)
@@ -229,7 +254,7 @@ const recentItems = computed(() => {
   return [...events, ...goals].sort((a, b) => b.sort - a.sort || a.key.localeCompare(b.key)).slice(0, 6)
 })
 
-let homeRequest: AbortController | undefined, recentRequest: AbortController | undefined
+let homeRequest: AbortController | undefined, recentRequest: AbortController | undefined, reminderRequest: AbortController | undefined
 let disposed = false
 const dateLabel = computed(() => new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(currentDate.value + 'T12:00:00')))
 
@@ -279,6 +304,7 @@ function safeMessage(reason: unknown, fallback: string) {
 
 watch(currentDate, () => {
   void load()
+  void loadCalendarReminders()
 })
 
 async function load() {
@@ -325,6 +351,19 @@ async function loadRecent() {
     if (!disposed && !controller.signal.aborted) recentError.value = safeMessage(reason, '最近内容暂时无法读取，其他功能仍可使用。')
   } finally {
     if (!disposed && controller === recentRequest) recentLoading.value = false
+  }
+}
+
+async function loadCalendarReminders() {
+  reminderRequest?.abort()
+  const controller = reminderRequest = new AbortController()
+  try {
+    const rows = await getLifeCalendarReminders(currentDate.value, controller.signal)
+    if (!disposed && controller === reminderRequest) {
+      calendarReminders.value = Array.isArray(rows) ? rows : []
+    }
+  } catch {
+    if (!disposed && controller === reminderRequest) calendarReminders.value = []
   }
 }
 
@@ -408,10 +447,11 @@ onMounted(() => {
   window.addEventListener('focus', resumeWorkspace)
   scheduleCalendarRefresh()
   void loadRecent()
+  void loadCalendarReminders()
   void load()
 })
 onBeforeUnmount(() => {
-  disposed = true; homeRequest?.abort(); recentRequest?.abort(); stopTaskChanges?.(); clearTimeout(calendarTimer)
+  disposed = true; homeRequest?.abort(); recentRequest?.abort(); reminderRequest?.abort(); stopTaskChanges?.(); clearTimeout(calendarTimer)
   document.removeEventListener('visibilitychange', resumeWorkspace)
   window.removeEventListener('focus', resumeWorkspace)
 })
@@ -467,7 +507,8 @@ onBeforeUnmount(() => {
 .today-section :deep(.section-header),
 .projects-section :deep(.section-header),
 .recent-section :deep(.section-header),
-.capture-section :deep(.section-header) {
+.capture-section :deep(.section-header),
+.calendar-reminder-section :deep(.section-header) {
   padding-left: 0;
   margin-bottom: 14px;
   display: flex;
@@ -476,7 +517,40 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   text-align: left;
 }
-.capture-section :deep(.section-header) { margin-bottom: 10px; }
+.capture-section :deep(.section-header),
+.calendar-reminder-section :deep(.section-header) { margin-bottom: 10px; }
+
+.calendar-reminder-section {
+  padding: 16px 18px;
+  border: 1px solid var(--home-card-border);
+  border-radius: 18px;
+  background: var(--home-card-bg);
+  box-shadow: var(--home-card-shadow);
+}
+.calendar-reminder-list { display: grid; gap: 4px; }
+.calendar-reminder-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  margin-inline: -6px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--home-ink);
+  transition: background-color 140ms ease;
+}
+.calendar-reminder-item:hover { background: var(--home-tint); }
+.calendar-reminder-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--steep-sienna, var(--home-link));
+}
+.calendar-reminder-dot.is-period { background: #d95d74; }
+.calendar-reminder-copy { display: grid; gap: 1px; min-width: 0; }
+.calendar-reminder-copy strong { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.calendar-reminder-copy small { font-size: 12px; color: var(--home-muted); }
 
 /* Standalone Floating Capture Composer */
 .capture-section { padding: 0; border: 0; background: transparent; box-shadow: none; }

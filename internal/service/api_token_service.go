@@ -75,6 +75,16 @@ func (s *APITokenService) CreateBookshelfReader(ctx context.Context, userID uint
 	return s.create(ctx, userID, name, expiresInDays, model.TokenScopeBookshelfRead)
 }
 
+func (s *APITokenService) CreateCalendarICal(ctx context.Context, userID uint, name string, expiresInDays int) (*CreatedAPIToken, error) {
+	if strings.TrimSpace(name) == "" {
+		name = "手机日历订阅"
+	}
+	if expiresInDays == 0 {
+		expiresInDays = maxTokenDays
+	}
+	return s.create(ctx, userID, name, expiresInDays, model.TokenScopeCalendarICal)
+}
+
 func (s *APITokenService) create(ctx context.Context, userID uint, name string, expiresInDays int, scope string) (*CreatedAPIToken, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {

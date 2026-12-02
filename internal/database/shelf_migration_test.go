@@ -60,7 +60,7 @@ func TestShelfSchema39AndBackup(t *testing.T) {
 	conn, _ = db.DB()
 	defer conn.Close()
 	var version model.SystemMetadata
-	if err := db.First(&version, 1).Error; err != nil || version.SchemaVersion != 39 {
+	if err := db.First(&version, 1).Error; err != nil || version.SchemaVersion != model.CurrentSchemaVersion {
 		t.Fatal(version, err)
 	}
 	if err := db.First(&oldBook, oldBook.ID).Error; err != nil || oldBook.Title != "旧目录" {

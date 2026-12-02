@@ -55,6 +55,8 @@ func (h *Handler) CreateAPIToken(c *gin.Context) {
 		create = h.apiTokens.CreateMedia
 	case model.TokenScopeBookshelfRead:
 		create = h.apiTokens.CreateBookshelfReader
+	case model.TokenScopeCalendarICal:
+		create = h.apiTokens.CreateCalendarICal
 	default:
 		mediaError(c, 400, "凭证范围无效")
 		return

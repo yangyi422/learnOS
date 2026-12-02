@@ -33,6 +33,10 @@ type ExportSnapshot struct {
 	LifeEvents            []model.LifeEvent                   `json:"life_events"`
 	LifeGoals             []model.LifeGoal                    `json:"life_goals"`
 	LifeGoalEntries       []model.LifeGoalEntry               `json:"life_goal_entries"`
+	PeriodCycles          []model.PeriodCycle                 `json:"period_cycles"`
+	PeriodSettings        []model.PeriodSetting               `json:"period_settings"`
+	IntimacyLogs          []model.IntimacyLog                 `json:"intimacy_logs"`
+	SpecialDates          []model.SpecialDate                 `json:"special_dates"`
 	ExportVersion         string                              `json:"export_version"`
 	ExportedAt            time.Time                           `json:"exported_at"`
 	Courses               []model.Course                      `json:"courses"`
@@ -84,6 +88,7 @@ func (s *ExportService) Snapshot(ctx context.Context) (*ExportSnapshot, error) {
 		{&snapshot.AssetSnapshots, "asset snapshots"},
 		{&snapshot.FinanceLedgers, "finance ledgers"}, {&snapshot.FinanceBatches, "finance batches"}, {&snapshot.FinanceChanges, "finance changes"},
 		{&snapshot.LifeEvents, "life events"}, {&snapshot.LifeGoals, "life goals"}, {&snapshot.LifeGoalEntries, "life goal entries"},
+		{&snapshot.PeriodCycles, "period cycles"}, {&snapshot.PeriodSettings, "period settings"}, {&snapshot.IntimacyLogs, "intimacy logs"}, {&snapshot.SpecialDates, "special dates"},
 		{&snapshot.Courses, "courses"}, {&snapshot.Units, "course units"}, {&snapshot.Lessons, "lessons"}, {&snapshot.Relations, "lesson relations"},
 		{&snapshot.LearningTurns, "learning turns"}, {&snapshot.Mastery, "mastery records"}, {&snapshot.CognitiveStates, "cognitive states"},
 		{&snapshot.CognitiveEvidence, "cognitive evidence"}, {&snapshot.CognitiveEvents, "cognitive events"}, {&snapshot.Misconceptions, "misconceptions"},
