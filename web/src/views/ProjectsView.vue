@@ -183,16 +183,23 @@ let loadSequence = 0
 let loadScope = ''
 let taskOpenSequence = 0
 const donePageSize = 20
+const projectFilterStorageKey = 'learnos:project-filter'
 
+function readProjectFilter() {
+  try { return localStorage.getItem(projectFilterStorageKey) ?? 'all' } catch { return 'all' }
+}
+const savedProjectKey = ref(readProjectFilter())
+const view = computed<View>(() => tabs.some(tab => tab.key === route.query.view) ? route.query.view as View : 'board')
 const archivedView = computed(() => view.value === 'list' && route.query.tasks === 'archived')
 const archivedHasMore = ref(false)
-const projectKey = computed(() => typeof route.query.project === 'string' ? route.query.project : 'all')
+const explicitProjectKey = computed(() => typeof route.query.project === 'string' ? route.query.project : null)
+const requestedProjectKey = computed(() => explicitProjectKey.value ?? (view.value === 'board' ? savedProjectKey.value : 'all'))
 const selectedProjectID = computed(() => {
-  const id = Number(projectKey.value)
-  return projectKey.value !== 'all' && Number.isSafeInteger(id) && projects.value.some(project => project.id === id) ? id : null
+  const id = Number(requestedProjectKey.value)
+  return Number.isSafeInteger(id) && id > 0 && projects.value.some(project => project.id === id && (explicitProjectKey.value !== null || project.status !== 'archived')) ? id : null
 })
+const projectKey = computed(() => selectedProjectID.value === null ? 'all' : String(selectedProjectID.value))
 const selectedProject = computed(() => projects.value.find(project => project.id === selectedProjectID.value) ?? null)
-const view = computed<View>(() => tabs.some(tab => tab.key === route.query.view) ? route.query.view as View : 'board')
 const projectMap = computed<Record<number, Project>>(() => Object.fromEntries(projects.value.map(project => [project.id, project])))
 const doneCount = computed(() => (selectedProject.value ? selectedProject.value.done_task_count - (selectedProject.value.archived_task_count ?? 0) : projects.value.filter(project => project.status !== 'archived').reduce((sum, project) => sum + project.done_task_count - (project.archived_task_count ?? 0), 0)) + optimisticDoneDelta.value)
 const today = ref(localCalendarDate(new Date()))
@@ -241,7 +248,7 @@ function message(reason: unknown) { return reason instanceof Error ? reason.mess
 
 async function load() {
   const sequence = ++loadSequence
-  const scope = view.value === 'today' ? `today:${today.value}` : `${projectKey.value}:${view.value}:${archivedView.value}`
+  const scope = view.value === 'today' ? `today:${today.value}` : `${requestedProjectKey.value}:${view.value}:${archivedView.value}`
   if (scope !== loadScope) { tasks.value = []; todayView.value = null; loadScope = scope }
   loading.value = true
   error.value = ''
@@ -283,12 +290,16 @@ async function run(action: () => Promise<void>) {
   try { await action(); await load() } catch (reason) { ElMessage.error(message(reason)); await load() } finally { busy.value = false }
 }
 function setQuery(patch: Record<string, string>) {
-  void router.replace({ path: '/projects', query: { project: projectKey.value, view: view.value, ...(archivedView.value ? { tasks: 'archived' } : {}), ...patch } })
+  return router.replace({ path: '/projects', query: { project: projectKey.value, view: view.value, ...(archivedView.value ? { tasks: 'archived' } : {}), ...patch } })
 }
-function selectProject(key: string) {
+async function selectProject(key: string) {
   if (key === 'new') { openProjectForm(); return }
-  const id = Number(key); if (projects.value.some(project => project.id === id && project.status !== 'archived')) rememberProject(id)
-  setQuery({ project: key })
+  const project = projects.value.find(item => String(item.id) === key && item.status !== 'archived')
+  if (project) rememberProject(project.id)
+  await setQuery({ project: key })
+  if (route.query.project !== key || (key !== 'all' && !project)) return
+  savedProjectKey.value = key
+  try { localStorage.setItem(projectFilterStorageKey, key) } catch { /* storage unavailable */ }
 }
 function setView(next: View) { setQuery({ view: next }) }
 function openProject(project: Project) { rememberProject(project.id); setQuery({ project: String(project.id), view: 'board' }) }
@@ -424,7 +435,7 @@ onMounted(() => { stopTaskChanges = subscribeTaskChanges(() => { if (!busy.value
 onBeforeUnmount(() => { stopTaskChanges?.(); ++loadSequence; window.clearInterval(dateTimer); document.removeEventListener('visibilitychange', refreshDate) })
 onBeforeRouteLeave(async () => !taskDrawerOpen.value || !taskDrawer.value || await taskDrawer.value.canReplace())
 watch(() => [selectedProjectID.value, view.value], () => { if (view.value === 'board' && selectedProject.value?.status === 'active') rememberProject(selectedProject.value.id) })
-watch(() => [projectKey.value, view.value, archivedView.value], () => { void load() })
+watch([requestedProjectKey, explicitProjectKey, view, archivedView], () => { void load() })
 watch(() => route.query.task, async value => {
   const sequence = ++taskOpenSequence
   const id = Number(value)

@@ -148,6 +148,62 @@ test('defaults to all projects, retains a selected project and groups Today with
   await expect(page.locator('.task-card')).toHaveCount(2)
 })
 
+for (const theme of ['light', 'dark'] as const) for (const width of [1440, 390]) {
+  test(`单项目和全部项目均显示任务优先级 ${theme} ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.setFixedTime(new Date(`${today}T12:00:00+08:00`))
+    await page.addInitScript(value => localStorage.setItem('learnos-theme', value), theme)
+    await mockWorkspace(page)
+    await page.goto('/projects?project=1&view=board')
+    await expect(page.locator('.task-card')).toHaveCount(2)
+    if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: info.outputPath(`priority-${theme}-${width}.png`) })
+    const priority = (id: number) => page.locator(`[data-task-id="${id}"] .task-card__priority`)
+    await expect(priority(1)).toHaveText('P2')
+    await expect(priority(2)).toHaveText('P1')
+    await page.goto('/projects?project=all')
+    await expect(page.locator('.task-card')).toHaveCount(4)
+    await expect(priority(1)).toHaveText('P2')
+    await expect(priority(4)).toHaveText('P3')
+  })
+}
+
+test('重新进入项目页恢复下拉框选择，明确链接优先', async ({ page }) => {
+  const mock = await mockWorkspace(page)
+  await page.goto('/projects')
+  const switcher = page.locator('.projects-switcher')
+  const pick = async (name: string) => {
+    await switcher.click()
+    await page.getByRole('option', { name, exact: true }).click()
+  }
+  await expect(page.locator('.task-card')).toHaveCount(4)
+  await pick('LearnOS · 2 项未完成')
+  await expect(page).toHaveURL(/project=1/)
+  await page.goto('/projects')
+  await expect(switcher).toContainText('LearnOS')
+  await expect(page.locator('.task-card')).toHaveCount(2)
+  await expect(page.locator('[data-task-id="3"]')).toHaveCount(0)
+
+  await page.goto('/projects?project=2')
+  await expect(switcher).toContainText('像素团团')
+  await expect(page.locator('[data-task-id="3"]')).toBeVisible()
+  await page.goto('/projects?project=all')
+  await expect(page.locator('.task-card')).toHaveCount(4)
+  await page.goto('/projects')
+  await expect(switcher).toContainText('LearnOS')
+
+  await pick('全部项目')
+  await expect(page).toHaveURL(/project=all/)
+  await page.goto('/projects')
+  await expect(page.locator('.task-card')).toHaveCount(4)
+  await pick('LearnOS · 2 项未完成')
+  await expect(page).toHaveURL(/project=1/)
+  mock.projects[0]!.status = 'archived'
+  await page.goto('/projects')
+  await expect(switcher).toContainText('全部项目')
+  await expect(page.locator('[data-task-id="3"]')).toBeVisible()
+})
+
 test('keeps manual theme choice and follows system when requested', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await mockWorkspace(page)

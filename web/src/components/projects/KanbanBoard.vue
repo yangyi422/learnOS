@@ -56,9 +56,9 @@
                 </div>
               </div>
             </div>
-            <div v-if="selectedProjectId === null || task.priority !== 'normal' || task.due_date" class="task-card__footer">
+            <div class="task-card__footer">
               <span v-if="selectedProjectId === null" class="task-card__project" :style="{ '--project-accent': projects[task.project_id]?.accent || '#94a3b8' }">{{ projects[task.project_id]?.title || '项目' }}</span>
-              <span v-if="task.priority !== 'normal'" class="task-card__priority" :class="`task-card__priority--${task.priority}`">{{ priorityLabel(task.priority) }}</span>
+              <span class="task-card__priority" :class="`task-card__priority--${task.priority}`">{{ priorityLabel(task.priority) }}</span>
               <span v-if="task.due_date" class="task-card__due" :class="{ 'task-card__due--overdue': task.due_date < today && task.status !== 'done' }">{{ dueLabel(task.due_date, task.status) }}</span>
             </div>
           </div>
@@ -218,6 +218,7 @@ function dueLabel(value: string, status: TaskStatus) {
 .task-card__due { flex: none; margin-left: auto; white-space: nowrap; }
 .task-card__priority--high { padding: 1px 6px; border-radius: 5px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 11px; font-weight: 600; }
 .task-card__due--overdue { padding: 1px 6px; border-radius: 5px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 11px; font-weight: 500; }
+.task-card__priority--normal { color: var(--text-secondary); }
 .task-card__priority--low { color: var(--text-tertiary); }
 .kanban-column__add, .kanban-column__more { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text-tertiary); font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
 .kanban-column__add:hover, .kanban-column__add:focus-visible, .kanban-column__more:hover, .kanban-column__more:focus-visible { border-color: var(--color-border); background: var(--color-surface); color: var(--text-primary); box-shadow: var(--studio-card-shadow); }
