@@ -162,15 +162,14 @@ import "@/library.css";
 const route = useRoute();
 const router = useRouter();
 const kind = computed<MediaCategoryKind | undefined>(() => mediaCategoryByRoute[String(route.params.kind ?? "")]);
-const batchKind = computed(() => kind.value === "movie" || kind.value === "series" || kind.value === "book" ? kind.value : undefined);
+const batchKind = computed(() => kind.value === "movie" || kind.value === "series" ? kind.value : undefined);
 const label = computed(() => (kind.value ? mediaKindName(kind.value) : "媒体分类"));
 const reserved = computed(() => (kind.value ? isReservedMediaKind(kind.value) : false));
 const r18Relevant = computed(() => kind.value === "movie" || kind.value === "series");
 const subtitle = computed(() => {
   if (!kind.value) return "该分类不存在";
   if (reserved.value) return "Steam · Windows · 即将接入";
-  const source = kind.value === "book" ? "Calibre · OPDS" : "Jellyfin";
-  return `${source} · 共 ${mediaTotal.value} 件`;
+  return `Jellyfin · 共 ${mediaTotal.value} 件`;
 });
 
 const items = ref<MediaItem[]>([]);
@@ -240,7 +239,7 @@ async function confirmDelete() {
   const type = batchKind.value;
   const itemLabel = label.value;
   const episodeNotice = type === "series" ? "同时删除这些电视剧在 LifeOS 中的分集记录。" : "";
-  const sourceNotice = type === "book" ? "不会删除源电子书文件或修改 Calibre 图书库" : "不会删除 NAS 文件或 Jellyfin 媒体";
+  const sourceNotice = "不会删除 NAS 文件或 Jellyfin 媒体";
   const context = request;
   confirming.value = true;
   try {

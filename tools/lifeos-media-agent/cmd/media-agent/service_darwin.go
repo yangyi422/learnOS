@@ -36,7 +36,7 @@ func xmlText(value string) string {
 }
 func launchPlist(binary, log string) string {
 	var env strings.Builder
-	for _, key := range []string{"LIFEOS_URL", "CALIBRE_OPDS_URL", "CALIBRE_ALL_BOOKS_HREF", "JELLYFIN_URL", "JELLYFIN_INCLUDE_R18"} {
+	for _, key := range []string{"LIFEOS_URL", "JELLYFIN_URL", "JELLYFIN_INCLUDE_R18"} {
 		if value := os.Getenv(key); value != "" {
 			fmt.Fprintf(&env, "<key>%s</key><string>%s</string>", key, xmlText(value))
 		}

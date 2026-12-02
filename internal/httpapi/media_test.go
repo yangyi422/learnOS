@@ -28,9 +28,9 @@ func TestMediaAPIUpsertPreservesPersonalFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := func(token, title string, want int) {
+	request := func(token, sourceName, kind, title string, want int) {
 		t.Helper()
-		body := `[{"Source":"calibre","SourceID":"fixture","ExternalID":"one","Type":"book","Title":"` + title + `"}]`
+		body := `[{"Source":"` + sourceName + `","SourceID":"fixture","ExternalID":"one","Type":"` + kind + `","Library":"电影","Title":"` + title + `"}]`
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/library/media-agent/items", strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("Content-Type", "application/json")
@@ -40,17 +40,18 @@ func TestMediaAPIUpsertPreservesPersonalFields(t *testing.T) {
 			t.Fatalf("status=%d want=%d body=%s", res.Code, want, res.Body)
 		}
 	}
-	request(captureToken.Token, "初版", 403)
-	request(mediaToken.Token, "初版", 200)
-	if err := f.db.Model(&model.MediaItem{}).Where("external_id = ?", "one").Updates(map[string]any{"favorite": true, "notes": "读书笔记"}).Error; err != nil {
+	request(captureToken.Token, "jellyfin", "movie", "初版", 403)
+	request(mediaToken.Token, "calibre", "book", "旧电子书", 400)
+	request(mediaToken.Token, "jellyfin", "movie", "初版", 200)
+	if err := f.db.Model(&model.MediaItem{}).Where("external_id = ?", "one").Updates(map[string]any{"favorite": true, "notes": "观影笔记"}).Error; err != nil {
 		t.Fatal(err)
 	}
-	request(mediaToken.Token, "修订版", 200)
+	request(mediaToken.Token, "jellyfin", "movie", "修订版", 200)
 	var items []model.MediaItem
 	if err := f.db.Find(&items).Error; err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].Title != "修订版" || !items[0].Favorite || items[0].Notes != "读书笔记" {
+	if len(items) != 1 || items[0].Title != "修订版" || !items[0].Favorite || items[0].Notes != "观影笔记" {
 		t.Fatalf("unexpected media: %+v", items)
 	}
 }
@@ -64,6 +65,7 @@ func TestMediaVisibilityBeforePagination(t *testing.T) {
 	items := []model.MediaItem{
 		{UserID: 1, Source: "calibre", ExternalID: "book", Type: "book"},
 		{UserID: 1, Source: "jellyfin", ExternalID: "movie", Type: "movie", Library: "电影"},
+		{UserID: 1, Source: "jellyfin", ExternalID: "series", Type: "series", Library: "电视剧"},
 		{UserID: 1, Source: "jellyfin", ExternalID: "restricted", Type: "movie", Library: "R18"},
 		{UserID: 1, Source: "jellyfin", ExternalID: "legacy", Type: "movie"},
 	}

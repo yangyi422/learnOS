@@ -15,7 +15,7 @@ describe('media batch deletion', () => {
     await expect(deleteMedia([4, 9])).rejects.toThrow('删除响应异常')
   })
 
-  it.each(['book', 'series'] as const)('sends the selected %s category', async type => {
+  it.each(['movie', 'series'] as const)('sends the selected %s category', async type => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { deleted: 1 } })))
     vi.stubGlobal('fetch', fetch)
     await expect(deleteMedia([3], type)).resolves.toBe(1)

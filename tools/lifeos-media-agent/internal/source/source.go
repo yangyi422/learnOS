@@ -3,7 +3,6 @@ package source
 import (
 	"context"
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
 	"io"
 	"net/http"
@@ -27,7 +26,7 @@ type Item struct {
 	Cover                                                  *url.URL                              `json:"-"`
 	ReadCover                                              func(context.Context) ([]byte, error) `json:"-"`
 
-	// Episode-only fields; empty for movies, series and books.
+	// Episode-only fields; empty for movies and series.
 	SeriesExternalID string `json:",omitempty"`
 	SeasonExternalID string `json:",omitempty"`
 	SeasonNumber     int    `json:",omitempty"`
@@ -37,10 +36,9 @@ type Item struct {
 }
 
 type Client struct {
-	Base                         *url.URL
-	Token                        string
-	BasicUsername, BasicPassword string
-	HTTP                         *http.Client
+	Base  *url.URL
+	Token string
+	HTTP  *http.Client
 }
 
 func New(raw, token string) (Client, error) {
@@ -64,15 +62,6 @@ func (c Client) get(ctx context.Context, target *url.URL, decode func([]byte) er
 			req.Header.Set("Authorization", fmt.Sprintf("MediaBrowser Token=%q, Client=\"LifeOS Media Agent\", Device=\"Mac mini\", DeviceId=\"lifeos-media-agent\", Version=\"1.0.0\"", c.Token))
 		}
 		resp, err := c.HTTP.Do(req)
-		if err == nil && resp.StatusCode == http.StatusUnauthorized && c.BasicUsername != "" {
-			challenge := resp.Header.Get("WWW-Authenticate")
-			resp.Body.Close()
-			req = req.Clone(ctx)
-			if authErr := calibreAuthorization(req, challenge, c.BasicUsername, c.BasicPassword); authErr != nil {
-				return authErr
-			}
-			resp, err = c.HTTP.Do(req)
-		}
 		if err == nil {
 			if resp.StatusCode == 200 {
 				const max = 16 << 20
@@ -100,106 +89,6 @@ func (c Client) get(ctx context.Context, target *url.URL, decode func([]byte) er
 		}
 	}
 	return fmt.Errorf("source request failed after retries")
-}
-
-type link struct {
-	Rel  string `xml:"rel,attr"`
-	Href string `xml:"href,attr"`
-	MIME string `xml:"type,attr"`
-	Size int64  `xml:"length,attr"`
-}
-type feed struct {
-	XMLName xml.Name `xml:"http://www.w3.org/2005/Atom feed"`
-	Links   []link   `xml:"link"`
-	Entries []struct {
-		ID         string   `xml:"id"`
-		Title      string   `xml:"title"`
-		Summary    string   `xml:"summary"`
-		Authors    []string `xml:"author>name"`
-		Links      []link   `xml:"link"`
-		Categories []struct {
-			Term string `xml:"term,attr"`
-		} `xml:"category"`
-	} `xml:"entry"`
-}
-
-func (c Client) Calibre(ctx context.Context, latest, override string, emit func(Item) error) error {
-	page := c.Base
-	seenPages := map[string]bool{}
-	seenIDs := map[string]bool{}
-	for root := true; page != nil; root = false {
-		if seenPages[page.String()] || len(seenPages) >= 10000 {
-			return fmt.Errorf("repeated page or page limit exceeded")
-		}
-		seenPages[page.String()] = true
-		var f feed
-		if err := c.get(ctx, page, func(b []byte) error { return xml.Unmarshal(b, &f) }); err != nil {
-			return err
-		}
-		if root {
-			href := override
-			var discovered []string
-			for _, entry := range f.Entries {
-				for _, l := range entry.Links {
-					if strings.Contains(l.MIME, "atom+xml") {
-						discovered = append(discovered, entry.Title+" "+l.Href)
-						if override == "" && entry.Title == latest {
-							href = l.Href
-						}
-					}
-				}
-			}
-			if href == "" {
-				return fmt.Errorf("catalog %q missing, discovered %q", latest, discovered)
-			}
-			next, err := page.Parse(href)
-			if err != nil {
-				return fmt.Errorf("invalid catalog link")
-			}
-			page = next
-			continue
-		}
-		for _, e := range f.Entries {
-			item := Item{Source: "calibre", SourceID: c.Base.Host, ExternalID: e.ID, Type: "book", Title: e.Title, Description: e.Summary, Authors: e.Authors}
-			for _, l := range e.Links {
-				if strings.HasPrefix(l.Rel, "http://opds-spec.org/acquisition") {
-					item.Formats = append(item.Formats, Format{l.MIME, l.Size})
-				}
-				if l.Rel == "http://opds-spec.org/image" {
-					item.Cover, _ = page.Parse(l.Href)
-				}
-			}
-			for _, category := range e.Categories {
-				item.Tags = append(item.Tags, category.Term)
-			}
-			if len(item.Formats) == 0 || seenIDs[e.ID] {
-				continue
-			}
-			if strings.TrimSpace(e.ID) == "" || strings.TrimSpace(e.Title) == "" {
-				return fmt.Errorf("book is missing ID or title")
-			}
-			seenIDs[e.ID] = true
-			if item.Cover != nil {
-				item.ReadCover = func(ctx context.Context) ([]byte, error) { return c.DownloadCover(ctx, item.Cover) }
-			}
-			if err := emit(item); err != nil {
-				return err
-			}
-		}
-		var next *url.URL
-		for _, l := range f.Links {
-			if l.Rel == "next" {
-				var err error
-				next, err = page.Parse(l.Href)
-				if err != nil {
-					return fmt.Errorf("invalid pagination link")
-				}
-				break
-			}
-		}
-		page = next
-	}
-	return nil
 }
 
 func (c Client) json(ctx context.Context, path string, query url.Values, dst any) error {
@@ -310,6 +199,7 @@ func (c Client) DownloadCover(ctx context.Context, target *url.URL) ([]byte, err
 	})
 	return data, err
 }
+
 // maxEpisodePages mirrors the item scan: refuse to loop forever on a broken server.
 const (
 	maxSeasonCount  = 200
@@ -391,9 +281,9 @@ func (c Client) seriesEpisodes(ctx context.Context, library, seriesID, seriesNam
 				TotalRecordCount int
 				Items            []struct {
 					ID, Name, Overview, PremiereDate string
-					IndexNumber, ParentIndexNumber  int
-					RunTimeTicks                    int64
-					ImageTags                       map[string]string
+					IndexNumber, ParentIndexNumber   int
+					RunTimeTicks                     int64
+					ImageTags                        map[string]string
 				}
 			}
 			query := url.Values{"season": {fmt.Sprint(season.IndexNumber)}, "Fields": {"Overview,PremiereDate,RunTimeTicks"},

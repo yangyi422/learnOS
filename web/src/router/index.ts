@@ -2,12 +2,8 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import DashboardView from '@/views/DashboardView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import LearningView from '@/views/LearningView.vue'
-import CourseArchiveView from '@/views/CourseArchiveView.vue'
 import KnowledgeGraphView from '@/views/KnowledgeGraphView.vue'
-import MisconceptionNetworkView from '@/views/MisconceptionNetworkView.vue'
 import LibraryView from '@/views/LibraryView.vue'
-import LibraryCollectionView from '@/views/LibraryCollectionView.vue'
-import ExplorationView from '@/views/ExplorationView.vue'
 import DomainInitializationView from '@/views/DomainInitializationView.vue'
 import LoginView from '@/views/LoginView.vue'
 import UsersView from '@/views/UsersView.vue'
@@ -46,18 +42,22 @@ const router = createRouter({
     },
     {
       path: '/courses/:id/archive',
-      component: CourseArchiveView,
-      meta: { title: '课程档案' },
+      redirect: to => ({
+        path: `/courses/${String(to.params.id)}/map`,
+        query: { ...to.query, tab: to.query.tab === 'drafts' ? 'drafts' : 'archive' },
+      }),
     },
     {
       path: '/courses/:id/map',
       component: KnowledgeGraphView,
-      meta: { title: '知识结构' },
+      meta: { title: '课程结构' },
     },
     {
       path: '/courses/:id/misconceptions',
-      component: MisconceptionNetworkView,
-      meta: { title: '误区网络' },
+      redirect: to => ({
+        path: `/courses/${String(to.params.id)}/map`,
+        query: { ...to.query, tab: 'misconceptions' },
+      }),
     },
     {
       path: '/settings',
@@ -69,7 +69,7 @@ const router = createRouter({
     { path: '/projects', component: ProjectsView, meta: { title: '项目' } },
     {
       path: '/exploration/questions',
-      redirect: '/explore',
+      redirect: '/learn',
     },
     { path: '/explore/library/media', component: () => import('../views/MediaHubView.vue'), meta: { title: '媒体中心' } },
     { path: '/explore/library/media/books', component: () => import('../views/BookshelfView.vue'), meta: { title: '电子书' } },
@@ -77,9 +77,9 @@ const router = createRouter({
   { path: '/explore/library/media/series/:externalID', component: () => import('../views/MediaSeriesView.vue'), meta: { title: '电视剧' } },
   { path: '/explore/library/media/:kind(movies|series|games)', component: () => import('../views/MediaCategoryView.vue'), meta: { title: '媒体分类' } },
     { path: '/explore/library', component: LibraryView, meta: { title: '我的资料库' } },
- { path: '/explore/library/:collection', component: LibraryCollectionView, meta: { title: '资料专题' } },
- { path: '/explore/library/:collection/pages/:page', component: LibraryCollectionView, meta: { title: '资料页面' } },
- { path: '/explore', component: ExplorationView, meta: { title: '探索' } },
+    { path: '/explore/library/:collection', redirect: '/explore/library' },
+    { path: '/explore/library/:collection/pages/:page', redirect: '/explore/library' },
+    { path: '/explore', redirect: '/learn' },
   ],
 })
 

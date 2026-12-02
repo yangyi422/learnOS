@@ -5,12 +5,14 @@
         <nav class="editorial-breadcrumb"><button type="button" @click="router.push('/learn')">学习</button><span>›</span><span>{{ current?.course.name || '正在学习' }}</span><span v-if="current">›</span><strong v-if="current">{{ current.unit.title }}</strong></nav>
         <h1 v-if="current">{{ current.lesson.title }} <small v-if="conversation?.total" class="muted-text">{{ conversation.position }} / {{ conversation.total }}</small></h1>
       </div>
-      <div class="learning-context-header__actions"><el-button text @click="router.push(`/courses/${courseID}/map`)">知识结构</el-button><el-button text @click="router.push(`/courses/${courseID}/misconceptions`)">误区网络</el-button></div>
+      <div class="learning-context-header__actions">
+        <el-button text @click="router.push(`/courses/${courseID}/map`)">课程结构</el-button>
+      </div>
     </header>
 
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
     <AIRequestError v-if="requestError" :message="requestError.message" :retryable="requestError.retryable" :retry="retryAction" />
-    <el-alert v-if="isExploration" title="这是探索支线，不会改变课程主线的当前学习位置。" type="info" show-icon :closable="false" />
+    <el-alert v-if="isExploration" title="这是支线节点预览，不会改变课程主线的当前学习位置。" type="info" show-icon :closable="false" />
 
     <div v-loading="loading" class="learning-layout editorial-layout">
       <main class="learning-main editorial-flow">
@@ -22,6 +24,7 @@
             <p class="guiding-question"><strong>想一想</strong> {{ current.lesson.core_question }}</p>
           </div>
         </section>
+
         <section ref="conversationRef" :class="{ 'is-empty': !conversation?.turns.length }" class="conversation-stream" aria-label="当前课程对话" aria-live="polite">
           <p v-if="!conversation?.turns.length" class="muted-text">可以回答上面的思考问题，也可以直接提问，或告诉我哪里不理解。</p>
           <article v-for="turn in conversation?.turns" :key="turn.id" class="conversation-turn">
@@ -31,40 +34,89 @@
           </article>
           <p v-if="submitting" role="status" class="muted-text">正在思考，请稍候…</p>
         </section>
-        <details class="learning-details"><summary>可选挑战、掌握证据与详细评价</summary>
-          <section v-if="current" class="editorial-section">
-            <p class="muted-text">需要完整评价时，可主动提交解释；这不会阻止继续学习。</p>
-            <el-input v-model="evaluationAnswer" type="textarea" :rows="3" maxlength="5000" :disabled="submitting || nextActionLoading" placeholder="需要详细评价的解释" />
-            <el-button :loading="submitting" :disabled="!evaluationAnswer.trim() || submitting" @click="handleEvaluate">查看详细评价</el-button>
-            <EditorialFeedback v-if="feedback" :feedback="feedback" :result-text="resultText" :feedback-source="feedbackSource" />
+
+        <details class="learning-details">
+          <summary>迁移挑战与掌握证据</summary>
+
+          <section v-if="activeMisconceptions.length" class="editorial-section misconception-followup">
+            <div class="section-heading-inline">
+              <div><span class="eyebrow">后续澄清</span><h2>需要继续澄清的误区</h2></div>
+              <StatusTag status="needs_review" label="优先处理" />
+            </div>
+            <div v-for="item in activeMisconceptions" :key="item.id" class="misconception-item misconception-item--active">
+              <p><strong>{{ item.original_understanding }}</strong></p>
+              <p class="muted-text">目标理解：{{ item.correct_understanding }}</p>
+              <el-button size="small" plain :loading="challengeLoading" @click="startRecheck(item.id)">针对性重新测试</el-button>
+            </div>
           </section>
-        <section v-if="feedbackMisconceptions.length || activeMisconceptions.length" class="editorial-section misconception-followup"><div class="section-heading-inline"><div><span class="eyebrow">后续澄清</span><h2>需要继续澄清的误区</h2></div><StatusTag status="needs_review" label="优先处理" /></div><div v-for="misconception in feedbackMisconceptions" :key="`evaluation-${misconception.original_understanding}`" class="misconception-item"><p><strong>原理解：</strong>{{ misconception.original_understanding }}</p><p><strong>目标理解：</strong>{{ misconception.correct_understanding }}</p><p class="muted-text">边界：{{ misconception.boundary_notes }}</p></div><div v-for="item in activeMisconceptions" :key="item.id" class="misconception-item misconception-item--active"><p><strong>{{ item.original_understanding }}</strong></p><p class="muted-text">目标理解：{{ item.correct_understanding }}</p><el-button size="small" plain :loading="challengeLoading" @click="startRecheck(item.id)">针对性重新测试</el-button></div></section>
 
-        <section v-if="current && cognitiveDetail" class="editorial-section transfer-section"><div class="section-heading-inline"><div><span class="eyebrow">迁移挑战</span><h2>把理解带到新场景</h2></div><StatusTag :status="canTransfer ? 'stable' : 'unseen'" :label="canTransfer ? '可以验证' : '尚未解锁'" /></div><p class="muted-text">原问题检查你能否解释当前知识；迁移挑战会把同一概念放进陌生场景，必须重新判断，原题答对不能代替迁移证据。</p><p v-if="!canTransfer" class="challenge-unlock">解锁条件：{{ transferUnlockText }}</p><p class="muted-text">迁移成功会新增独立迁移证据，并使累计掌握度增加 10 个百分点（最高 100%）；失败不会扣分。</p><el-button type="primary" plain :disabled="!canTransfer || challengeLoading" :loading="challengeLoading" @click="startTransfer">生成迁移挑战</el-button><div v-if="challenge" class="challenge-box"><StatusTag :status="challenge.challenge_type === 'transfer' ? 'transfer' : 'needs_review'" :label="challenge.challenge_type === 'transfer' ? '迁移挑战（独立记录）' : '误区重新测试（独立记录）'" /><h3>{{ challenge.prompt }}</h3><p>{{ challenge.scenario_context }}</p><p v-if="challenge.why_this_is_transfer" class="muted-text">{{ challenge.why_this_is_transfer }}</p><ul><li v-for="criterion in challenge.evaluation_criteria" :key="criterion">评价标准：{{ criterion }}</li></ul><el-input v-model="challengeAnswer" type="textarea" :rows="5" maxlength="5000" show-word-limit :disabled="challengeSubmitting" placeholder="回答这个新挑战……" /><el-button type="primary" :loading="challengeSubmitting" :disabled="challengeSubmitting || !challengeAnswer.trim()" @click="submitChallenge">提交验证</el-button></div><div v-if="challengeResult" class="challenge-result"><el-alert :title="challengeResult.passed ? '验证通过' : (lastChallengeType === 'transfer' ? '迁移尚未验证' : '误区尚未修正')" :type="challengeResult.passed ? 'success' : 'warning'" :closable="false" /><p>{{ challengeResult.feedback }}</p><p>{{ challengeResult.explanation }}</p><p><strong>对掌握度的影响：</strong>{{ challengeResult.mastery_impact }}</p><p class="muted-text">累计掌握度 {{ Math.round(challengeResult.mastery_score_before * 100) }}% → {{ Math.round(challengeResult.mastery_score_after * 100) }}%</p></div></section>
+          <section v-if="current && cognitiveDetail" class="editorial-section transfer-section">
+            <div class="section-heading-inline">
+              <div><span class="eyebrow">迁移挑战</span><h2>把理解带到新场景</h2></div>
+              <StatusTag :status="canTransfer ? 'stable' : 'unseen'" :label="canTransfer ? '可以验证' : '尚未解锁'" />
+            </div>
+            <p class="muted-text">迁移挑战会把同一概念放进陌生场景，验证跨场景运用能力。</p>
+            <p v-if="!canTransfer" class="challenge-unlock">解锁条件：{{ transferUnlockText }}</p>
+            <el-button type="primary" plain :disabled="!canTransfer || challengeLoading" :loading="challengeLoading" @click="startTransfer">生成迁移挑战</el-button>
+            <div v-if="challenge" class="challenge-box">
+              <StatusTag :status="challenge.challenge_type === 'transfer' ? 'transfer' : 'needs_review'" :label="challenge.challenge_type === 'transfer' ? '迁移挑战' : '误区重新测试'" />
+              <h3>{{ challenge.prompt }}</h3>
+              <p>{{ challenge.scenario_context }}</p>
+              <p v-if="challenge.why_this_is_transfer" class="muted-text">{{ challenge.why_this_is_transfer }}</p>
+              <ul><li v-for="criterion in challenge.evaluation_criteria" :key="criterion">评价标准：{{ criterion }}</li></ul>
+              <el-input v-model="challengeAnswer" type="textarea" :rows="5" maxlength="5000" show-word-limit :disabled="challengeSubmitting" placeholder="回答这个新挑战……" />
+              <el-button type="primary" :loading="challengeSubmitting" :disabled="challengeSubmitting || !challengeAnswer.trim()" @click="submitChallenge">提交验证</el-button>
+            </div>
+            <div v-if="challengeResult" class="challenge-result">
+              <el-alert :title="challengeResult.passed ? '验证通过' : (lastChallengeType === 'transfer' ? '迁移尚未验证' : '误区尚未修正')" :type="challengeResult.passed ? 'success' : 'warning'" :closable="false" />
+              <p>{{ challengeResult.feedback }}</p>
+              <p>{{ challengeResult.explanation }}</p>
+              <p><strong>对掌握度的影响：</strong>{{ challengeResult.mastery_impact }}</p>
+              <p class="muted-text">累计掌握度 {{ Math.round(challengeResult.mastery_score_before * 100) }}% → {{ Math.round(challengeResult.mastery_score_after * 100) }}%</p>
+            </div>
+          </section>
 
-        <section v-if="cognitiveDetail" class="editorial-section cognitive-explanation">
-          <div class="section-heading-inline"><div><span class="eyebrow">掌握证据</span><h2>当前学习状态为什么是“{{ learningStageText(cognitiveDetail.state.current_level) }}”</h2></div><StatusTag :status="cognitiveDetail.state.status" :label="learningStageText(cognitiveDetail.state.current_level)" /></div>
-          <p>{{ learningStageDescription(cognitiveDetail.state.current_level, cognitiveDetail.state.status) }}</p>
-          <p class="muted-text">系统保留每次证据；新评价只追加证据和状态事件，不会删除或覆盖历史证据。</p>
-          <div class="evidence-list"><article v-for="item in cognitiveDetail.evidence" :key="item.id"><div><StatusTag :status="item.polarity === 'support' ? 'stable' : 'needs_review'" :label="item.polarity === 'support' ? '支持证据' : '矛盾证据'" /><time>{{ formatDate(item.created_at) }}</time></div><p>{{ item.description }}</p><small>{{ evidenceTypeText(item.evidence_type) }} · 支持层级 {{ levelText(item.cognitive_level) }}</small></article><p v-if="!cognitiveDetail.evidence.length" class="muted-text">尚无掌握证据。提交回答后，只有通过结构校验的评价才会生成证据。</p></div>
-          <details v-if="cognitiveDetail.timeline.length"><summary>查看状态判断时间线（{{ cognitiveDetail.timeline.length }} 条）</summary><ol><li v-for="event in cognitiveDetail.timeline" :key="event.id"><time>{{ formatDate(event.created_at) }}</time><span>{{ levelText(event.from_level) }} → {{ levelText(event.to_level) }}；{{ statusText(event.from_status) }} → {{ statusText(event.to_status) }}</span><p>{{ event.reason }}</p></li></ol></details>
-        </section>
+          <section v-if="cognitiveDetail" class="editorial-section cognitive-explanation">
+            <div class="section-heading-inline">
+              <div><span class="eyebrow">掌握证据</span><h2>当前状态：{{ learningStageText(cognitiveDetail.state.current_level) }}</h2></div>
+              <StatusTag :status="cognitiveDetail.state.status" :label="learningStageText(cognitiveDetail.state.current_level)" />
+            </div>
+            <p>{{ learningStageDescription(cognitiveDetail.state.current_level, cognitiveDetail.state.status) }}</p>
+            <div class="evidence-list">
+              <article v-for="item in cognitiveDetail.evidence" :key="item.id">
+                <div><StatusTag :status="item.polarity === 'support' ? 'stable' : 'needs_review'" :label="item.polarity === 'support' ? '支持证据' : '矛盾证据'" /><time>{{ formatDate(item.created_at) }}</time></div>
+                <p>{{ item.description }}</p>
+                <small>{{ evidenceTypeText(item.evidence_type) }} · 支持层级 {{ levelText(item.cognitive_level) }}</small>
+              </article>
+              <p v-if="!cognitiveDetail.evidence.length" class="muted-text">尚无掌握证据。完成交流或挑战验证后会逐步记录理解证据。</p>
+            </div>
+          </section>
         </details>
       </main>
 
-      <details class="supplemental-rail"><summary>知识来源与课程信息</summary><KnowledgeRail :current="current" :cognitive="cognitiveDetail" :relations="lessonRelations"><template #default><div class="knowledge-rail__section knowledge-rail__actions"><el-button type="primary" plain @click="router.push(`/courses/${courseID}/map`)">查看知识结构 →</el-button><el-button text @click="router.push(`/courses/${courseID}/archive`)">课程档案</el-button></div></template></KnowledgeRail></details>
+      <details class="supplemental-rail">
+        <summary>本课位置与课程信息</summary>
+        <KnowledgeRail :current="current" :cognitive="cognitiveDetail" :relations="lessonRelations">
+          <template #default>
+            <div class="knowledge-rail__section knowledge-rail__actions">
+              <el-button type="primary" plain @click="router.push(`/courses/${courseID}/map`)">查看知识地图 →</el-button>
+              <el-button text @click="router.push(`/courses/${courseID}/map?tab=archive`)">覆盖与扩充</el-button>
+              <el-button text @click="router.push(`/courses/${courseID}/map?tab=misconceptions`)">误区记录</el-button>
+            </div>
+          </template>
+        </KnowledgeRail>
+      </details>
     </div>
 
-    <details class="legacy-history"><summary>历史回答与评价记录</summary><section class="learning-history editorial-section"><div class="section-heading-inline"><div><span class="eyebrow">回答版本</span><h2>学习记录与回答版本</h2></div><div class="history-actions"><el-button text :loading="historyLoading" @click="loadHistory">刷新学习记录</el-button><el-button text @click="historyExpanded = !historyExpanded">{{ historyExpanded ? '收起' : `展开全部${history.length > 1 ? `（${history.length} 条）` : ''}` }}</el-button></div></div><el-empty v-if="!historyLoading && history.length === 0" description="还没有回答记录" /><div v-loading="historyLoading" class="history-list"><article v-for="turn in displayedHistory" :key="turn.id" class="history-item"><div class="history-item__meta"><StatusTag :status="turn.result === 'mostly_correct' || turn.result === 'correct' ? 'stable' : 'needs_review'" :label="historyKindText(turn)" /><strong v-if="turn.turn_kind === 'lesson_answer'">回答版本 {{ answerVersion(turn) }}</strong><time>{{ formatDate(turn.created_at) }}</time></div><p class="history-item__question">{{ turn.question }}</p><template v-if="historyExpanded"><p class="history-item__answer">{{ turn.user_answer }}</p><p v-if="turn.user_understanding_summary"><strong>本次理解：</strong>{{ turn.user_understanding_summary }}</p><p class="history-item__feedback"><strong>评价：</strong>{{ turn.feedback }}</p><p v-if="turn.explanation" class="history-item__explanation">{{ turn.explanation }}</p><p v-if="turn.correct_parts.length"><strong>已理解：</strong>{{ turn.correct_parts.join('；') }}</p><p v-if="turn.missing_parts.length"><strong>关键缺口：</strong>{{ turn.missing_parts.join('；') }}</p><p v-if="turn.confidence"><strong>评价可信度：</strong>{{ Math.round(turn.confidence * 100) }}%<span v-if="turn.uncertainty">；{{ turn.uncertainty }}</span></p><p v-if="turn.recommended_next_action"><strong>当时建议：</strong>{{ turn.recommended_next_action }}</p><p v-if="turn.state_change"><strong>状态变化：</strong>{{ levelText(turn.state_change.from_level) }} → {{ levelText(turn.state_change.to_level) }}；{{ statusText(turn.state_change.from_status) }} → {{ statusText(turn.state_change.to_status) }}</p><ul v-if="turn.cognitive_evidence.length"><li v-for="evidence in turn.cognitive_evidence" :key="`${turn.id}-${evidence.evidence_index}-${evidence.description}`">{{ evidence.polarity === 'support' ? '支持' : '矛盾' }}：{{ evidence.description }}</li></ul></template><p v-else class="history-item__summary">{{ turn.feedback }}</p><div class="history-item__details"><span>本次评价 {{ Math.round(turn.mastery_score * 100) }}%</span><span>累计掌握度 {{ Math.round(turn.mastery_score_before * 100) }}% → {{ Math.round(turn.mastery_score_after * 100) }}%</span><span>证据 {{ turn.cognitive_evidence.length }} 条</span><span v-if="turn.provider">{{ turn.provider }} · {{ turn.model }}</span></div></article></div></section></details>
     <footer v-if="current" class="learning-composer">
       <el-form @submit.prevent="handleSubmit">
         <label class="sr-only" for="lesson-answer">与 AI 交流</label>
-        <el-input ref="answerInput" id="lesson-answer" v-model="answer" type="textarea" :rows="2" maxlength="5000" placeholder="提问、说说你的理解，或继续探索…" :disabled="submitting || nextActionLoading" @keydown="handleAnswerShortcut" />
+        <el-input ref="answerInput" id="lesson-answer" v-model="answer" type="textarea" :rows="2" maxlength="5000" placeholder="提问、说说你的理解，或继续追问…" :disabled="submitting || nextActionLoading" @keydown="handleAnswerShortcut" />
         <div class="composer-actions">
           <span class="muted-text" role="status">{{ lessonStateText }}<small v-if="draftStatus"> · {{ draftStatus }}</small></span>
           <el-button type="primary" native-type="submit" :loading="submitting" :disabled="!answer.trim() || submitting || nextActionLoading">发送</el-button>
           <el-button v-if="!isExploration && (!terminalLesson || conversation?.has_next)" :type="terminalLesson || conversation?.completion_suggested ? 'primary' : 'default'" :loading="nextActionLoading" :disabled="submitting || loading" @click="advanceLesson">{{ terminalLesson ? '继续下一课' : conversation?.completion_suggested ? '完成并进入下一课' : '跳过并进入下一课' }}</el-button>
-          <el-button v-else-if="!isExploration" type="primary" @click="router.push(`/courses/${courseID}/map`)">返回知识结构</el-button>
+          <el-button v-else-if="!isExploration" type="primary" @click="router.push(`/courses/${courseID}/map`)">返回课程结构</el-button>
         </div>
       </el-form>
     </footer>
@@ -75,7 +127,7 @@
 import PageShell from '@/components/PageShell.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { retryConversation, getConversation, sendConversation, advanceConversation, type ConversationData, type ConversationTurn, getCurrentLesson, getLessonForLearning, listLearningTurns, submitAnswer, submitLessonAnswer } from '@/api/learning'
+import { retryConversation, getConversation, sendConversation, advanceConversation, type ConversationData, type ConversationTurn, getCurrentLesson, getLessonForLearning, type CurrentLessonData } from '@/api/learning'
 import { getLessonRelations } from '@/api/knowledgeGraph'
 import { getLessonCognitiveState } from '@/api/cognitive'
 import { answerChallenge, createChallenge } from '@/api/challenges'
@@ -83,10 +135,8 @@ import { listLessonMisconceptions } from '@/api/misconceptions'
 import { invalidateExplorationRadar } from '@/api/exploration'
 import { APIRequestError, isRequestAborted } from '@/api/http'
 import AIRequestError from '@/components/AIRequestError.vue'
-import EditorialFeedback from '@/components/EditorialFeedback.vue'
 import KnowledgeRail from '@/components/KnowledgeRail.vue'
 import StatusTag from '@/components/StatusTag.vue'
-import type { AnswerResult, CurrentLessonData, LearningTurn } from '@/api/learning'
 import type { AssessmentChallenge, ChallengeAnswerResult } from '@/types/challenge'
 import type { MisconceptionView } from '@/types/misconception'
 import type { LessonRelations } from '@/types/knowledgeGraph'
@@ -98,13 +148,9 @@ const courseID = Number(String(route.params.id))
 const branchLessonID = Number(String(route.query.lesson_id ?? 0))
 const isExploration = branchLessonID > 0
 const current = ref<CurrentLessonData | null>(null)
-const history = ref<LearningTurn[]>([])
-const feedback = ref<AnswerResult | null>(null)
 const lessonRelations = ref<LessonRelations | null>(null)
 const cognitiveDetail = ref<CognitiveStateDetail | null>(null)
 const answer = ref('')
-const evaluationAnswer = ref('')
-const evaluationKey = ref('')
 const conversation = ref<ConversationData | null>(null)
 const conversationRef = ref<HTMLElement | null>(null)
 const notesCollapsed = ref(false)
@@ -116,7 +162,6 @@ const answerSubmissionKey = ref('')
 const answerSubmissionMessage = ref('')
 const loading = ref(false)
 const submitting = ref(false)
-const historyLoading = ref(false)
 const error = ref('')
 const requestError = ref<APIRequestError | null>(null)
 const retryAction = ref<(() => void) | undefined>()
@@ -129,7 +174,6 @@ const challengeSubmitting = ref(false)
 const challengeGenerationKey = ref('')
 const challengeAnswerKey = ref('')
 const lastChallengeType = ref<'transfer' | 'misconception_recheck'>('transfer')
-const historyExpanded = ref(false)
 const nextActionLoading = ref(false)
 let draftTimer: number | undefined
 let readController: AbortController | null = null
@@ -137,21 +181,9 @@ let readController: AbortController | null = null
 const canTransfer = computed(() => cognitiveRank(cognitiveDetail.value?.state.current_level ?? 'unseen') >= cognitiveRank('understand'))
 const transferUnlockText = computed(() => `核心问题达到“初步理解”。当前状态为“${learningStageText(cognitiveDetail.value?.state.current_level ?? 'unseen')}”。`)
 const draftKey = computed(() => current.value ? `learnos:answer-draft:${courseID}:${current.value.lesson.id}` : '')
-const hasUnsubmittedContent = computed(() => Boolean(answer.value.trim() || evaluationAnswer.value.trim() || challengeAnswer.value.trim()))
+const hasUnsubmittedContent = computed(() => Boolean(answer.value.trim() || challengeAnswer.value.trim()))
 const activeMisconceptions = computed(() => misconceptions.value.filter((item) => item.status === 'active'))
-const feedbackMisconceptions = computed(() => feedback.value?.misconceptions ?? [])
-const displayedHistory = computed(() => historyExpanded.value ? history.value : history.value.slice(0, 1))
 
-const resultText = computed(() => {
-  switch (feedback.value?.result) {
-    case 'correct': return '正确'
-    case 'mostly_correct': return '基本正确'
-    case 'partially_correct': return '部分正确'
-    case 'incorrect': return '不正确'
-    default: return '需要补充'
-  }
-})
-const feedbackSource = computed(() => sourceText(feedback.value?.evaluation_source ?? 'mock'))
 async function loadCurrent() {
   const signal = readController?.signal
   current.value = isExploration ? await getLessonForLearning(courseID, branchLessonID, signal) : await getCurrentLesson(courseID, signal)
@@ -163,22 +195,9 @@ async function loadCurrent() {
     listLessonMisconceptions(courseID, lessonID, signal),
   ])
   if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
-  // These panels are supplemental and must not block the core answer loop.
   lessonRelations.value = relationResult.status === 'fulfilled' ? relationResult.value : null
   cognitiveDetail.value = cognitiveResult.status === 'fulfilled' ? cognitiveResult.value : null
   misconceptions.value = misconceptionResult.status === 'fulfilled' ? misconceptionResult.value : []
-}
-
-async function loadHistory() {
-  historyLoading.value = true
-  try {
-    history.value = await listLearningTurns(courseID, 10, readController?.signal)
-  } catch (reason) {
-    if (isRequestAborted(reason)) return
-    error.value = reason instanceof Error ? reason.message : '学习记录读取失败'
-  } finally {
-    historyLoading.value = false
-  }
 }
 
 async function loadPage() {
@@ -188,7 +207,7 @@ async function loadPage() {
   loading.value = true
   error.value = ''
   try {
-    await Promise.all([loadCurrent(), loadHistory()])
+    await loadCurrent()
   } catch (reason) {
     if (isRequestAborted(reason)) return
     error.value = reason instanceof Error ? reason.message : '课程读取失败'
@@ -218,16 +237,23 @@ async function handleSubmit() {
     clearAnswerDraft()
     notesCollapsed.value = true
     void loadCognitiveState()
+    void loadMisconceptions()
     await scrollConversation()
   } catch (reason) {
-    if (reason instanceof APIRequestError) { requestError.value = new APIRequestError({ code: reason.code, message: reason.code === 'AI_NOT_CONFIGURED' ? 'AI 尚未配置，请先在设置中配置。你的输入已保留。' : 'AI 回复未完成，你的输入已保留，可重试。', retryable: reason.retryable }, reason.status); retryAction.value = handleSubmit }
-    else error.value = reason instanceof Error ? reason.message : '回复失败，可重试'
+    if (reason instanceof APIRequestError) {
+      requestError.value = new APIRequestError({ code: reason.code, message: reason.code === 'AI_NOT_CONFIGURED' ? 'AI 尚未配置，请先在设置中配置。你的输入已保留。' : 'AI 回复未完成，你的输入已保留，可重试。', retryable: reason.retryable }, reason.status)
+      retryAction.value = handleSubmit
+    } else {
+      error.value = reason instanceof Error ? reason.message : '回复失败，可重试'
+    }
     try { conversation.value = await getConversation(courseID, lessonID) } catch { /* retain loaded history */ }
-  } finally { submitting.value = false }
+  } finally {
+    submitting.value = false
+  }
 }
+
 async function retrySavedTurn(turn: ConversationTurn) {
   if (submitting.value || !current.value) return
-  // The server exposes a safe per-turn retry endpoint; the original key stays private.
   submitting.value = true
   error.value = ''
   requestError.value = null
@@ -235,9 +261,13 @@ async function retrySavedTurn(turn: ConversationTurn) {
     conversation.value = await retryConversation(courseID, current.value.lesson.id, turn.id)
     if (answer.value.trim() === turn.user_answer) { answer.value = ''; answerSubmissionKey.value = ''; clearAnswerDraft() }
     await scrollConversation()
-  } catch (reason) { error.value = reason instanceof Error ? reason.message : '重试失败' }
-  finally { submitting.value = false }
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : '重试失败'
+  } finally {
+    submitting.value = false
+  }
 }
+
 async function advanceLesson() {
   if (!current.value || nextActionLoading.value || submitting.value) return
   nextActionLoading.value = true
@@ -245,52 +275,15 @@ async function advanceLesson() {
   saveAnswerDraft()
   try {
     await advanceConversation(courseID, current.value.lesson.id, terminalLesson.value ? 'continue' : conversation.value?.completion_suggested ? 'complete' : 'skip')
-    feedback.value = null
     challenge.value = null
     challengeResult.value = null
     notesCollapsed.value = false
     await loadPage()
     invalidateExplorationRadar(courseID)
-  } catch (reason) { error.value = reason instanceof Error ? reason.message : '推进失败，可重试' }
-  finally { nextActionLoading.value = false }
-}
-
-async function handleEvaluate() {
-  if (submitting.value) return
-  const trimmedAnswer = evaluationAnswer.value.trim()
-  if (!trimmedAnswer) {
-    error.value = '请先输入回答'
-    return
-  }
-  if (!current.value) {
-    error.value = '当前知识点尚未加载'
-    return
-  }
-
-  submitting.value = true
-  error.value = ''
-  requestError.value = null
-  retryAction.value = undefined
-  feedback.value = null
-  try {
-    if (!evaluationKey.value) evaluationKey.value = newIdempotencyKey('evaluation')
-    feedback.value = isExploration
-      ? await submitLessonAnswer(courseID, current.value.lesson.id, trimmedAnswer, evaluationKey.value)
-      : await submitAnswer(courseID, current.value.lesson.id, trimmedAnswer, evaluationKey.value)
-    invalidateExplorationRadar(courseID)
-    evaluationKey.value = ''
-    evaluationAnswer.value = ''
-    await nextTick()
-    await Promise.all([loadHistory(), loadCognitiveState(), loadMisconceptions()])
   } catch (reason) {
-    if (reason instanceof APIRequestError) {
-      requestError.value = reason
-      retryAction.value = handleEvaluate
-    } else {
-      error.value = reason instanceof Error ? reason.message : '回答提交失败'
-    }
+    error.value = reason instanceof Error ? reason.message : '推进失败，可重试'
   } finally {
-    submitting.value = false
+    nextActionLoading.value = false
   }
 }
 
@@ -372,7 +365,7 @@ async function submitChallenge() {
     challengeAnswerKey.value = ''
     challenge.value = null
     challengeAnswer.value = ''
-    await Promise.all([loadCognitiveState(), loadMisconceptions(), loadHistory()])
+    await Promise.all([loadCognitiveState(), loadMisconceptions()])
   } catch (reason) {
     if (reason instanceof APIRequestError) { requestError.value = reason; retryAction.value = submitChallenge }
     else error.value = reason instanceof Error ? reason.message : '挑战提交失败'
@@ -385,22 +378,10 @@ function cognitiveRank(level: string): number {
   return { unseen: 0, exposed: 1, recognize: 2, understand: 3, apply: 4, transfer: 5 }[level] ?? 0
 }
 
-function validationText(status: string): string {
-  return { corrected: '已修正', persists: '仍然存在', unclear: '尚不明确' }[status] ?? status
-}
-
-function sourceText(source: string): string {
-  return { ai: 'AI 结构化评价', local: '规则判定', mock: '本地 Mock 评价' }[source] ?? source
-}
-
 function levelText(level: CognitiveLevel | string): string {
   return {
     unseen: '未接触', exposed: '已接触', recognize: '识别', understand: '理解', apply: '应用', transfer: '迁移',
   }[level] ?? '未知'
-}
-
-function statusText(status: CognitiveStatus | string): string {
-  return { unknown: '未知', developing: '发展中', stable: '稳定', needs_review: '待复习' }[status] ?? '未知'
 }
 
 function learningStageText(level: CognitiveLevel | string): string {
@@ -422,22 +403,6 @@ function learningStageDescription(level: CognitiveLevel | string, status: Cognit
 
 function evidenceTypeText(type: string): string {
   return { recognition: '概念识别', concept_explanation: '概念解释', boundary_awareness: '边界意识', application: '场景应用', transfer: '迁移验证', contradiction: '矛盾记录' }[type] ?? type
-}
-
-function historyKindText(turn: LearningTurn): string {
-  if (turn.turn_kind === 'transfer_challenge') return turn.result === 'correct' || turn.result === 'mostly_correct' ? '迁移挑战通过' : '迁移挑战待完善'
-  if (turn.turn_kind === 'misconception_recheck') return '误区重新测试'
-  return turn.result === 'mostly_correct' ? '基本正确' : turn.result === 'correct' ? '正确' : '需要补充'
-}
-
-function answerVersion(turn: LearningTurn): number {
-  const index = history.value.findIndex((item) => item.id === turn.id)
-  return history.value.slice(index).filter((item) => item.turn_kind === 'lesson_answer' && item.lesson_id === turn.lesson_id).length
-}
-
-function focusAnswerEditor() {
-  answerInput.value?.focus()
-  document.querySelector('.lesson-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function handleAnswerShortcut(event: KeyboardEvent) {
@@ -494,7 +459,6 @@ function formatDate(value: string): string {
   return new Date(value).toLocaleString('zh-CN', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-watch(evaluationAnswer, () => { if (!submitting.value) evaluationKey.value = '' })
 watch(answer, () => {
   window.clearTimeout(draftTimer)
   draftTimer = window.setTimeout(saveAnswerDraft, 300)
@@ -527,24 +491,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.answer-guidance {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  margin-top: 10px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.answer-guidance span::before {
-  content: '·';
-  margin-right: 6px;
-}
-
-.revise-answer-button {
-  margin-top: 14px;
-}
-
 .challenge-unlock {
   padding: 10px 12px;
   border-left: 3px solid var(--border-strong);
@@ -571,26 +517,11 @@ onBeforeUnmount(() => {
 }
 
 .evidence-list time,
-.evidence-list small,
-.cognitive-explanation details time {
+.evidence-list small {
   color: var(--text-secondary);
   font-size: 12px;
 }
 
-.cognitive-explanation details {
-  margin-top: 16px;
-}
-
-.cognitive-explanation details li {
-  margin-top: 10px;
-}
-
-.cognitive-explanation details span {
-  margin-left: 10px;
-}
-</style>
-
-<style scoped>
 .learning-page { position: relative; padding-bottom: 180px; }
 .learning-page .editorial-layout { display: block; max-width: var(--page-reading-width); margin-inline: auto; }
 .learning-context-header h1 { font-family: var(--font-ui); font-size: var(--font-page-title); font-weight: 600; letter-spacing: -.025em; }
@@ -628,19 +559,19 @@ onBeforeUnmount(() => {
 .conversation-user { background: var(--bg-subtle); padding: 12px 16px; border-radius: 14px; }
 .conversation-assistant { padding: 8px 12px; }
 .learning-details { width: 100%; margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); }
-.supplemental-rail, .legacy-history { width: 100%; max-width: var(--page-reading-width); margin: 12px auto; padding: 4px 18px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); color: var(--text-secondary); }
-.learning-details summary, .supplemental-rail summary, .legacy-history summary { cursor: pointer; padding: 10px 0; font-size: 13.5px; font-weight: 500; transition: color 150ms ease; }
-.learning-details summary:hover, .supplemental-rail summary:hover, .legacy-history summary:hover { color: var(--text-primary); }
+.supplemental-rail { width: 100%; max-width: var(--page-reading-width); margin: 12px auto; padding: 4px 18px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); color: var(--text-secondary); }
+.learning-details summary, .supplemental-rail summary { cursor: pointer; padding: 10px 0; font-size: 13.5px; font-weight: 500; transition: color 150ms ease; }
+.learning-details summary:hover, .supplemental-rail summary:hover { color: var(--text-primary); }
 .learning-composer { position: fixed; z-index: 20; bottom: 16px; left: calc(var(--sidebar-width) + var(--page-gutter)); right: var(--page-gutter); max-width: var(--width-lesson); margin-inline: auto; padding: 16px 20px; background: var(--bg-surface); border: 1px solid var(--control-border); border-radius: 20px; box-shadow: var(--shadow-popover); }
 .learning-composer form { max-width: 940px; margin: auto; }
 .composer-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .composer-actions > span { flex: 1; font-size: 12px; }
 .composer-actions small { font-size: inherit; }
 @media (max-width: 820px) {
- .learning-composer { left: 12px; right: 12px; bottom: max(8px, env(safe-area-inset-bottom)); padding: 10px; }
- .composer-actions { flex-wrap: wrap; }
- .composer-actions > span { flex-basis: 100%; }
- .learning-page { padding-bottom: 210px; }
- .conversation-user, .conversation-assistant { gap: 8px; }
+  .learning-composer { left: 12px; right: 12px; bottom: max(8px, env(safe-area-inset-bottom)); padding: 10px; }
+  .composer-actions { flex-wrap: wrap; }
+  .composer-actions > span { flex-basis: 100%; }
+  .learning-page { padding-bottom: 210px; }
+  .conversation-user, .conversation-assistant { gap: 8px; }
 }
 </style>

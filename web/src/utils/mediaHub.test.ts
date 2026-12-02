@@ -26,7 +26,7 @@ describe('media hub kinds', () => {
   })
 
   it('builds the gallery subtitle from type, source, year and authors', () => {
-    expect(mediaSubtitle({ Type: 'book', Source: 'calibre', Year: 2021, Authors: ['卡尔·纽波特'] })).toBe('电子书 · calibre · 2021 · 卡尔·纽波特')
+    expect(mediaSubtitle({ Type: 'book', Source: 'opds', Year: 2021, Authors: ['卡尔·纽波特'] })).toBe('电子书 · opds · 2021 · 卡尔·纽波特')
     expect(mediaSubtitle({ Type: 'movie', Source: 'jellyfin' })).toBe('电影 · jellyfin')
     expect(mediaSubtitle({ Type: 'series', Source: 'jellyfin', Authors: ['甲', '乙', '丙'] })).toBe('电视剧 · jellyfin · 甲、乙')
   })

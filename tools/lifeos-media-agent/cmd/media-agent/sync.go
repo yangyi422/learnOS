@@ -24,11 +24,11 @@ func scanAll(ctx context.Context, name string, emit func(source.Item) error) err
 	if name != "all" {
 		return scan(ctx, name, emit)
 	}
-	return errors.Join(scan(ctx, "calibre", emit), scan(ctx, "jellyfin", emit))
+	return scan(ctx, "jellyfin", emit)
 }
 
 func synchronize(ctx context.Context, name string, limit int) (failure error) {
-	if name != "all" && name != "calibre" && name != "jellyfin" {
+	if name != "all" && name != "jellyfin" {
 		return fmt.Errorf("unknown source")
 	}
 	base, err := lifeOSURL()

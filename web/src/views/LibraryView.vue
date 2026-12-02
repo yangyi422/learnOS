@@ -2,13 +2,8 @@
   <PageShell class="library-page" variant="standard">
     <PageHeader
       title="我的资料库"
-      description="整理常用资料、个人专题与数字媒体收藏"
-    >
-      <template #breadcrumbs><nav class="library-breadcrumb">
-        <RouterLink to="/explore">探索</RouterLink><span>/</span><span>我的资料库</span>
-      </nav></template>
-      <template #actions><el-button type="primary" @click="creating = true">新建专题</el-button></template>
-    </PageHeader>
+      description="整理个人小工具与数字媒体收藏"
+    />
 
     <section class="library-entries" aria-label="内容入口">
       <article class="library-entry-card">
@@ -46,19 +41,19 @@
         </header>
         <p class="library-entry-desc">统一管理电子书、电影、电视剧与后续游戏收藏。</p>
         <div class="library-entry-body">
-          <template v-if="media.total > 0">
+          <template v-if="combinedTotal > 0">
             <div class="library-media-stats">
-              <span><strong>{{ mediaCountLabel(media.counts.book) }}</strong>电子书</span>
+              <span><strong>{{ mediaCountLabel(bookCount) }}</strong>电子书</span>
               <span><strong>{{ mediaCountLabel(media.counts.movie) }}</strong>电影</span>
               <span><strong>{{ mediaCountLabel(media.counts.series) }}</strong>电视剧</span>
               <span class="is-reserved"><strong>—</strong>游戏 · 即将接入</span>
             </div>
-            <div v-if="media.recent.length" class="library-media-covers">
+            <div v-if="previewCovers.length" class="library-media-covers">
               <img
-                v-for="item in media.recent"
-                :key="item.id"
-                :src="coverURL(item.id, item.cover_id)"
-                :alt="item.Title"
+                v-for="cover in previewCovers"
+                :key="cover.key"
+                :src="cover.src"
+                :alt="cover.alt"
                 loading="lazy"
                 decoding="async"
               />
@@ -76,66 +71,10 @@
         </div>
         <div class="library-entry-actions">
           <RouterLink class="library-entry-link is-primary" to="/explore/library/media">进入媒体中心</RouterLink>
-          <span class="library-muted">Calibre / Jellyfin / 后续 Steam</span>
+          <span class="library-muted">OPDS 书库 / Jellyfin / 后续 Steam</span>
         </div>
       </article>
     </section>
-
-    <section id="library-collections" class="library-collections-section" aria-labelledby="library-collections-title">
-      <header class="library-collections-head">
-        <div>
-          <h2 id="library-collections-title">专题</h2>
-          <p>每个专题是一份长期维护的个人资料库。</p>
-        </div>
-        <span class="library-collections-count">{{ collections.length }} 个</span>
-      </header>
-      <el-alert v-if="error" :title="error" type="error" :closable="false">
-        <el-button text @click="load">重试</el-button>
-      </el-alert>
-      <p v-if="loading" role="status">正在读取专题…</p>
-      <template v-else>
-        <div v-if="collections.length" class="library-home-filter">
-          <el-input v-model="keyword" aria-label="查找专题" placeholder="查找专题名称或说明" clearable />
-          <el-select v-model="category" clearable placeholder="全部分类" aria-label="专题分类">
-            <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
-          </el-select>
-        </div>
-        <div v-if="!collections.length && !error" class="library-empty">
-          <svg class="library-empty__icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H12v15H6.5A1.5 1.5 0 0 1 5 17.5v-12Zm14 0A1.5 1.5 0 0 0 17.5 4H12v15h5.5a1.5 1.5 0 0 0 1.5-1.5v-12Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
-          </svg>
-          <div>
-            <h3>先为一个常用主题建立自己的资料库</h3>
-            <p>创建专题后，页面、小节与自己的结论都会归档在这里。</p>
-          </div>
-          <el-button type="primary" @click="creating = true">创建第一份专题</el-button>
-        </div>
-        <p v-else-if="!filtered.length" class="library-muted">没有符合条件的专题。</p>
-        <div class="library-collections">
-          <RouterLink
-            v-for="c in filtered"
-            :key="c.id"
-            :to="`/explore/library/${c.id}`"
-            class="library-collection-card"
-          >
-            <img
-              v-if="safeCover(c.cover_url)"
-              :src="libraryCardImageURL(c.cover_url)"
-              alt=""
-              loading="lazy"
-              decoding="async"
-              referrerpolicy="no-referrer"
-            />
-            <span class="library-muted">{{ c.category || "未分类" }} · {{ templateName(c.template) }}</span>
-            <h2>{{ c.name }}</h2>
-            <p>{{ c.description || "从一篇页面开始，逐步整理自己的资料。" }}</p>
-            <small>{{ c.page_count || 0 }} 篇页面 · {{ date(c.updated_at) }} 更新</small>
-          </RouterLink>
-        </div>
-      </template>
-    </section>
-
-    <CollectionDialog :open="creating" @close="creating = false" @saved="load" />
   </PageShell>
 </template>
 
@@ -143,13 +82,10 @@
 import PageShell from "@/components/PageShell.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PageHeader from "@/components/PageHeader.vue";
-import CollectionDialog from "@/components/library/CollectionDialog.vue";
-import { listCollections, type Collection } from "@/api/library";
-import { loadMediaOverview, mediaCoverURL, type MediaOverview } from "@/api/media";
+import { listShelf, shelfCoverURL, type ShelfBook } from "@/api/bookshelf";
+import { loadMediaOverview, mediaCoverURL, MEDIA_PREVIEW_LIMIT, type MediaOverview } from "@/api/media";
 import { mediaCountLabel, recentMediaNames } from "@/utils/mediaHub";
-import { safeExternalLink } from "@/utils/externalLinks";
 import { isDesktopShell } from "@/shell";
-import { localLibraryImage, libraryCardImageURL } from "@/utils/libraryMarkdown";
 import "@/library.css";
 
 // 桌面端没有标签页：在那里 target="_blank" 会被交给 Windows 打开系统浏览器，
@@ -158,70 +94,68 @@ const toolHref = "/library-tools/fefw-planner/planner.html?from=library";
 const toolTarget = isDesktopShell() ? undefined : "_blank";
 const tools = [{ key: "fefw-planner" }];
 const emptyMedia: MediaOverview = { total: 0, counts: {}, recent: [], previews: {}, partial: false };
-const collections = ref<Collection[]>([]),
-  loading = ref(false),
-  error = ref(""),
-  creating = ref(false),
-  media = ref<MediaOverview>(emptyMedia),
-  keyword = ref(""),
-  category = ref("");
-let sequence = 0, mediaSequence = 0;
+const media = ref<MediaOverview>(emptyMedia);
+const shelfTotal = ref<number | undefined>(undefined);
+const shelfBooks = ref<ShelfBook[]>([]);
+const shelfFailed = ref(false);
+let mediaSequence = 0;
+let shelfController: AbortController | undefined;
 
-const categories = computed(() => [...new Set(collections.value.map((c) => c.category).filter(Boolean))]),
-  filtered = computed(() =>
-    collections.value.filter(
-      (c) =>
-        (!category.value || c.category === category.value) &&
-        `${c.name} ${c.description}`.includes(keyword.value.trim()),
-    ),
-  );
-const recentNames = computed(() => recentMediaNames(media.value.recent));
+const bookCount = computed(() => shelfTotal.value);
+const combinedTotal = computed(() => (shelfTotal.value ?? 0) + media.value.total);
+const previewCovers = computed(() => {
+  const shelfCovers = shelfBooks.value
+    .filter((book) => Boolean(book.cover_mime))
+    .map((book) => ({ key: `book-${book.id}`, src: shelfCoverURL(book.id), alt: book.title }));
+  const jellyfinCovers = media.value.recent
+    .filter((item) => Boolean(item.cover_id || item.id))
+    .map((item) => ({ key: `media-${item.id}`, src: mediaCoverURL(item.cover_id || String(item.id)), alt: item.Title }));
+  return [...shelfCovers, ...jellyfinCovers].slice(0, MEDIA_PREVIEW_LIMIT);
+});
+const recentNames = computed(() =>
+  recentMediaNames([
+    ...shelfBooks.value.map((book) => ({ Title: book.title })),
+    ...media.value.recent,
+  ]),
+);
 const mediaBadge = computed(() => {
-  if (media.value.partial && media.value.total === 0) return "统计暂不可用";
-  return `${media.value.total} 件`;
+  if ((media.value.partial || shelfFailed.value) && combinedTotal.value === 0) return "统计暂不可用";
+  return `${combinedTotal.value} 件`;
 });
 
-function safeCover(url: string) {
-  return localLibraryImage(url) || (/^https?:\/\//i.test(url) && safeExternalLink(url));
-}
-function templateName(t: string) {
-  return ({ general: "通用资料库", wiki: "Wiki 资料库", recipe: "个人菜谱" } as Record<string, string>)[t] || t;
-}
-function date(value: string) {
-  return new Date(value).toLocaleDateString();
-}
-function coverURL(id: number, coverId?: string) {
-  return mediaCoverURL(coverId || String(id));
-}
-async function load() {
-  const seq = ++sequence;
-  loading.value = true;
-  error.value = "";
-  try {
-    const rows = await listCollections();
-    if (seq === sequence) collections.value = rows;
-  } catch (e) {
-    if (seq === sequence) error.value = (e as Error).message;
-  } finally {
-    if (seq === sequence) loading.value = false;
-  }
-}
 // 概览失败不阻塞页面：卡片降级为“统计暂不可用 + 完整空状态”。
 async function loadMedia() {
   const seq = ++mediaSequence;
-  try {
-    const overview = await loadMediaOverview();
-    if (seq === mediaSequence) media.value = overview;
-  } catch {
-    if (seq === mediaSequence) media.value = { ...emptyMedia, partial: true };
+  shelfController?.abort();
+  const controller = new AbortController();
+  shelfController = controller;
+  const [mediaResult, shelfResult] = await Promise.allSettled([
+    loadMediaOverview(),
+    listShelf(new URLSearchParams({ view: "shelf", page: "1" }), controller.signal),
+  ]);
+  if (seq !== mediaSequence) return;
+  if (mediaResult.status === "fulfilled") {
+    media.value = mediaResult.value;
+  } else {
+    media.value = { ...emptyMedia, partial: true };
+  }
+  if (shelfResult.status === "fulfilled") {
+    const items = Array.isArray(shelfResult.value?.items) ? shelfResult.value.items : [];
+    shelfTotal.value = Number(shelfResult.value?.total ?? items.length);
+    shelfBooks.value = items;
+    shelfFailed.value = false;
+  } else {
+    shelfTotal.value = undefined;
+    shelfBooks.value = [];
+    shelfFailed.value = true;
   }
 }
+
 onMounted(() => {
-  void load();
   void loadMedia();
 });
 onBeforeUnmount(() => {
-  sequence++;
   mediaSequence++;
+  shelfController?.abort();
 });
 </script>

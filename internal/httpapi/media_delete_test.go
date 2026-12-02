@@ -53,7 +53,7 @@ func TestMediaBatchDeleteValidatesSelectionAndOwnership(t *testing.T) {
 				{ID: 2, UserID: 0, Type: "movie", Source: "jellyfin", ExternalID: "two"},
 				{ID: 3, UserID: 0, Type: "movie", Source: "jellyfin", ExternalID: "keep"},
 				{ID: 4, UserID: 2, Type: "movie", Source: "jellyfin", ExternalID: "foreign"},
-				{ID: 5, UserID: 0, Type: "book", Source: "calibre", ExternalID: "book"},
+				{ID: 5, UserID: 0, Type: "series", Source: "jellyfin", ExternalID: "series-keep"},
 			}
 			if err := f.db.Create(&rows).Error; err != nil {
 				t.Fatal(err)
@@ -91,18 +91,16 @@ func TestMediaBatchDeleteValidatesSelectionAndOwnership(t *testing.T) {
 	}
 }
 
-func TestMediaBatchDeleteSupportsBooksAndSeries(t *testing.T) {
+func TestMediaBatchDeleteSupportsSeriesAndRejectsLegacyBook(t *testing.T) {
 	for _, tc := range []struct {
 		name, body              string
 		status, deleted, failOn int
 		removed                 []uint
 	}{
-		{name: "books", body: `{"type":"book","ids":[2,3]}`, status: 200, deleted: 2, removed: []uint{2, 3}},
+		{name: "legacy book rejected", body: `{"type":"book","ids":[2,3]}`, status: 400},
 		{name: "series with episodes", body: `{"type":"series","ids":[10]}`, status: 200, deleted: 1, removed: []uint{10, 20, 21}},
 		{name: "two series with episodes", body: `{"type":"series","ids":[10,11]}`, status: 200, deleted: 2, removed: []uint{10, 11, 20, 21, 22}},
-		{name: "mixed book category", body: `{"type":"book","ids":[2,1]}`, status: 404},
-		{name: "foreign book", body: `{"type":"book","ids":[2,4]}`, status: 404},
-		{name: "mixed series category", body: `{"type":"series","ids":[10,2]}`, status: 404},
+		{name: "mixed series category", body: `{"type":"series","ids":[10,1]}`, status: 404},
 		{name: "missing series", body: `{"type":"series","ids":[10,999]}`, status: 404},
 		{name: "foreign series", body: `{"type":"series","ids":[10,14]}`, status: 404},
 		{name: "episode instead of series", body: `{"type":"series","ids":[20]}`, status: 404},

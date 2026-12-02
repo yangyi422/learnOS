@@ -59,14 +59,10 @@ func TestLocalMediaPipeline(t *testing.T) {
 		if service == "lifeos-media-agent-lifeos-token" {
 			return credential.Data.Token, nil
 		}
-		if service == "lifeos-media-agent-calibre-username" {
-			return "", fmt.Errorf("Calibre fixture does not require authentication")
-		}
 		return "fixture", nil
 	}
 	t.Cleanup(func() { keychain = previous })
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("CALIBRE_USERNAME", "")
 	t.Setenv("LIFEOS_URL", base)
 	var revision, replaceCover atomic.Bool
 	mixed := os.Getenv("MEDIA_E2E_MIXED_COVERS") == "1"
@@ -75,32 +71,10 @@ func TestLocalMediaPipeline(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/opds":
-			fmt.Fprint(w, `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>按最新</title><link type="application/atom+xml" href="/books?page=1"/></entry></feed>`)
-		case "/books":
-			first, last := 1, 3
-			fmt.Fprint(w, `<feed xmlns="http://www.w3.org/2005/Atom">`)
-			if r.URL.Query().Get("page") == "2" {
-				first, last = 4, 5
-			} else {
-				fmt.Fprint(w, `<link rel="next" href="?page=2"/>`)
-			}
-			for i := first; i <= last; i++ {
-				title := fmt.Sprintf("中文电子书 %d", i)
-				if i == 1 && revision.Load() {
-					title += " 修订版"
-				}
-				fmt.Fprintf(w, `<entry><id>book-%d</id><title>%s</title><author><name>林一</name></author><author><name>张二</name></author><category term="阅读"/><category term="测试"/><link rel="http://opds-spec.org/acquisition" type="application/epub+zip"/><link rel="http://opds-spec.org/acquisition" type="application/pdf"/>`, i, title)
-				if i != 5 {
-					fmt.Fprintf(w, `<link rel="http://opds-spec.org/image" href="/cover/%d"/>`, i)
-				}
-				fmt.Fprint(w, "</entry>")
-			}
-			fmt.Fprint(w, "</feed>")
-		case "/Library/VirtualFolders":
+		switch {
+		case r.URL.Path == "/Library/VirtualFolders":
 			fmt.Fprint(w, `[{"Name":"电影","CollectionType":"movies","ItemId":"movies"},{"Name":"电视剧","CollectionType":"tvshows","ItemId":"series"},{"Name":"R18","CollectionType":"movies","ItemId":"excluded"}]`)
-		case "/Items":
+		case r.URL.Path == "/Items":
 			parent := r.URL.Query().Get("ParentId")
 			kind, label, count := "Movie", "电影", 5
 			switch parent {
@@ -119,14 +93,18 @@ func TestLocalMediaPipeline(t *testing.T) {
 				if kind == "Movie" && i == 0 && revision.Load() {
 					overview = "更新后的电影简介"
 				}
-				items = append(items, map[string]any{"Id": fmt.Sprintf("%s%d", kind, i), "Name": fmt.Sprintf("%s %d", label, i+1), "Type": kind, "Overview": overview, "ProductionYear": 2000 + i, "Genres": []string{"剧情"}, "ImageTags": map[string]string{"Primary": "fixture"}})
+				tags := map[string]string{"Primary": "fixture"}
+				if kind == "Movie" && i == 4 {
+					tags = nil
+				}
+				items = append(items, map[string]any{"Id": fmt.Sprintf("%s%d", kind, i), "Name": fmt.Sprintf("%s %d", label, i+1), "Type": kind, "Overview": overview, "ProductionYear": 2000 + i, "Genres": []string{"剧情"}, "ImageTags": tags})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"TotalRecordCount": count, "Items": items})
+		case strings.HasSuffix(r.URL.Path, "/Seasons"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"Items": []any{}})
 		default:
 			value := 0
-			if strings.HasPrefix(r.URL.Path, "/cover/") {
-				value, _ = strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/cover/"))
-			} else if strings.HasPrefix(r.URL.Path, "/Items/Movie") {
+			if strings.HasPrefix(r.URL.Path, "/Items/Movie") {
 				value = 10 + int(r.URL.Path[len("/Items/Movie")]-'0')
 			} else if strings.HasPrefix(r.URL.Path, "/Items/Series") {
 				value = 20 + int(r.URL.Path[len("/Items/Series")]-'0')
@@ -135,12 +113,12 @@ func TestLocalMediaPipeline(t *testing.T) {
 				http.NotFound(w, r)
 				return
 			}
-			if mixed && value == 2 {
+			if mixed && value == 11 {
 				w.Header().Set("Content-Type", "image/webp")
 				_, _ = w.Write(webp)
 				return
 			}
-			if replaceCover.Load() && value == 1 {
+			if replaceCover.Load() && value == 10 {
 				value = 31
 			}
 			img := image.NewRGBA(image.Rect(0, 0, 60, 90))
@@ -149,7 +127,7 @@ func TestLocalMediaPipeline(t *testing.T) {
 					img.SetRGBA(x, y, color.RGBA{R: uint8(value * 11), G: uint8(value*7 + y), B: uint8(x * 3), A: 255})
 				}
 			}
-			if mixed && (value == 1 || value == 31) {
+			if mixed && (value == 10 || value == 31) {
 				w.Header().Set("Content-Type", "image/jpeg")
 				_ = jpeg.Encode(w, img, nil)
 				return
@@ -159,13 +137,12 @@ func TestLocalMediaPipeline(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	t.Setenv("CALIBRE_OPDS_URL", server.URL+"/opds")
 	t.Setenv("JELLYFIN_URL", server.URL)
 	counts := map[string]int{}
 	if err := scanAll(ctx, "all", func(item source.Item) error { counts[item.Type]++; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if counts["book"] != 5 || counts["movie"] != 5 || counts["series"] != 2 {
+	if counts["movie"] != 5 || counts["series"] != 2 {
 		t.Fatalf("scan counts: %v", counts)
 	}
 	type coverReceipt struct {
@@ -210,14 +187,14 @@ func TestLocalMediaPipeline(t *testing.T) {
 				t.Fatalf("cover download status=%d err=%v", cover.StatusCode, err)
 			}
 			switch {
-			case mixed && strings.HasPrefix(item.Title, "中文电子书 1"):
+			case mixed && item.Title == "电影 1":
 				if cover.Header.Get("Content-Type") != "image/jpeg" {
 					t.Fatal("unexpected JPEG MIME")
 				}
 				if _, err = jpeg.Decode(bytes.NewReader(data)); err != nil {
 					t.Fatal(err)
 				}
-			case mixed && item.Title == "中文电子书 2":
+			case mixed && item.Title == "电影 2":
 				if cover.Header.Get("Content-Type") != "image/webp" || !bytes.Equal(data, webp) {
 					t.Fatal("unexpected WebP response")
 				}
@@ -229,10 +206,10 @@ func TestLocalMediaPipeline(t *testing.T) {
 			receipts[item.Title] = coverReceipt{item.CoverID, sha256.Sum256(data)}
 			covers++
 		}
-		if want == 12 && covers != 11 {
+		if want == 7 && covers != 6 {
 			t.Fatalf("covers=%d", covers)
 		}
-		if revision.Load() && changed != 2 {
+		if revision.Load() && changed != 1 {
 			t.Fatalf("changed=%d", changed)
 		}
 		return receipts
@@ -241,25 +218,25 @@ func TestLocalMediaPipeline(t *testing.T) {
 	if err := run(ctx, []string{"sync", "all", "--limit", "20"}); err != nil {
 		t.Fatal(err)
 	}
-	check(12)
+	check(7)
 	if err := run(ctx, []string{"sync", "all"}); err != nil {
 		t.Fatal(err)
 	}
-	check(12)
+	check(7)
 	revision.Store(true)
 	if err := run(ctx, []string{"sync", "all"}); err != nil {
 		t.Fatal(err)
 	}
-	before := check(12)
+	before := check(7)
 	if mixed {
 		replaceCover.Store(true)
 		if err := run(ctx, []string{"sync", "all"}); err != nil {
 			t.Fatal(err)
 		}
-		after := check(12)
+		after := check(7)
 		for title, previous := range before {
 			next := after[title]
-			if title == "中文电子书 1 修订版" {
+			if title == "电影 1" {
 				if previous.ID == next.ID || previous.Hash == next.Hash {
 					t.Fatalf("cover ID and content hash must change for %s", title)
 				}

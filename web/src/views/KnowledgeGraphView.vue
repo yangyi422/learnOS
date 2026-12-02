@@ -1,84 +1,115 @@
 <template>
   <PageShell class="knowledge-graph-page" variant="wide">
-    <PageHeader eyebrow="知识世界" :title="graph?.course.name || '知识结构'" description="在知识地图与路径列表之间切换，理解每个学习节点的位置与进展。">
+    <PageHeader eyebrow="课程结构" :title="graph?.course.name || '课程结构'" description="查看课程地图、切换学习节点，并统一管理课程扩充草案与误区记录。">
       <template #actions>
-        <el-button text @click="router.push(`/courses/${courseID}/learn`)">返回学习</el-button>
-        <el-button text :loading="loading" @click="loadGraph">刷新结构</el-button>
+        <el-button text @click="router.push('/learn')">学习列表</el-button>
+        <el-button v-if="sectionTab === 'map'" text :loading="loading" @click="loadGraph">刷新结构</el-button>
+        <el-button type="primary" @click="router.push(`/courses/${courseID}/learn`)">继续上课 →</el-button>
       </template>
     </PageHeader>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
-    <AIRequestError v-if="aiError" :message="aiError.message" :retryable="aiError.retryable" :retry="retryAction" />
+    <nav class="course-hub-tabs" role="tablist" aria-label="课程结构视图切换">
+      <button type="button" role="tab" :aria-selected="sectionTab === 'map'" :class="{ 'is-active': sectionTab === 'map' }" @click="switchSectionTab('map')">知识地图</button>
+      <button type="button" role="tab" :aria-selected="sectionTab === 'archive'" :class="{ 'is-active': sectionTab === 'archive' }" @click="switchSectionTab('archive')">覆盖与扩充</button>
+      <button type="button" role="tab" :aria-selected="sectionTab === 'misconceptions'" :class="{ 'is-active': sectionTab === 'misconceptions' }" @click="switchSectionTab('misconceptions')">误区记录</button>
+    </nav>
 
-    <div v-loading="loading">
-      <section v-if="graph" class="knowledge-summary">
-        <div>
-          <p class="eyebrow">知识地图</p>
-          <p class="graph-note">正式学习节点与待生成节点共同组成这个知识世界。点击节点只查看详情，明确选择学习后才会切换当前课程节点。</p>
-        </div>
-        <div class="graph-stats">
-          <div><strong>{{ graph.stats.node_count }}</strong><span>知识节点</span></div>
-          <div><strong>{{ graph.stats.core_node_count }}</strong><span>核心节点</span></div>
-          <div><strong>{{ blueprintNodeCount }}</strong><span>待生成</span></div>
-          <div><strong>{{ graph.stats.edge_count }}</strong><span>结构关系</span></div>
-        </div>
-      </section>
+    <template v-if="sectionTab === 'map'">
+      <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
+      <AIRequestError v-if="aiError" :message="aiError.message" :retryable="aiError.retryable" :retry="retryAction" />
 
-      <section v-if="graph" class="knowledge-map-toolbar">
-        <div class="knowledge-map-toolbar__views" role="tablist" aria-label="知识结构视图">
-          <button type="button" :class="{ 'is-active': activeView === 'path' }" @click="setView('path')">路径视图</button>
-          <button type="button" :class="{ 'is-active': activeView === 'list' }" @click="setView('list')">列表视图</button>
-        </div>
-        <div class="knowledge-map-toolbar__filters">
-          <el-select v-model="selectedUnitKey" size="small" aria-label="定位知识区域" style="width: 150px" @change="scrollToSelectedUnit">
-            <el-option label="全部知识区域" value="all" />
-            <el-option v-for="unit in graph.units" :key="unit.key" :label="unit.title" :value="unit.key" />
-          </el-select>
-          <el-select v-model="activeFilter" size="small" aria-label="筛选知识节点" style="width: 150px">
-            <el-option label="全部节点" value="all" /><el-option label="当前路径" value="current_path" /><el-option label="已生成" value="generated" /><el-option label="待生成" value="pending" /><el-option label="未接触" value="unseen" /><el-option label="学习中" value="learning" /><el-option label="已掌握" value="mastered" /><el-option label="应用节点" value="application" />
-          </el-select>
-        </div>
-      </section>
+      <div v-loading="loading">
+        <section v-if="graph" class="knowledge-summary">
+          <div>
+            <p class="eyebrow">知识地图</p>
+            <p class="graph-note">正式学习节点与待生成节点共同组成这个知识世界。点击节点查看详情，选择学习后切换当前课程位置。</p>
+          </div>
+          <div class="graph-stats">
+            <div><strong>{{ graph.stats.node_count }}</strong><span>知识节点</span></div>
+            <div><strong>{{ graph.stats.core_node_count }}</strong><span>核心节点</span></div>
+            <div><strong>{{ blueprintNodeCount }}</strong><span>待生成</span></div>
+            <div><strong>{{ graph.stats.edge_count }}</strong><span>结构关系</span></div>
+          </div>
+        </section>
 
-      <div v-if="graph && activeView === 'path'" class="knowledge-path-workspace">
-        <KnowledgeTreePath
-          ref="pathRef"
-          :units="graph.units"
-          :nodes="pathNodes"
-          :edges="graph.edges"
-          :current-lesson-id="currentLessonID"
-          :cognitive-states="cognitiveStates"
-          :selected-node-id="selectedGraphNode?.node_id"
-          :selected-unit-key="selectedUnitKey"
-          :show-blueprint="showBlueprint"
-          :expanded-unit-keys="expandedUnitKeys"
-          :expanding-unit-id="expandingUnitID"
-          :generating-unit-id="generatingUnitID"
-          @select="selectNode"
-          @toggle-unit="toggleUnit"
-          @expand="expandUnit"
-          @generate="({ id, scope }) => generateUnitDraft(id, scope)"
-        />
-        <NodeDetailPanel
-          class="node-detail-panel--desktop"
-          :node="selectedGraphNode"
-          :current-lesson-id="currentLessonID"
-          :relations="relations"
-          :blueprint-relations="blueprintRelations"
-          :relations-loading="relationsLoading"
-          :cognitive-detail="cognitiveDetail"
-          :evidence-items="evidenceItems"
-          :can-expand="canExpandSelectedUnit"
-          :can-generate="canGenerateSelectedUnit"
-          :expanding="expandingUnitID === selectedGraphNode?.blueprint_unit_id"
-          :generating="generatingUnitID === selectedGraphNode?.blueprint_unit_id"
-          @clear="clearSelection"
-          @start="startLearning"
-          @relation-select="selectRelatedLesson"
-          @expand="expandUnit"
-          @generate="({ id, scope }) => generateUnitDraft(id, scope)"
-        />
-        <el-drawer append-to-body v-model="mobileDetailOpen" class="knowledge-node-drawer" direction="rtl" size="min(92vw, 380px)" :with-header="false">
+        <section v-if="graph" class="knowledge-map-toolbar">
+          <div class="knowledge-map-toolbar__views" role="tablist" aria-label="知识结构视图">
+            <button type="button" :class="{ 'is-active': activeView === 'path' }" @click="setView('path')">路径视图</button>
+            <button type="button" :class="{ 'is-active': activeView === 'list' }" @click="setView('list')">列表视图</button>
+          </div>
+          <div class="knowledge-map-toolbar__filters">
+            <el-select v-model="selectedUnitKey" size="small" aria-label="定位知识区域" style="width: 150px" @change="scrollToSelectedUnit">
+              <el-option label="全部知识区域" value="all" />
+              <el-option v-for="unit in graph.units" :key="unit.key" :label="unit.title" :value="unit.key" />
+            </el-select>
+            <el-select v-model="activeFilter" size="small" aria-label="筛选知识节点" style="width: 150px">
+              <el-option label="全部节点" value="all" /><el-option label="当前路径" value="current_path" /><el-option label="已生成" value="generated" /><el-option label="待生成" value="pending" /><el-option label="未接触" value="unseen" /><el-option label="学习中" value="learning" /><el-option label="已掌握" value="mastered" /><el-option label="应用节点" value="application" />
+            </el-select>
+          </div>
+        </section>
+
+        <div v-if="graph && activeView === 'path'" class="knowledge-path-workspace">
+          <KnowledgeTreePath
+            ref="pathRef"
+            :units="graph.units"
+            :nodes="pathNodes"
+            :edges="graph.edges"
+            :current-lesson-id="currentLessonID"
+            :cognitive-states="cognitiveStates"
+            :selected-node-id="selectedGraphNode?.node_id"
+            :selected-unit-key="selectedUnitKey"
+            :show-blueprint="showBlueprint"
+            :expanded-unit-keys="expandedUnitKeys"
+            :expanding-unit-id="expandingUnitID"
+            :generating-unit-id="generatingUnitID"
+            @select="selectNode"
+            @toggle-unit="toggleUnit"
+            @expand="expandUnit"
+            @generate="({ id, scope }) => generateUnitDraft(id, scope)"
+          />
+          <NodeDetailPanel
+            class="node-detail-panel--desktop"
+            :node="selectedGraphNode"
+            :current-lesson-id="currentLessonID"
+            :relations="relations"
+            :blueprint-relations="blueprintRelations"
+            :relations-loading="relationsLoading"
+            :cognitive-detail="cognitiveDetail"
+            :evidence-items="evidenceItems"
+            :can-expand="canExpandSelectedUnit"
+            :can-generate="canGenerateSelectedUnit"
+            :expanding="expandingUnitID === selectedGraphNode?.blueprint_unit_id"
+            :generating="generatingUnitID === selectedGraphNode?.blueprint_unit_id"
+            @clear="clearSelection"
+            @start="startLearning"
+            @relation-select="selectRelatedLesson"
+            @expand="expandUnit"
+            @generate="({ id, scope }) => generateUnitDraft(id, scope)"
+          />
+          <el-drawer append-to-body v-model="mobileDetailOpen" class="knowledge-node-drawer" direction="rtl" size="min(92vw, 380px)" :with-header="false">
+            <NodeDetailPanel
+              :node="selectedGraphNode"
+              :current-lesson-id="currentLessonID"
+              :relations="relations"
+              :blueprint-relations="blueprintRelations"
+              :relations-loading="relationsLoading"
+              :cognitive-detail="cognitiveDetail"
+              :evidence-items="evidenceItems"
+              :can-expand="canExpandSelectedUnit"
+              :can-generate="canGenerateSelectedUnit"
+              :expanding="expandingUnitID === selectedGraphNode?.blueprint_unit_id"
+              :generating="generatingUnitID === selectedGraphNode?.blueprint_unit_id"
+              @clear="clearSelection"
+              @start="startLearning"
+              @relation-select="selectRelatedLesson"
+              @expand="expandUnit"
+              @generate="({ id, scope }) => generateUnitDraft(id, scope)"
+            />
+          </el-drawer>
+        </div>
+
+        <div v-if="graph && activeView === 'list'" class="knowledge-workspace">
+          <KnowledgePath :units="graph.units" :nodes="pathNodes" :current-lesson-id="currentLessonID" :cognitive-states="cognitiveStates" :selected-node-id="selectedGraphNode?.node_id" :expanded-unit-keys="expandedUnitKeys" :expanding-unit-id="expandingUnitID" :generating-unit-id="generatingUnitID" @select="selectNode" @toggle-unit="toggleUnit" @expand="expandUnit" @generate="({ id, scope }) => generateUnitDraft(id, scope)" />
           <NodeDetailPanel
             :node="selectedGraphNode"
             :current-lesson-id="currentLessonID"
@@ -97,31 +128,20 @@
             @expand="expandUnit"
             @generate="({ id, scope }) => generateUnitDraft(id, scope)"
           />
-        </el-drawer>
+        </div>
       </div>
+    </template>
 
-      <div v-if="graph && activeView === 'list'" class="knowledge-workspace">
-        <KnowledgePath :units="graph.units" :nodes="pathNodes" :current-lesson-id="currentLessonID" :cognitive-states="cognitiveStates" :selected-node-id="selectedGraphNode?.node_id" :expanded-unit-keys="expandedUnitKeys" :expanding-unit-id="expandingUnitID" :generating-unit-id="generatingUnitID" @select="selectNode" @toggle-unit="toggleUnit" @expand="expandUnit" @generate="({ id, scope }) => generateUnitDraft(id, scope)" />
-        <NodeDetailPanel
-          :node="selectedGraphNode"
-          :current-lesson-id="currentLessonID"
-          :relations="relations"
-          :blueprint-relations="blueprintRelations"
-          :relations-loading="relationsLoading"
-          :cognitive-detail="cognitiveDetail"
-          :evidence-items="evidenceItems"
-          :can-expand="canExpandSelectedUnit"
-          :can-generate="canGenerateSelectedUnit"
-          :expanding="expandingUnitID === selectedGraphNode?.blueprint_unit_id"
-          :generating="generatingUnitID === selectedGraphNode?.blueprint_unit_id"
-          @clear="clearSelection"
-          @start="startLearning"
-          @relation-select="selectRelatedLesson"
-          @expand="expandUnit"
-          @generate="({ id, scope }) => generateUnitDraft(id, scope)"
-        />
-      </div>
-    </div>
+    <CourseArchivePanel
+      v-else-if="sectionTab === 'archive'"
+      ref="archivePanelRef"
+      :course-id="courseID"
+      :mode="archiveMode"
+      @update:mode="updateArchiveMode"
+      @applied="onDraftApplied"
+    />
+
+    <CourseMisconceptionsPanel v-else :course-id="courseID" />
   </PageShell>
 </template>
 
@@ -138,6 +158,8 @@ import KnowledgePath from '@/components/KnowledgePath.vue'
 import KnowledgeTreePath from '@/components/KnowledgeTreePath.vue'
 import NodeDetailPanel from '@/components/NodeDetailPanel.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import CourseArchivePanel from '@/components/course/CourseArchivePanel.vue'
+import CourseMisconceptionsPanel from '@/components/course/CourseMisconceptionsPanel.vue'
 import { APIRequestError, isRequestAborted } from '@/api/http'
 import type { KnowledgeGraph, KnowledgeGraphNode, LessonRelationLesson, LessonRelations } from '@/types/knowledgeGraph'
 import { getCourseCognitiveStates, getLessonCognitiveState } from '@/api/cognitive'
@@ -145,9 +167,44 @@ import type { CognitiveStateDetail, CognitiveStateSummary, CognitiveLevel } from
 import { filterKnowledgeNodes, type KnowledgeGraphFilter } from '@/utils/knowledgeGraphFilters'
 import { invalidateExplorationRadar } from '@/api/exploration'
 
+type CourseHubTab = 'map' | 'archive' | 'misconceptions'
+
 const route = useRoute()
 const router = useRouter()
 const courseID = Number(String(route.params.id))
+
+function resolveSectionTab(raw: unknown): CourseHubTab {
+  if (raw === 'archive' || raw === 'drafts') return 'archive'
+  if (raw === 'misconceptions') return 'misconceptions'
+  return 'map'
+}
+
+const sectionTab = ref<CourseHubTab>(resolveSectionTab(route.query.tab))
+const archiveMode = ref<'coverage' | 'drafts'>(route.query.tab === 'drafts' ? 'drafts' : 'coverage')
+const archivePanelRef = ref<InstanceType<typeof CourseArchivePanel> | null>(null)
+
+watch(() => route.query.tab, (next) => {
+  sectionTab.value = resolveSectionTab(next)
+  if (next === 'drafts') archiveMode.value = 'drafts'
+  else if (next === 'archive') archiveMode.value = 'coverage'
+})
+
+function switchSectionTab(tab: CourseHubTab, subMode?: 'coverage' | 'drafts') {
+  sectionTab.value = tab
+  if (subMode) archiveMode.value = subMode
+  const queryTab = tab === 'map' ? undefined : tab === 'archive' ? (archiveMode.value === 'drafts' ? 'drafts' : 'archive') : 'misconceptions'
+  void router.replace({ query: { ...route.query, tab: queryTab } })
+}
+
+function updateArchiveMode(mode: 'coverage' | 'drafts') {
+  archiveMode.value = mode
+  void router.replace({ query: { ...route.query, tab: mode === 'drafts' ? 'drafts' : 'archive' } })
+}
+
+async function onDraftApplied() {
+  await loadGraph()
+}
+
 const graph = ref<KnowledgeGraph | null>(null)
 const selectedGraphNode = ref<KnowledgeGraphNode | null>(null)
 const relations = ref<LessonRelations | null>(null)
@@ -218,7 +275,7 @@ async function loadGraph() {
     const nextNode = previouslySelectedID ? loadedGraph.nodes.find((node) => node.node_id === previouslySelectedID) : undefined
     if (nextNode) await selectNode(nextNode)
     else clearSelection()
-    if (activeView.value === 'path') void initializePathPosition()
+    if (activeView.value === 'path' && sectionTab.value === 'map') void initializePathPosition()
   } catch (reason) {
     if (isRequestAborted(reason)) return
     error.value = reason instanceof Error ? reason.message : '知识结构读取失败'
@@ -287,15 +344,16 @@ async function generateUnitDraft(unitID: number, scope: 'missing_core' | 'missin
   try {
     await createCurriculumDraft(courseID, scope || 'missing_core', 5, unitID)
     ElMessage.success('草案已生成，请审核后加入知识世界。')
-    router.push(`/courses/${courseID}/archive?tab=drafts&return_to=map`)
+    switchSectionTab('archive', 'drafts')
+    void nextTick(() => archivePanelRef.value?.reload())
   } catch (reason) {
     if (reason instanceof APIRequestError) {
       if (reason.code === 'CURRICULUM_DRAFT_ALREADY_PENDING') {
         ElMessage.info('你已经有一份待审核的课程草案。')
-        await router.push(`/courses/${courseID}/archive?tab=drafts&return_to=map`)
+        switchSectionTab('archive', 'drafts')
       } else if (reason.code === 'CURRICULUM_DRAFT_GENERATION_IN_PROGRESS') {
         ElMessage.info('课程草案正在生成，请稍候。')
-        router.push(`/courses/${courseID}/archive?tab=drafts&return_to=map`)
+        switchSectionTab('archive', 'drafts')
       } else {
         aiError.value = reason
         retryAction.value = () => { void generateUnitDraft(unitID, scope) }
@@ -448,7 +506,10 @@ function levelText(level: CognitiveLevel | string): string {
 }
 
 watch(activeView, (view) => {
-  if (view === 'path') void initializePathPosition()
+  if (view === 'path' && sectionTab.value === 'map') void initializePathPosition()
+})
+watch(sectionTab, (tab) => {
+  if (tab === 'map') void initializePathPosition()
 })
 onMounted(loadGraph)
 onBeforeUnmount(() => {
@@ -458,3 +519,47 @@ onBeforeUnmount(() => {
   window.sessionStorage.setItem(scrollStorageKey, String(window.scrollY))
 })
 </script>
+
+<style scoped>
+.course-hub-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-default);
+}
+.course-hub-tabs button {
+  position: relative;
+  padding: 10px 2px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+.course-hub-tabs button:hover {
+  color: var(--text-primary);
+}
+.course-hub-tabs button.is-active {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.course-hub-tabs button.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--steep-sienna, var(--color-primary));
+}
+.course-hub-tabs button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+</style>

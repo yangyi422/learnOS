@@ -42,7 +42,7 @@ func (r *MediaRepository) Upsert(ctx context.Context, items []model.MediaItem) e
 }
 
 func (r *MediaRepository) List(ctx context.Context, user uint, kind, source, search string, page int, showR18 bool) ([]model.MediaItem, int64, error) {
-	q := r.db.WithContext(ctx).Model(&model.MediaItem{}).Where("user_id = ?", user)
+	q := r.db.WithContext(ctx).Model(&model.MediaItem{}).Where("user_id = ? AND source <> ? AND type <> ?", user, "calibre", "book")
 	if !showR18 {
 		q = q.Where(mediaVisibility, "jellyfin", []string{"电影", "电视剧"})
 	}

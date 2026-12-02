@@ -27,7 +27,7 @@ func TestQueuePersistsAndAcknowledgesChanges(t *testing.T) {
 		return db, store
 	}
 	db, store := open()
-	item := Item{Source: "calibre", SourceID: "fixture", ExternalID: "book", MetadataHash: "first", Payload: []byte("{}")}
+	item := Item{Source: "jellyfin", SourceID: "fixture", ExternalID: "movie-1", MetadataHash: "first", Payload: []byte("{}")}
 	if err := store.Stage(ctx, []Item{item, item}); err != nil {
 		t.Fatal(err)
 	}

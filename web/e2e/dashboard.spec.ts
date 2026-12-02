@@ -67,13 +67,15 @@ for (const state of ['empty', 'domain', 'continue'] as const) {
         await expect(page.getByRole('button', { name: /打开知识结构/ })).toBeVisible()
         await expect(page.locator('.domain-tile')).toHaveCount(1)
         await expect(page.getByRole('button', { name: '+ 新建学习领域' })).toHaveCount(1)
-        await expect(page.locator('.dashboard-exploration-empty')).toBeVisible()
+        await expect(page.locator('.dashboard-section--exploration')).toHaveCount(0)
+        expect(mock.radarReads).toBe(0)
       } else {
         await expect(page.getByRole('heading', { name: '继续你的学习' })).toBeVisible()
         await expect(page.locator('#current-focus-title')).toHaveText('口渴是否可靠')
         await expect(page.getByRole('button', { name: /继续学习/ })).toBeVisible()
         await expect(page.locator('.domain-tile')).toHaveCount(2)
-        await expect(page.locator('.dashboard-exploration-empty')).toBeVisible()
+        await expect(page.locator('.dashboard-section--exploration')).toHaveCount(0)
+        expect(mock.radarReads).toBe(0)
       }
 
       if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: testInfo.outputPath(`dashboard-${state}-${theme}.png`), fullPage: true })

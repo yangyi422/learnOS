@@ -4,7 +4,7 @@ const stamp = '2026-09-20T08:00:00Z'
 const course = { id: 1, name: '合成学习领域', description: '界面测试', goal: '', status: 'initializing', progress: 0, current_unit: '', current_lesson_id: null, generation_status: 'not_started', generation_progress: 0, learning_status: 'not_started', coverage_progress: 0, mastery_status: 'unseen', mastery_progress: 0, created_at: stamp, updated_at: stamp }
 const collection = { id: 1, name: '合成资料专题', description: '用于界面验收', category: '烹饪', template: 'recipe', display_mode: 'wiki', cover_url: '', version: 1, created_at: stamp, updated_at: stamp }
 const pageData = { id: 1, collection_id: 1, section_id: null, title: '合成菜谱', body: '# 正文标题\n\n中文阅读内容。\n\n| 食材 | 用量 |\n| --- | --- |\n| 鸡蛋 | 两个 |\n\n- 操作步骤', cover_url: '', tags: [], sources: [], version: 1, created_at: stamp, updated_at: stamp }
-const routes = ['/', '/learn', '/courses', '/projects', '/inbox', '/life', '/life?view=goals', '/life/finance', '/life/reviews?month=2026-09', '/explore', '/explore/library', '/explore/library/1?view=wiki', '/explore/library/1/pages/1?view=wiki', '/explore/library/1?view=list', '/explore/library/1/pages/1?view=list']
+const routes = ['/', '/learn', '/courses', '/projects', '/inbox', '/life', '/life?view=goals', '/life/finance', '/life/reviews?month=2026-09', '/explore/library']
 
 for (const width of [1920, 1440, 1280, 1024, 390]) {
   test(`shared page baselines, reading columns and overflow at ${width}px`, async ({ page }, info) => {
@@ -77,7 +77,6 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/')
     await expect(page.locator('.page-header h1')).toBeVisible()
     await expect(page.locator('.page-header h1')).toHaveCSS('font-size', '36px')
-    await expect(page.getByRole('button', { name: '快速记录', exact: true })).toHaveCSS('border-radius', '999px')
     if (theme === 'dark') await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 14, 17)')
     const colors = await page.evaluate(() => {
       const resolve = (name: string) => {
@@ -96,21 +95,11 @@ for (const theme of ['light', 'dark'] as const) {
     }
     expect(ratio(colors['--color-border-strong']!, colors['--color-surface']!)).toBeGreaterThanOrEqual(3)
     expect(ratio(colors['--button-primary-text']!, colors['--color-accent']!)).toBeGreaterThanOrEqual(4.5)
-    const capture = page.getByRole('button', { name: '快速记录', exact: true })
-    await capture.focus()
-    await expect(capture).toHaveCSS('outline-style', 'solid')
-    await expect(capture).toHaveCSS('outline-width', '2px')
-    // Homepage-local controls already use a 3px gap (workspace-theme.css).
-    // Keep the visible 2px ring above; do not alter accepted UI for a stale gap.
-    await expect(capture).toHaveCSS('outline-offset', '3px')
-    const actualButton = await capture.evaluate(button => {
-      const rgba = (value: string) => value.match(/[\d.]+/g)!.map(Number)
-      const foreground = rgba(getComputedStyle(button).backgroundColor)
-      const backdrop = rgba(getComputedStyle(document.querySelector('.home-topbar')!).backgroundColor)
-      const alpha = foreground[3] ?? 1
-      return { text: getComputedStyle(button).color, background: 'rgb(' + foreground.slice(0, 3).map((c, i) => Math.round(c * alpha + backdrop[i]! * (1 - alpha))).join(',') + ')' }
-    })
-    expect(ratio(actualButton.text, actualButton.background)).toBeGreaterThanOrEqual(4.5)
+    const inboxLink = page.locator('.capture-inbox-link')
+    await inboxLink.focus()
+    await expect(inboxLink).toHaveCSS('outline-style', 'solid')
+    await expect(inboxLink).toHaveCSS('outline-width', '2px')
+    await expect(inboxLink).toHaveCSS('outline-offset', '3px')
     const semanticButtons = await page.evaluate(() => {
       const values: { kind: string; plain: boolean; text: string; background: string }[] = []
       for (const kind of ['primary', 'success', 'warning', 'danger']) for (const plain of [false, true]) {

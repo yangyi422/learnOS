@@ -31,7 +31,7 @@ export interface MediaPage {
 }
 
 export const MEDIA_PREVIEW_LIMIT = 6
-export const mediaSectionKinds = ['book', 'movie', 'series'] as const
+export const mediaSectionKinds = ['movie', 'series'] as const
 export type MediaSectionKind = (typeof mediaSectionKinds)[number]
 
 export const mediaCoverURL = (coverId: string) => `/api/v1/library/images/${encodeURIComponent(coverId)}?variant=card-v1`
@@ -51,7 +51,7 @@ export async function listMedia(query: { q?: string; type?: string; source?: str
   return { items: Array.isArray(data.items) ? data.items : [], total: Number(data.total ?? 0) }
 }
 
-export type MediaDeleteKind = 'movie' | 'series' | 'book'
+export type MediaDeleteKind = 'movie' | 'series'
 
 export async function deleteMedia(ids: number[], type: MediaDeleteKind = 'movie'): Promise<number> {
   const response = await fetch('/api/v1/library/media/batch-delete', {

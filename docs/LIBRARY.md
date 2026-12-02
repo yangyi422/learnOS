@@ -2,7 +2,7 @@
 
 ## 使用与结构
 
-入口：探索 → 我的资料库，路由 `/explore/library`。无需创建 AI 学习领域即可使用，也不新增一级侧栏。
+入口：顶栏「资料库」，路由 `/explore/library`。当前前端仅展示「工具」与「媒体中心」两块入口（媒体中心电子书统计与封面统一读取私人书库 `shelf_books`，旧 Calibre 元数据同步链路与 `media-agent` 的 `calibre` 扫描器已移除）；专题 Collection 前端入口已暂时隐藏（`/explore/library/:collection` 重定向回 `/explore/library`），后端接口与 SQLite 表完整保留以便随时恢复。
 
 专题 Collection 是主题单位；分类只是首页筛选元数据。每个专题允许根目录页面和一层 Section 分组，无父分组字段。Page 使用稳定数字 ID，移动和改名不改变内部链接。通用、Wiki、菜谱共用同一套模型和 Markdown 编辑器，模板只生成新页面的可编辑正文；Wiki 目录与卡片清单随时切换，已有内容不变。
 

@@ -54,7 +54,7 @@ func run(ctx context.Context, args []string) error {
 		return synchronize(ctx, args[1], 0)
 	}
 	if len(args) != 3 || args[0] != "sync" || args[2] != "--dry-run" {
-		return fmt.Errorf("usage: media-agent sync {calibre|jellyfin} --dry-run")
+		return fmt.Errorf("usage: media-agent sync {all|jellyfin} --dry-run")
 	}
 	encoder := json.NewEncoder(os.Stdout)
 	return scanAll(ctx, args[1], func(item source.Item) error { return encoder.Encode(item) })
@@ -62,30 +62,6 @@ func run(ctx context.Context, args []string) error {
 
 func scan(ctx context.Context, name string, emit func(source.Item) error) error {
 	switch name {
-	case "calibre":
-		endpoint := os.Getenv("CALIBRE_OPDS_URL")
-		if endpoint == "" {
-			endpoint = "http://192.168.31.122:18081/opds"
-		}
-		client, err := source.New(endpoint, "")
-		if err != nil {
-			return err
-		}
-		username := os.Getenv("CALIBRE_USERNAME")
-		if username == "" {
-			if stored, err := keychain(ctx, "lifeos-media-agent-calibre-username"); err == nil {
-				username = stored
-			}
-		}
-		if username != "" {
-			password, err := keychain(ctx, "lifeos-media-agent-calibre-password")
-			if err != nil {
-				return err
-			}
-			client.BasicUsername = username
-			client.BasicPassword = password
-		}
-		return client.Calibre(ctx, "按最新", os.Getenv("CALIBRE_ALL_BOOKS_HREF"), emit)
 	case "jellyfin":
 		endpoint := os.Getenv("JELLYFIN_URL")
 		if endpoint == "" {

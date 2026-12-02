@@ -10,7 +10,7 @@ import (
 
 func TestLaunchAgentPlist(t *testing.T) {
 	t.Setenv("LIFEOS_URL", "https://fixture.example")
-	t.Setenv("CALIBRE_ALL_BOOKS_HREF", "/books?a=b&c=d")
+	t.Setenv("JELLYFIN_URL", "http://192.168.1.2:8096?a=b&c=d")
 	plist := launchPlist("/Users/fixture/Media Agent/bin/media-agent", "/Users/fixture/Logs/sync.log")
 	for _, want := range []string{"<integer>3</integer>", "<integer>0</integer>", "https://fixture.example", "a=b&amp;c=d", "/Users/fixture/Media Agent/bin/media-agent"} {
 		if !strings.Contains(plist, want) {

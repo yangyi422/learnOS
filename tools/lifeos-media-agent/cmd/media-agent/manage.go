@@ -17,8 +17,6 @@ import (
 
 func secretService(name string) string {
 	services := map[string]string{
-		"calibre-username": "lifeos-media-agent-calibre-username",
-		"calibre-password": "lifeos-media-agent-calibre-password",
 		"jellyfin-api-key": "lifeos-media-agent-jellyfin-api-key",
 		"lifeos-api-token": "lifeos-media-agent-lifeos-token",
 	}
@@ -96,9 +94,7 @@ func doctor(ctx context.Context) error {
 	}
 	_, err = keychain(ctx, "lifeos-media-agent-jellyfin-api-key")
 	report("Jellyfin token in Keychain", err)
-	for _, name := range []string{"calibre", "jellyfin"} {
-		report(name, scan(ctx, name, func(source.Item) error { return nil }))
-	}
+	report("jellyfin", scan(ctx, "jellyfin", func(source.Item) error { return nil }))
 	return result
 }
 

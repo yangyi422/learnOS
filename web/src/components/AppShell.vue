@@ -14,7 +14,6 @@
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item @click="appearanceOpen = true">外观设置</el-dropdown-item>
-              <el-dropdown-item @click="router.push('/explore')">探索空间</el-dropdown-item>
               <el-dropdown-item v-if="current?.role === 'admin'" @click="router.push('/settings')">系统设置</el-dropdown-item>
               <el-dropdown-item v-if="current?.role === 'admin'" @click="router.push('/users')">用户管理</el-dropdown-item>
               <el-dropdown-item divided @click="signOut">退出登录</el-dropdown-item>
@@ -80,7 +79,6 @@ const baseNavigation: { to: string; label: string; icon: 'life' | 'finance' | 'h
   { to: '/projects', label: '项目', icon: 'projects' },
   { to: '/inbox', label: '收集箱', icon: 'inbox' },
   { to: '/explore/library', label: '资料库', icon: 'courses' },
-  { to: '/explore', label: '探索', icon: 'explore' },
   { to: '/settings', label: '系统设置', icon: 'settings' },
   { to: '/users', label: '用户管理', icon: 'users' },
 ]
@@ -99,8 +97,7 @@ const activePath = computed(() => {
   if (route.path.startsWith('/inbox')) return '/inbox'
   if (route.path.startsWith('/projects')) return '/projects'
   if (route.path.startsWith('/explore/library')) return '/explore/library'
-  if (route.path.startsWith('/domains')) return '/learn'
-  if (route.path.startsWith('/exploration') || route.path.startsWith('/explore')) return '/explore'
+  if (route.path.startsWith('/domains') || route.path.startsWith('/exploration') || route.path.startsWith('/explore')) return '/learn'
   if (route.path.startsWith('/settings')) return '/settings'
   if (route.path.startsWith('/users')) return '/users'
   return '/'

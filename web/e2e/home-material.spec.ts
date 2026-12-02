@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const elevatedSelectors = ['.focus-card', '.learning-section', '.capture-entry']
-const framelessSelectors = ['.today-section', '.projects-section', '.recent-section']
-const topbarControls = ['.home-search', '.home-capture-button', '.home-account__avatar']
+const elevatedSelectors = ['.today-section--primary', '.learning-section', '.capture-entry']
+const framelessSelectors = ['.projects-section', '.recent-section']
+const topbarControls = ['.home-search', '.home-account__avatar']
 const stamp = '2026-10-28T08:00:00Z'
 
 async function open(page: Page, theme: 'light' | 'dark', width = 1440) {
@@ -13,18 +13,24 @@ async function open(page: Page, theme: 'light' | 'dark', width = 1440) {
     const json = (data: unknown) => route.fulfill({ json: { data } })
     if (url.pathname.endsWith('/auth/me')) return json({ id: 1, username: 'material', display_name: '材质验收', role: 'admin', status: 'active', created_at: stamp })
     if (url.pathname.endsWith('/workspace/home')) return json({
-      date: '2026-10-28', context: url.searchParams.get('context') || 'all', unclassified_count: 0,
+      date: '2026-10-28', context: 'all', unclassified_count: 0,
       focus: null, daily_focus: { work: null, life: null },
       today: { date: '2026-10-28', doing: [], due: [], next: [] },
       planning: { items: [], due_today: [], overdue: [], previous_plan: [], summary: { planned: 0, due_today: 0, overdue: 0, previous_plan: 0, total: 0 } },
-      projects: [], inbox: { count: 0, items: [] }, errors: {},
+      projects: [], inbox: { count: 3, items: [] }, errors: {},
       learning: [{ course_id: 21, course_name: '认知科学', lesson_id: 22, lesson_title: '从直觉到证据', core_question: '如何检验判断？', current_level: 'understand', cognitive_status: 'stable', last_learning_at: stamp, has_current_lesson: true }],
     })
-    if (url.pathname.endsWith('/workspace/recent')) return json({ library: [{ id: 1, collection_id: 1, title: '参考资料', collection_name: '资料库', display_mode: 'list', cover_url: '', updated_at: stamp }], events: [], goals: [], asset_date: '2026-10-28', errors: {} })
+    if (url.pathname.endsWith('/workspace/recent')) return json({
+      library: [{ id: 1, collection_id: 1, title: '隐藏专题页面', collection_name: '资料库', display_mode: 'list', cover_url: '', updated_at: stamp }],
+      events: [{ id: 1, title: '秋日徒步记录', primary_domain: 'health', occurred_on: '2026-10-28' }],
+      goals: [],
+      asset_date: '2026-10-28',
+      errors: {},
+    })
     return json([])
   })
   await page.goto('/?ambient=css', { waitUntil: 'networkidle' })
-  await expect(page.locator('.glass-tier')).toHaveCount(6)
+  await expect(page.locator('.glass-tier')).toHaveCount(5)
 }
 
 async function inspectAll(page: Page, selectors: string[]) {
@@ -47,7 +53,7 @@ async function inspectAll(page: Page, selectors: string[]) {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [1440, 390]) {
-    test(`工作室暖白纸面层级、无框流与顶栏一致性 ${theme} ${width}px`, async ({ page }) => {
+    test(`工作室暖白纸面层级、无框流与顶栏一致性 ${theme} ${width}px`, async ({ page }, info) => {
       await open(page, theme, width)
       const expectedCardBg = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(22, 23, 28)'
       const elevated = await inspectAll(page, elevatedSelectors)
@@ -72,20 +78,32 @@ for (const theme of ['light', 'dark'] as const) {
         expect(item.opacity, item.selector).toBe('1')
       }
 
-      const compact = await page.evaluate(selectors => selectors.map(selector => {
-        const s = getComputedStyle(document.querySelector(selector)!)
-        return JSON.stringify([s.backgroundColor, s.borderTopColor, s.boxShadow, s.backdropFilter])
-      }), topbarControls)
-      expect(new Set(compact).size).toBe(1)
+      if (width >= 900) {
+        const compact = await page.evaluate(selectors => selectors.map(selector => {
+          const s = getComputedStyle(document.querySelector(selector)!)
+          return JSON.stringify([s.backgroundColor, s.borderTopColor, s.boxShadow, s.backdropFilter])
+        }), topbarControls)
+        expect(new Set(compact).size).toBe(1)
+      }
+
+      await expect(page.locator('.workspace-context-switch')).toHaveCount(0)
+      await expect(page.locator('.focus-card')).toHaveCount(0)
+      await expect(page.locator('.home-capture-button')).toHaveCount(0)
+      await expect(page.locator('.home-shortcuts')).toHaveCount(0)
+      await expect(page.locator('.capture-inbox-link')).toContainText('收集箱 · 3 条')
+      await expect(page.getByText('隐藏专题页面')).toHaveCount(0)
+      await expect(page.getByText('秋日徒步记录')).toBeVisible()
 
       expect(await page.locator('.workspace-home').evaluate(el => getComputedStyle(el).maskImage)).toBe('none')
-      expect(await page.locator('.daily-focus-empty p').evaluate(el => getComputedStyle(el).opacity)).toBe('1')
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      expect(await page.locator('.focus-card').evaluate(el => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.0001)
+      expect(await page.locator('.today-section--primary').evaluate(el => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.0001)
       await expect(page.locator('.home-ambient-canvas')).toHaveCount(0)
 
-      await expect(page.locator('#home-inbox-count')).toHaveCount(0)
+      if (process.env.CAPTURE_VISUALS) {
+        await page.screenshot({ path: info.outputPath(`home-${theme}-${width}.png`), fullPage: true })
+      }
+
       const navBefore = width >= 1180 ? await page.locator('.home-topnav').boundingBox() : null
       const bar = await page.locator('.home-topbar').evaluate(el => {
         const s = getComputedStyle(el)
@@ -108,30 +126,20 @@ for (const theme of ['light', 'dark'] as const) {
     })
   }
 
-  test(`紧凑控件保持 Hover / Focus / Selected / Disabled 与快速记录 ${theme}`, async ({ page }) => {
+  test(`紧凑控件保持 Hover / Focus / Disabled 与内联快速记录 ${theme}`, async ({ page }) => {
     await open(page, theme)
     const search = page.locator('.home-search')
     await search.locator('input').focus()
     await expect(search).toHaveCSS('outline-width', '2px')
-    await search.locator('input').press('Tab')
-    const capture = page.locator('.home-capture-button')
-    await expect(capture).toBeFocused()
-    await expect(capture).toHaveCSS('outline-width', '2px')
-    const normal = await capture.evaluate(el => getComputedStyle(el).backgroundColor)
-    await capture.hover()
-    await expect.poll(() => capture.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(normal)
-    await capture.click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).not.toBeVisible()
-    await capture.evaluate(el => { (el as HTMLButtonElement).disabled = true })
-    await expect(capture).toHaveCSS('opacity', '0.6')
-    await expect(capture).toHaveCSS('cursor', 'not-allowed')
-    await capture.evaluate(el => { (el as HTMLButtonElement).disabled = false })
+    const captureEntry = page.locator('.capture-entry')
+    const captureInput = captureEntry.locator('textarea')
+    await captureInput.focus()
+    await expect(captureEntry).toHaveCSS('outline-width', '2px')
+    const submitBtn = captureEntry.locator('.capture-entry__submit')
+    await expect(submitBtn).toBeDisabled()
+    await captureInput.fill('快速测试记录')
+    await expect(submitBtn).toBeEnabled()
     await expect(page.locator('.home-topnav a[aria-current="page"]')).toHaveAttribute('href', '/')
-    const selected = page.locator('.workspace-context-switch .el-radio-button.is-active .el-radio-button__inner')
-    expect(await selected.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
-    // A saved/custom interaction palette must keep studio card surfaces unified.
     await page.evaluate(() => {
       document.documentElement.dataset.homeAccent = 'custom'
       document.documentElement.style.setProperty('--home-user-hue', '220')
@@ -141,14 +149,14 @@ for (const theme of ['light', 'dark'] as const) {
     expect(new Set(afterCustom.map(item => item.background)).size).toBe(1)
   })
 
-  test(`焦点卡片与浮起阴影几何保持稳定无遮罩 ${theme}`, async ({ page }) => {
+  test(`今日计划主卡片与浮起阴影几何保持稳定无遮罩 ${theme}`, async ({ page }) => {
     await open(page, theme)
-    const box = await page.locator('.focus-card').boundingBox()
+    const box = await page.locator('.today-section--primary').boundingBox()
     expect(box).not.toBeNull()
-    await expect(page.locator('.focus-card')).toHaveCSS('backdrop-filter', 'none')
-    expect(await page.locator('.focus-card').evaluate(el => getComputedStyle(el).boxShadow)).not.toBe('none')
-    expect(await page.locator('.focus-card').evaluate(el => getComputedStyle(el, '::before').content)).toBe('none')
-    await expect(page.getByRole('button', { name: '设置工作焦点', exact: true })).toBeVisible()
-    expect(await page.locator('.focus-card').boundingBox()).toEqual(box)
+    await expect(page.locator('.today-section--primary')).toHaveCSS('backdrop-filter', 'none')
+    expect(await page.locator('.today-section--primary').evaluate(el => getComputedStyle(el).boxShadow)).not.toBe('none')
+    expect(await page.locator('.today-section--primary').evaluate(el => getComputedStyle(el, '::before').content)).toBe('none')
+    await expect(page.getByRole('button', { name: '加入今天', exact: true })).toBeVisible()
+    expect(await page.locator('.today-section--primary').boundingBox()).toEqual(box)
   })
 }

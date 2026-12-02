@@ -24,8 +24,7 @@ func (s *MediaService) Upsert(ctx context.Context, user uint, items []model.Medi
 	}
 	for i := range items {
 		item := &items[i]
-		valid := item.Source == "calibre" && item.Type == "book" ||
-			item.Source == "jellyfin" && (item.Type == "movie" || item.Type == "series" || item.Type == "episode")
+		valid := item.Source == "jellyfin" && (item.Type == "movie" || item.Type == "series" || item.Type == "episode")
 		if !valid || item.SourceID == "" || len(item.SourceID) > 255 || item.ExternalID == "" || len(item.ExternalID) > 1024 || strings.TrimSpace(item.Title) == "" || len(item.Title) > 1024 {
 			return ErrMediaInput
 		}
@@ -52,7 +51,7 @@ func (s *MediaService) Delete(ctx context.Context, user uint, kind string, ids [
 	if kind == "" {
 		kind = "movie"
 	}
-	if (kind != "movie" && kind != "series" && kind != "book") || len(ids) == 0 || len(ids) > 100 {
+	if (kind != "movie" && kind != "series") || len(ids) == 0 || len(ids) > 100 {
 		return ErrMediaInput
 	}
 	seen := make(map[uint]bool, len(ids))

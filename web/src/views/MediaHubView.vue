@@ -78,18 +78,20 @@ const entries = computed(() =>
     const isBook = kind === "book";
     const covers = reserved
       ? []
-      : isBook && shelfOverview.value
-        ? shelfOverview.value.items.filter(item => Boolean(item.cover_mime)).slice(0, 6).map(item => shelfCoverURL(item.id))
-        : (overview.value?.previews[kind as "book" | "movie" | "series"] ?? [])
+      : isBook
+        ? (shelfOverview.value
+            ? shelfOverview.value.items.filter(item => Boolean(item.cover_mime)).slice(0, 6).map(item => shelfCoverURL(item.id))
+            : [])
+        : (overview.value?.previews[kind as "movie" | "series"] ?? [])
             .map(item => item.cover_id)
             .filter((id): id is string => Boolean(id))
             .slice(0, 6)
             .map(id => mediaCoverURL(id));
     const count = reserved
       ? undefined
-      : isBook && shelfOverview.value
-        ? shelfOverview.value.total
-        : overview.value?.counts[kind as "book" | "movie" | "series"];
+      : isBook
+        ? shelfOverview.value?.total
+        : overview.value?.counts[kind as "movie" | "series"];
     return {
       kind,
       label: badge.label,
