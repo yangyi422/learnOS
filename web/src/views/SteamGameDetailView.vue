@@ -28,7 +28,7 @@
       <p v-if="error" class="steam-error" role="alert">{{ error }}</p>
       <p v-if="statusMessage" class="steam-muted" role="status">{{ statusMessage }}</p>
 
-      <section class="steam-hero" aria-label="游戏概览">
+      <section :class="['steam-hero', { 'is-perfect': isPerfect }]" aria-label="游戏概览">
         <div
           v-if="heroBackdropURL"
           class="steam-hero__backdrop"
@@ -39,7 +39,10 @@
 
         <div class="steam-hero__content">
           <div
-            :class="['steam-hero__cover', { 'is-header-fallback': activeCover?.isHeader }]"
+            :class="[
+              'steam-hero__cover',
+              { 'is-header-fallback': activeCover?.isHeader, 'is-perfect': isPerfect },
+            ]"
             aria-hidden="true"
           >
             <template v-if="activeCover">
@@ -68,7 +71,7 @@
           <div class="steam-hero__info">
             <div class="steam-hero__title-row">
               <h2>{{ displayTitle }}</h2>
-              <span v-if="isPerfect" class="steam-perfect-pill">全成就</span>
+              <SteamPerfectSeal v-if="isPerfect" variant="inline" />
             </div>
             <p v-if="hasCustomTitle" class="steam-hero__official">官方名称：{{ detail.title }}</p>
             <p class="steam-hero__synced">上次同步 {{ syncedAt }}</p>
@@ -97,6 +100,94 @@
               <el-button :loading="deleting" :disabled="busy" @click="confirmDelete">删除游戏</el-button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section v-if="!reviewEditing && !hasSavedReview" class="steam-review-prompt-wrap" aria-label="游戏随笔">
+        <button
+          type="button"
+          class="steam-review-prompt"
+          :disabled="busy"
+          @click="openReviewEditor"
+        >
+          <span class="steam-review-prompt__text">记录个人评分与游玩想法…</span>
+          <span class="steam-review-prompt__cta">写随笔</span>
+        </button>
+      </section>
+
+      <section v-else-if="!reviewEditing" class="steam-review-card" aria-label="游戏随笔">
+        <header class="steam-review-card__head">
+          <div class="steam-review-card__meta">
+            <h3 class="steam-review-card__title">游戏随笔</h3>
+            <span v-if="detail.rating != null" class="steam-review-score">{{ detail.rating }} / 10 分</span>
+            <time v-if="reviewUpdatedLabel" class="steam-review-time">{{ reviewUpdatedLabel }}</time>
+          </div>
+          <el-button size="small" :disabled="busy" @click="openReviewEditor">编辑随笔</el-button>
+        </header>
+        <div
+          v-if="detail.notes?.trim()"
+          class="library-markdown steam-review-body"
+          v-html="renderedReviewHTML"
+        />
+        <p v-else class="steam-muted steam-review-empty-body">已记录个人评分，尚未写下文字想法。</p>
+      </section>
+
+      <section v-else class="steam-review-card is-editing" aria-label="编辑游戏随笔">
+        <div class="steam-review-editor">
+          <div class="steam-review-rating-row">
+            <span id="steam-rating-label" class="steam-review-label">个人评分</span>
+            <div class="steam-rating-picker" role="group" aria-labelledby="steam-rating-label">
+              <button
+                v-for="score in 10"
+                :key="score"
+                type="button"
+                class="steam-rating-step"
+                :class="{ 'is-selected': draftRating === score }"
+                :aria-pressed="draftRating === score"
+                :aria-label="`${score} 分`"
+                :disabled="savingReview"
+                @click="toggleDraftRating(score)"
+              >
+                {{ score }}
+              </button>
+            </div>
+            <span class="steam-review-rating-hint steam-muted">
+              {{ draftRating != null ? `${draftRating} / 10 分（再次点击可取消评分）` : '未打分（可选）' }}
+            </span>
+          </div>
+
+          <label for="steam-review-textarea" class="steam-review-label">游玩想法（支持轻量 Markdown）</label>
+          <textarea
+            id="steam-review-textarea"
+            ref="reviewInputEl"
+            v-model="draftNotes"
+            class="steam-review-textarea"
+            rows="5"
+            maxlength="10000"
+            placeholder="写下通关感受、印象最深的关卡、全成就心得或随手吐槽……（Ctrl / Cmd + S 保存）"
+            :disabled="savingReview"
+            @keydown.ctrl.s.prevent="saveReview"
+            @keydown.meta.s.prevent="saveReview"
+          />
+
+          <p v-if="reviewError" class="steam-error steam-review-error" role="alert">{{ reviewError }}</p>
+
+          <footer class="steam-review-footer">
+            <span class="steam-muted steam-review-count">{{ draftCharCount }} / 10000 字</span>
+            <div class="steam-review-actions">
+              <el-button
+                v-if="hasSavedReview"
+                text
+                type="danger"
+                :disabled="savingReview"
+                @click="clearReview"
+              >
+                清空记录
+              </el-button>
+              <el-button :disabled="savingReview" @click="cancelReviewEditor">取消</el-button>
+              <el-button type="primary" :loading="savingReview" @click="saveReview">保存随笔</el-button>
+            </div>
+          </footer>
         </div>
       </section>
 
@@ -252,11 +343,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import PageHeader from '@/components/PageHeader.vue'
 import PageShell from '@/components/PageShell.vue'
+import SteamPerfectSeal from '@/components/media/SteamPerfectSeal.vue'
 import {
   deleteSteamGame,
   getSteamGame,
@@ -265,9 +357,11 @@ import {
   steamGameDisplayTitle,
   syncSteamGame,
   updateSteamGame,
+  updateSteamGameReview,
   type SteamAchievement,
   type SteamGameDetail,
 } from '@/api/steamGames'
+import { markdownHTML } from '@/utils/libraryMarkdown'
 import '@/library.css'
 
 type Filter = 'remaining' | 'unlocked' | 'all'
@@ -289,6 +383,7 @@ const loading = ref(true)
 const syncing = ref(false)
 const pinning = ref(false)
 const savingMeta = ref(false)
+const savingReview = ref(false)
 const deleting = ref(false)
 const error = ref('')
 const statusMessage = ref('')
@@ -304,6 +399,12 @@ const editTitle = ref('')
 const editCover = ref('')
 const editError = ref('')
 
+const reviewEditing = ref(false)
+const draftRating = ref<number | null>(null)
+const draftNotes = ref('')
+const reviewError = ref('')
+const reviewInputEl = ref<HTMLTextAreaElement | null>(null)
+
 const appId = computed(() => {
   const raw = String(route.params.appId ?? '').trim()
   if (!/^\d+$/.test(raw)) return null
@@ -311,7 +412,7 @@ const appId = computed(() => {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
 })
 
-const busy = computed(() => syncing.value || pinning.value || savingMeta.value || deleting.value)
+const busy = computed(() => syncing.value || pinning.value || savingMeta.value || savingReview.value || deleting.value)
 const displayTitle = computed(() => detail.value ? steamGameDisplayTitle(detail.value) : '')
 const pageTitle = computed(() => displayTitle.value || '游戏成就详情')
 const hasCustomTitle = computed(() => Boolean(detail.value?.custom_title?.trim() && detail.value.custom_title.trim() !== detail.value.title))
@@ -361,6 +462,26 @@ const filtered = computed(() => {
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 const syncedAt = computed(() => detail.value ? formatDateTime(detail.value.synced_at) : '')
+const hasSavedReview = computed(() => Boolean(detail.value && (detail.value.rating != null || detail.value.notes?.trim())))
+const reviewUpdatedLabel = computed(() => {
+  const iso = detail.value?.notes_updated_at
+  if (!iso) return ''
+  const formatted = formatDateTime(iso)
+  return formatted ? `更新于 ${formatted}` : ''
+})
+const draftCharCount = computed(() => Array.from(draftNotes.value.trim()).length)
+const renderedReviewHTML = computed(() => {
+  const raw = detail.value?.notes?.trim()
+  if (!raw) return ''
+  const container = document.createElement('div')
+  container.innerHTML = markdownHTML(raw, 0)
+  container.querySelectorAll('h1, h2').forEach(heading => {
+    const sub = document.createElement('h4')
+    sub.append(...heading.childNodes)
+    heading.replaceWith(sub)
+  })
+  return container.innerHTML
+})
 
 function formatDateTime(iso: string) {
   const date = new Date(iso)
@@ -429,11 +550,14 @@ async function loadDetail() {
   coverAttempt.value = 0
   failedIcons.clear()
   revealedKeys.clear()
+  reviewEditing.value = false
+  reviewError.value = ''
   try {
     const data = await getSteamGame(id, req.signal)
     if (!req.signal.aborted) {
       detail.value = data
-      setFilter('remaining')
+      const allUnlocked = data.achievement_count > 0 && data.unlocked_count >= data.achievement_count
+      setFilter(allUnlocked ? 'unlocked' : 'remaining')
     }
   } catch (cause) {
     if (!req.signal.aborted) {
@@ -509,11 +633,75 @@ async function saveMetadata() {
   }
 }
 
+function openReviewEditor() {
+  if (!detail.value || busy.value) return
+  draftRating.value = detail.value.rating ?? null
+  draftNotes.value = detail.value.notes ?? ''
+  reviewError.value = ''
+  reviewEditing.value = true
+  void nextTick(() => { reviewInputEl.value?.focus() })
+}
+
+function cancelReviewEditor() {
+  if (savingReview.value) return
+  reviewEditing.value = false
+  reviewError.value = ''
+}
+
+function toggleDraftRating(score: number) {
+  draftRating.value = draftRating.value === score ? null : score
+}
+
+async function persistReview(rating: number | null, notes: string, doneMessage: string) {
+  if (!detail.value || savingReview.value) return
+  savingReview.value = true
+  reviewError.value = ''
+  statusMessage.value = ''
+  try {
+    const updated = await updateSteamGameReview(
+      detail.value.app_id,
+      { rating, notes },
+      lifetime.signal,
+    )
+    detail.value = {
+      ...detail.value,
+      ...updated,
+      rating: updated.rating ?? null,
+      notes: updated.notes ?? '',
+      notes_updated_at: updated.notes_updated_at ?? null,
+    }
+    reviewEditing.value = false
+    statusMessage.value = doneMessage
+  } catch (cause) {
+    reviewError.value = message(cause)
+  } finally {
+    savingReview.value = false
+  }
+}
+
+async function saveReview() {
+  await persistReview(draftRating.value, draftNotes.value, '游戏随笔已保存。')
+}
+
+async function clearReview() {
+  if (!detail.value || savingReview.value) return
+  try {
+    await ElMessageBox.confirm(
+      '确定清空这款游戏的个人评分与随笔内容？',
+      '清空游戏随笔？',
+      { confirmButtonText: '清空记录', cancelButtonText: '取消', type: 'warning' },
+    )
+  } catch {
+    return
+  }
+  await persistReview(null, '', '游戏随笔已清空。')
+}
+
 async function confirmDelete() {
   if (!detail.value || busy.value) return
   try {
     await ElMessageBox.confirm(
-      `确定移除「${displayTitle.value}」？将同时删除已保存的成就记录和置顶状态，后续可随时重新添加。`,
+      `确定移除「${displayTitle.value}」？将同时删除已保存的成就记录、个人评分与随笔，后续可随时重新添加。`,
       '删除游戏？',
       { confirmButtonText: '删除游戏', cancelButtonText: '取消', type: 'warning' },
     )
@@ -560,7 +748,11 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   box-shadow: var(--studio-card-shadow);
-  margin-bottom: 24px;
+  margin-bottom: 18px;
+}
+.steam-hero.is-perfect {
+  border-color: color-mix(in srgb, var(--color-surface) 42%, #c98c24 58%);
+  box-shadow: inset 0 0 0 1px rgba(212, 162, 68, 0.2), var(--studio-card-shadow);
 }
 .steam-hero__backdrop {
   position: absolute;
@@ -599,6 +791,18 @@ onBeforeUnmount(() => {
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
   box-shadow: var(--studio-card-shadow);
+}
+.steam-hero__cover.is-perfect {
+  border-color: rgba(186, 132, 38, 0.52);
+}
+.steam-hero__cover.is-perfect::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 9px;
+  border: 1px solid rgba(244, 210, 140, 0.56);
+  pointer-events: none;
+  z-index: 2;
 }
 .steam-hero__cover-img {
   position: absolute;
@@ -707,7 +911,7 @@ onBeforeUnmount(() => {
   transition: width 240ms ease;
 }
 .steam-progress-fill.is-perfect {
-  background: #c88a2e;
+  background: linear-gradient(90deg, #b87d1e, #e2af4f);
 }
 .steam-hero__actions {
   display: flex;
@@ -720,13 +924,204 @@ onBeforeUnmount(() => {
   margin-left: 0;
 }
 
-.steam-perfect-pill {
-  padding: 3px 10px;
+/* Personal Review & Notes */
+.steam-review-prompt-wrap {
+  margin-bottom: 24px;
+}
+.steam-review-prompt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border-radius: 16px;
+  border: 1px dashed var(--control-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-base) var(--motion-ease-standard),
+    background-color var(--motion-base) var(--motion-ease-standard),
+    color var(--motion-base) var(--motion-ease-standard);
+}
+.steam-review-prompt:hover:not(:disabled) {
+  border-color: var(--control-border-hover);
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+.steam-review-prompt:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.steam-review-prompt:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.steam-review-prompt__cta {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-link);
+}
+
+.steam-review-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  box-shadow: var(--studio-card-shadow);
+  padding: 18px 22px;
+  margin-bottom: 24px;
+}
+.steam-review-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.steam-review-card__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.steam-review-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.steam-review-score {
+  padding: 2px 9px;
   border-radius: var(--radius-pill);
   background: var(--steep-peach);
   color: var(--steep-sienna);
   font-size: 12px;
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.steam-review-time {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.steam-review-body {
+  max-width: 74ch;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.steam-review-body :deep(> :first-child) {
+  margin-top: 0;
+}
+.steam-review-body :deep(> :last-child) {
+  margin-bottom: 0;
+}
+.steam-review-empty-body {
+  margin: 0;
+  font-size: 14px;
+}
+
+.steam-review-editor {
+  display: grid;
+  gap: 12px;
+}
+.steam-review-rating-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.steam-review-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.steam-rating-picker {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(34px, 1fr));
+  gap: 6px;
+  max-width: 410px;
+}
+.steam-rating-step {
+  min-height: 34px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1px solid var(--control-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color var(--motion-base) var(--motion-ease-standard),
+    background-color var(--motion-base) var(--motion-ease-standard),
+    color var(--motion-base) var(--motion-ease-standard);
+}
+.steam-rating-step:hover:not(:disabled) {
+  border-color: var(--control-border-hover);
+  background: var(--color-surface-hover);
+}
+.steam-rating-step.is-selected {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-canvas);
+}
+.steam-rating-step:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.steam-review-rating-hint {
+  font-size: 12px;
+}
+.steam-review-textarea {
+  width: 100%;
+  min-height: 124px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border-radius: var(--radius-field);
+  border: 1px solid var(--control-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.65;
+  resize: vertical;
+}
+.steam-review-textarea:focus {
+  outline: none;
+  border-color: var(--color-focus);
+  box-shadow: var(--focus-ring);
+}
+.steam-review-error {
+  margin: 0;
+  font-size: 13px;
+}
+.steam-review-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.steam-review-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.steam-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.steam-review-actions .el-button + .el-button {
+  margin-left: 0;
 }
 
 /* Controls */
@@ -935,6 +1330,20 @@ onBeforeUnmount(() => {
   }
   .steam-hero__title-row h2 {
     font-size: 20px;
+  }
+  .steam-review-card {
+    padding: 14px 16px;
+  }
+  .steam-rating-picker {
+    width: 100%;
+    max-width: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .steam-rating-step {
+    min-height: 40px;
+  }
+  .steam-review-actions .el-button {
+    min-height: 40px;
   }
   .steam-filters button {
     min-height: 44px;

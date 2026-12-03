@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"learnos/internal/model"
 	"learnos/internal/repository"
@@ -21,6 +22,7 @@ import (
 var (
 	ErrSteamGameInput     = errors.New("invalid Steam game input")
 	ErrSteamMetadataInput = errors.New("invalid Steam game metadata input")
+	ErrSteamReviewInput   = errors.New("invalid Steam game review input")
 	ErrSteamNotConfigured = errors.New("Steam credentials not configured")
 	ErrSteamSyncBusy      = errors.New("Steam sync already in progress")
 	ErrSteamRemote        = errors.New("Steam service unavailable")
@@ -35,6 +37,7 @@ const (
 	steamSyncTimeout   = 30 * time.Second
 	steamRetryDelay    = time.Second
 	steamMaxRetryDelay = 3 * time.Second
+	maxSteamNotesRunes = 10000
 )
 
 type SteamGameDetail struct {
@@ -122,6 +125,23 @@ func (s *SteamGameService) UpdateMetadata(ctx context.Context, user uint, appID 
 		}
 	}
 	return s.repo.UpdateMetadata(ctx, user, appID, customTitle, customCoverURL)
+}
+
+func (s *SteamGameService) UpdateReview(ctx context.Context, user uint, appID uint32, rating *int, notes string) (model.SteamGame, error) {
+	if rating != nil && (*rating < 1 || *rating > 10) {
+		return model.SteamGame{}, ErrSteamReviewInput
+	}
+	notes = strings.ReplaceAll(notes, "\r\n", "\n")
+	notes = strings.TrimSpace(notes)
+	if utf8.RuneCountInString(notes) > maxSteamNotesRunes {
+		return model.SteamGame{}, ErrSteamReviewInput
+	}
+	var updatedAt *time.Time
+	if rating != nil || notes != "" {
+		now := time.Now().UTC()
+		updatedAt = &now
+	}
+	return s.repo.UpdateReview(ctx, user, appID, rating, notes, updatedAt)
 }
 
 func (s *SteamGameService) Delete(ctx context.Context, user uint, appID uint32) error {

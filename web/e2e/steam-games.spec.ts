@@ -88,6 +88,9 @@ const perfectSample: SteamGameDetail = {
   header_url: headerSvg,
   custom_title: '',
   custom_cover_url: '',
+  rating: 10,
+  notes: '**神作**，星际航行氛围拉满。',
+  notes_updated_at: clock.toISOString(),
   achievement_count: 2,
   unlocked_count: 2,
   synced_at: clock.toISOString(),
@@ -132,7 +135,7 @@ async function steamFixture(page: Page, { configured = true, imported = true, in
       games.set(created.app_id, created)
       return ok(created)
     }
-    const idMatch = path.match(/^\/api\/v1\/library\/steam-games\/(\d+)(?:\/(pin|sync))?$/)
+    const idMatch = path.match(/^\/api\/v1\/library\/steam-games\/(\d+)(?:\/(pin|sync|review))?$/)
     if (idMatch) {
       const appId = Number(idMatch[1])
       const action = idMatch[2]
@@ -149,6 +152,14 @@ async function steamFixture(page: Page, { configured = true, imported = true, in
         state.payloads.push(input)
         current.custom_title = input.custom_title ?? ''
         current.custom_cover_url = input.custom_cover_url ?? ''
+        return ok(current)
+      }
+      if (action === 'review' && request.method() === 'PUT') {
+        const input = request.postDataJSON()
+        state.payloads.push(input)
+        current.rating = input.rating ?? null
+        current.notes = (input.notes ?? '').trim()
+        current.notes_updated_at = current.rating != null || current.notes ? clock.toISOString() : null
         return ok(current)
       }
       if (!action && request.method() === 'DELETE') {
@@ -268,6 +279,21 @@ test('详情页支持置顶、同步、隐藏成就揭晓、编辑名称封面�
   await page.getByRole('dialog').getByRole('button', { name: '保存' }).click()
   await expect(page.getByRole('heading', { name: '星图档案（重命名）' }).first()).toBeVisible()
 
+  // Personal rating + lightweight Markdown review lifecycle
+  await page.getByRole('button', { name: /记录个人评分与游玩想法/ }).click()
+  await page.getByRole('button', { name: '9 分', exact: true }).click()
+  await page.getByLabel('游玩想法（支持轻量 Markdown）').fill('### 航行小记\n**节奏克制**，外环探索很有宿命感。')
+  await page.getByRole('button', { name: '保存随笔' }).click()
+  const reviewCard = page.getByRole('region', { name: '游戏随笔' })
+  await expect(reviewCard.getByText('9 / 10 分')).toBeVisible()
+  await expect(reviewCard.locator('strong')).toHaveText('节奏克制')
+
+  // Clear review back to prompt bar
+  await reviewCard.getByRole('button', { name: '编辑随笔' }).click()
+  await page.getByRole('button', { name: '清空记录' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '清空记录' }).click()
+  await expect(page.getByRole('button', { name: /记录个人评分与游玩想法/ })).toBeVisible()
+
   // Delete game and return to library
   await page.getByRole('button', { name: '删除游戏' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '删除游戏' }).click()
@@ -281,8 +307,24 @@ test('游戏库页展示汇总统计、搜索与列表切换，点击后跳转�
   await expect(page.getByLabel('游戏成就汇总')).toContainText('全成就游戏')
   const gallery = page.getByRole('list', { name: '我的游戏' })
   await expect(gallery.locator('.steam-game-card')).toHaveCount(2)
-  await expect(gallery.getByText('全成就', { exact: true })).toBeVisible()
+  await expect(gallery.locator('.steam-game-card.is-perfect')).toHaveCount(1)
+  await expect(gallery.locator('.steam-perfect-seal')).toHaveCount(1)
+  await expect(gallery.getByText('全成就', { exact: true })).toHaveCount(0)
+  await expect(gallery.getByText('10 分', { exact: true })).toBeVisible()
   expect(state.detailReads).toBe(0)
+
+  // Sort by personal rating puts rated 10-point game first
+  await page.locator('.el-select').filter({ has: page.getByRole('combobox', { name: '排序' }) }).click()
+  await page.getByRole('option', { name: '按个人评分', exact: true }).click()
+  await expect(gallery.locator('.steam-game-card__title').first()).toContainText('星图档案：序章')
+
+  // Clicking 100% game opens detail on '已解锁' tab by default with saved review visible
+  await gallery.locator('.steam-game-card.is-perfect').click()
+  await expect(page).toHaveURL(/\/explore\/library\/media\/games\/450$/)
+  await expect(page.getByRole('button', { name: /已解锁/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: '游戏随笔' })).toContainText('10 / 10 分')
+  await page.getByRole('link', { name: '返回游戏库' }).click()
+  await expect(page).toHaveURL(/\/explore\/library\/media\/games$/)
 
   const search = page.getByRole('textbox', { name: '搜索已添加的游戏' })
   await search.fill('没有这个游戏')
@@ -296,7 +338,7 @@ test('游戏库页展示汇总统计、搜索与列表切换，点击后跳转�
   await row.click()
   await expect(page).toHaveURL(/\/explore\/library\/media\/games\/123$/)
   await expect(page.getByText('还差 3 项')).toBeVisible()
-  expect(state.detailReads).toBe(1)
+  expect(state.detailReads).toBe(2)
 })
 
 for (const theme of ['light', 'dark'] as const) {
@@ -321,6 +363,12 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('button', { name: /未解锁/ })).toHaveAttribute('aria-pressed', 'true')
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await page.screenshot({ path: info.outputPath('steam-game-detail.png'), fullPage: true, animations: 'disabled' })
+
+      await page.goto(`${gamePath}/450`)
+      await expect(page.getByRole('button', { name: /已解锁/ })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('region', { name: '游戏随笔' })).toContainText('10 / 10 分')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.screenshot({ path: info.outputPath('steam-game-perfect-detail.png'), fullPage: true, animations: 'disabled' })
     })
   }
 }

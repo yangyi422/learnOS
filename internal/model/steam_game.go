@@ -9,11 +9,14 @@ type SteamGame struct {
 	Title            string    `json:"title" gorm:"not null"`
 	CoverURL         string    `json:"cover_url"`
 	HeaderURL        string    `json:"header_url"`
-	CustomTitle      string    `json:"custom_title"`
-	CustomCoverURL   string    `json:"custom_cover_url"`
-	AchievementCount int       `json:"achievement_count" gorm:"not null"`
-	UnlockedCount    int       `json:"unlocked_count" gorm:"not null"`
-	SyncedAt         time.Time `json:"synced_at" gorm:"not null"`
+	CustomTitle      string     `json:"custom_title"`
+	CustomCoverURL   string     `json:"custom_cover_url"`
+	Rating           *int       `json:"rating,omitempty"`
+	Notes            string     `json:"notes" gorm:"type:text"`
+	NotesUpdatedAt   *time.Time `json:"notes_updated_at,omitempty"`
+	AchievementCount int        `json:"achievement_count" gorm:"not null"`
+	UnlockedCount    int        `json:"unlocked_count" gorm:"not null"`
+	SyncedAt         time.Time  `json:"synced_at" gorm:"not null"`
 }
 
 type SteamAchievement struct {

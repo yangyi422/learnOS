@@ -182,6 +182,28 @@ func (h *Handler) updateSteamGame(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": game})
 }
 
+func (h *Handler) updateSteamGameReview(c *gin.Context) {
+	user, appID, ok := steamGameTarget(c)
+	if !ok {
+		return
+	}
+	var input struct {
+		Rating *int   `json:"rating"`
+		Notes  string `json:"notes"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 65536)
+	if c.ShouldBindJSON(&input) != nil {
+		steamGameError(c, service.ErrSteamReviewInput)
+		return
+	}
+	game, err := h.steamGames.UpdateReview(c.Request.Context(), user, appID, input.Rating, input.Notes)
+	if err != nil {
+		steamGameError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": game})
+}
+
 func (h *Handler) deleteSteamGame(c *gin.Context) {
 	user, appID, ok := steamGameTarget(c)
 	if !ok {
@@ -222,6 +244,8 @@ func steamGameError(c *gin.Context, err error) {
 		status, code, message, retryable = http.StatusBadRequest, "STEAM_INVALID_INPUT", "请输入 Steam 商店游戏链接或数字 AppID。", false
 	case errors.Is(err, service.ErrSteamMetadataInput):
 		status, code, message, retryable = http.StatusBadRequest, "STEAM_INVALID_METADATA", "请输入 255 字以内的名称，以及有效的 http/https 封面链接（留空恢复默认）。", false
+	case errors.Is(err, service.ErrSteamReviewInput):
+		status, code, message, retryable = http.StatusBadRequest, "STEAM_INVALID_REVIEW", "个人评分需为 1–10 的整数（或留空），随笔不超过 10000 字。", false
 	case errors.Is(err, repository.ErrSteamGameNotFound):
 		status, code, message, retryable = http.StatusNotFound, "STEAM_NOT_FOUND", "找不到这款游戏或成就。", false
 	case errors.Is(err, service.ErrSteamNotConfigured):

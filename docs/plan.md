@@ -1,52 +1,49 @@
-# Steam 游戏成就增强与美化计划
+# Steam 全成就典藏视觉与游戏随笔计划
 
 ## 目标
-修复 Steam 游戏名称非中文（如 `ValveTestApp71340`）与部分游戏无封面问题，并将游戏成就模块升级为「游戏库专属卡片 + 独立成就详情子页」的沉浸式视觉与交互体验。
+1. **100% 达成视觉重塑**：移除游戏卡片、列表行与详情标题旁的中文「全成就」胶囊，改用 **精装典藏画框（香槟金双层细边：外细边 + 封面内嵌金线）+ 无文字几何八角星芒勋章 SVG 微标**，贴合 `design.md` 暖白/深炭纸面系统，拒绝大面积光晕。
+2. **个人评分与游戏随笔**：详情页新增单篇随笔与 `1–10` 分个人评分（置于 Hero 下方、成就列表上方；空态收敛为单行引导条，支持轻量 Markdown 渲染与 `Ctrl/Cmd+S` 保存）；外层游戏库卡片/列表联动显示「`X 分`」微标并支持按个人评分排序。
+3. **全成就详情默认体验**：100% 游戏进入详情页时，默认激活「已解锁」标签而非空白的「未解锁 0」。
 
-## 已确认决策
-1. **名称与封面策略**：同步时自动从 Steam 商店接口拉取中文名与真实封面（竖版封面优先，缺省自动回退横版头图）；支持在详情页手动修改名称与封面 URL 作为兜底（同步时保留自定义覆盖，清空恢复官方值）。
-2. **成就详情承载形态**：新增独立详情子页 `/explore/library/media/games/:appId`（带面包屑、完整页面宽度展示 Hero Banner 与成就列表），替代现有窄弹窗。
-3. **成就数据丰富度**：全量接入成就彩/灰图标（`icon` / `icongray`）、解锁时间（`unlocktime`）与全球达成率（`GetGlobalAchievementPercentagesForApp/v2/`，稀有成就高亮 + 支持按稀有度排序）。
-4. **范围边界**：
-   - 包含：游戏库页专属卡片（封面自适应 + 进度条 + 全成就 100% 徽章 + 顶部汇总统计）、删除已添加游戏、隐藏成就手动点击显示名称。
-   - 不包含：详情页成就关键词搜索、一键同步全部游戏、本地图片上传。
+---
 
-## 改动清单
+## 阶段 1 (后端)
+- [x] **数据模型与迁移**（`internal/model/steam_game.go`、`internal/model/system.go`）：`SteamGame` 新增 `Rating *int`（`json:"rating,omitempty"`，`1..10` 或 `nil`）、`Notes string`（`json:"notes" gorm:"type:text"`）、`NotesUpdatedAt *time.Time`（`json:"notes_updated_at,omitempty"`），`CurrentSchemaVersion` 升至 `42` 触发自动备份与幂等 `AutoMigrate`。
+- [x] **仓储持久化与同步保留**（`internal/repository/steam_game.go`）：
+  - `Save` 的 `OnConflict` 不覆盖 `rating` / `notes` / `notes_updated_at`，并在 `clause.Returning` 中一并返回这三列，确保同步成就后评分与随笔不丢失。
+  - 新增 `UpdateReview(ctx, user, appID, rating, notes, updatedAt)`，清空随笔与评分时正确置空，内容变更时更新 `notes_updated_at`。
+- [x] **服务与 API 路由**（`internal/service/steam_game.go`、`internal/httpapi/steam_game.go`、`internal/httpapi/router.go`）：
+  - 校验 `rating`（允许 `nil` 或 `1..10` 整数）与 `notes`（上限 `10000` 字符，请求体限制 `64KB`）。
+  - 注册 `PUT /api/v1/library/steam-games/:appID/review` 并返回更新后的 `SteamGame`（错误码 `STEAM_INVALID_REVIEW`）。
+- [x] **后端单测**（`internal/database/database_test.go`、`internal/service/steam_game_test.go`、`internal/httpapi/steam_game_test.go`）：覆盖迁移列断言、评分/随笔保存、清空、非法分值拦截及 `Sync` 后保留随笔与评分，`verify-local.ps1`（`go vet` + `go test`）全部通过。
 
-### 1. 数据模型与仓库（Go）
-- `internal/model/steam_game.go`：
-  - `SteamGame` 新增：`CoverURL`、`HeaderURL`、`CustomTitle`、`CustomCoverURL`（可重复 `AutoMigrate` 迁移）。
-  - `SteamAchievement` 新增：`IconURL`、`IconGrayURL`、`UnlockedAt`（`*time.Time` 或 `int64`）、`GlobalPercent`（`*float64`）。
-- `internal/repository/steam_game.go`：
-  - `Save` 保留已有 `CustomTitle` / `CustomCoverURL` 与成就 `Pinned` 状态。
-  - 新增 `UpdateMetadata(ctx, user, appID, customTitle, customCoverURL)` 与 `Delete(ctx, user, appID)`（事务删除游戏及成就）。
+## 阶段 2 (前端)
+- [x] **API 类型与方法**（`web/src/api/steamGames.ts`）：`SteamGame` 补充 `rating`、`notes`、`notes_updated_at`，新增 `updateSteamGameReview(appId, { rating, notes }, signal)`。
+- [x] **典藏画框与几何星芒微标**（`web/src/components/media/SteamPerfectSeal.vue` + 局部 scoped CSS）：
+  - `web/src/views/SteamGamesView.vue`：移除 `.steam-perfect-badge` / `.steam-perfect-pill` 的中文「全成就」，100% 游戏卡片加 `.is-perfect` 香槟金双层细边（外框细金边 + 封面内嵌 1px 微亮金线）与几何八角星芒微标；已评分游戏显示 `X 分` 微标；排序新增「按个人评分」。
+  - `web/src/views/SteamGameDetailView.vue`：Hero 卡片及封面在 `isPerfect` 时应用同款双层香槟金细线与标题旁星芒微标；当 `unlocked_count >= achievement_count` 时初始筛选默认设为 `'unlocked'`。
+- [x] **详情页个人评分与随笔卡**（`web/src/views/SteamGameDetailView.vue`）：
+  - 位于 Hero 下方、成就列表上方；空态显示单行轻量入口「记录个人评分与游玩想法…」，点击展开编辑（`1–10` 分点选胶囊可再次点击取消 + 多行文本框支持 `Ctrl/Cmd+S`）；已填写态展示评分徽标、最后更新时间及经 `DOMPurify` + `marked`（复用 `libraryMarkdown.ts`）净化的轻量 Markdown 正文。
+- [x] **前端静态与单测验证**：新增 `web/src/api/steamGames.test.ts` 并同步更新 `web/e2e/steam-games.spec.ts`，在 `web/` 执行 `npm run typecheck`、`npm run test`、`npm run build:check` 全部通过（且已在改动前保存 `.tmp/steam-before` 基线截图）。
 
-### 2. Steam 同步与 API（Go）
-- `internal/service/steam_game.go`：
-  - 同步时调用 `https://store.steampowered.com/api/appdetails?appids=<id>&l=schinese&cc=CN`（及必要时 `IStoreBrowseService/GetItems/v1`）获取商店中文名、竖版封面和横版 `header_image`；商店请求失败时优雅回退 `GetSchemaForGame` 名称与默认路径，不阻断成就同步。
-  - 从 `GetSchemaForGame/v2/` 保存每个成就的 `icon`、`icongray`；从 `GetPlayerAchievements/v1/` 保存 `unlocktime`。
-  - 调用 `ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/` 填充 `GlobalPercent`（失败时优雅降级为 `nil`）。
-  - 新增 `UpdateMetadata` 与 `Delete` 服务方法（校验 URL 仅允许 `http://` / `https://` 或空字符串）。
-- `internal/httpapi/steam_game.go` & 路由注册：
-  - `PATCH /api/v1/library/steam-games/:appId`：更新自定义名称 / 封面 URL。
-  - `DELETE /api/v1/library/steam-games/:appId`：删除游戏与成就。
-- 单元测试：`internal/service/steam_game_test.go`、`internal/httpapi/steam_game_test.go` 覆盖商店中文名/封面回退、自定义覆盖保留、稀有度降级、编辑与删除接口。
+## 阶段 3 (部署收尾)
+- [x] **浏览器视觉验收**：运行 `e2e/steam-games.spec.ts` 全量 15 项测试全部通过，逐张审阅 `light / dark` × `1440 / 1024 / 390` 渲染截图（并完成 1 轮修正：以局部 `color-mix` 修复深色行内星芒圆章底色、优化 `390px` 手机端随笔头部按钮对齐），确认零水平溢出与对比度合规。
+- [x] **文档同步**：更新 `docs/ROADMAP.md` 中 Steam 游戏成就典藏视觉与个人评分随笔（Schema 42）说明。
+- [x] **本机部署与核验**：重新构建嵌入静态资源与 `bin\learnos.exe`（自动生成迁移前备份 `learnos-20261203-082059.390628800.zip` 并完成 Schema 42 迁移），以 `.data\prod` 启动本机服务，核验 `http://127.0.0.1:8080/health` 返回 `200 {"status":"ok"}` 且线上加载新包 `assets/index-Ci-6Oj9a.js`（含 `SteamGamesView-BTUxTJEa.js` 与 `SteamGameDetailView-DYuCiPWv.js`）。
 
-### 3. 前端 API、路由与视图（Vue 3 + TS）
-- `web/src/api/steamGames.ts`：补充新字段类型及 `updateSteamGame`、`deleteSteamGame`。
-- `web/src/router/`：新增 `/explore/library/media/games/:appId` 指向 `SteamGameDetailView.vue`。
-- `web/src/views/SteamGamesView.vue`：
-  - 顶部增加汇总统计条（游戏数、累计已解锁成就、全成就游戏数）。
-  - 替换为游戏专属卡片（画廊/列表双视图）：优先展示 `custom_cover_url || cover_url || header_url`，横版头图兜底时采用优雅裁切/虚化底衬避免“无封面”灰块；底部含进度条、解锁数与百分比，100% 展示「全成就」金标徽章。
-  - 点击游戏卡片跳转到 `/explore/library/media/games/:appId`，移除原详情弹窗。
-- `web/src/views/SteamGameDetailView.vue`（新建）：
-  - 面包屑：`我的资料库 / 媒体中心 / 游戏 / <游戏名>`。
-  - 顶部沉浸式 Hero：柔和头图氛围底图 + 清晰封面 + 标题 + 进度条与完成率 + 上次同步时间 + 操作按钮（同步成就、编辑名称/封面、删除游戏）。
-  - 筛选（未解锁 / 已解锁 / 全部）与排序（默认 / 按稀有度）。
-  - 成就卡片：左侧 56×56 彩/灰图标（稀有成就 `<10%` 金色微光边框与稀有徽章）、中间名称/描述/解锁时间/全球达成率、右侧置顶按钮；隐藏成就默认遮罩名称，支持单项点击「显示名称」。
-  - 严格遵循 `design.md` 主题 Token，保证 light / dark × 1440 / 390 响应式与键盘焦点。
+---
 
-## 验证与部署
-1. 后端：`go test ./internal/service/... ./internal/httpapi/... ./internal/repository/...`
-2. 前端：`cd web && npm run typecheck && npm run test && npm run build:check`，并使用 Playwright / 真实浏览器复核 `SteamGamesView` 与 `SteamGameDetailView` 在 light / dark × 1440 / 390 下的渲染效果。
-3. 文档与部署：同步更新 `docs/ROADMAP.md`，完成后按本机 Windows 流程重启部署并核实 `/health` 与前端资源版本。
+## 阶段交接记录
+- **2026-12-03（/grill-me 定稿）**：完成需求对齐并生成三阶段极简计划，尚未开始代码修改。等待指令启动 **阶段 1 (后端)**。
+- **2026-12-03（阶段 1 完成）**：
+  - 完成 `SteamGame` 个人评分/随笔字段迁移（Schema `42`）、仓储 `UpdateReview` 与同步 `Returning` 保留机制，以及 `PUT /api/v1/library/steam-games/:appID/review` 接口（请求体 `{ rating: number | null, notes: string }`，返回 `{ data: SteamGame }`）。
+  - 通过 `go vet` 与 `database` / `repository` / `service` / `httpapi` 单元测试。
+  - 下一阶段（阶段 2 前端）可直接对接 `rating?: number`、`notes: string`、`notes_updated_at?: string` 与 `PUT .../review`，并实施精装典藏画框、几何星芒微标与随笔卡片。等待指令启动 **阶段 2 (前端)**。
+- **2026-12-03（阶段 2 完成）**：
+  - 已在修改前采集 `.tmp/steam-before` 基线截图；完成 `SteamPerfectSeal.vue`、`SteamGamesView.vue`、`SteamGameDetailView.vue`、`steamGames.ts`、`steamGames.test.ts` 与 `e2e/steam-games.spec.ts` 全部前端改造。
+  - 通过 `npm --prefix web run typecheck`、`npm --prefix web run test`（25 文件 / 80 用例）与 `npm --prefix web run build:check`。
+  - 下一阶段（阶段 3 部署收尾）将执行 `e2e/steam-games.spec.ts` 全量断言与 `.tmp/steam-after` 截图亲自审阅对比、同步更新 `docs/ROADMAP.md`，并按本机 Windows 流程重启部署（`-DataDir .data\prod`）与核实 `/health` 和线上 JS/CSS 版本。等待指令启动 **阶段 3 (部署收尾)**。
+- **2026-12-03（阶段 3 完成 · 全部收尾）**：
+  - 完成真实浏览器 E2E 全量 15 项测试与深浅多尺寸截图视觉复核（截图留存于 `.tmp/steam-before` 与 `.tmp/steam-after-r1`），修复了深色行内星芒圆章底色及 `390px` 随笔卡片标题行换行细节。
+  - 同步更新 `docs/ROADMAP.md`。
+  - 完成本机 Windows 生产数据（`.data\prod`）打包迁移与服务部署，核验 `/health` 200 OK 及线上资源 `assets/index-Ci-6Oj9a.js` 生效。

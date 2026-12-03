@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -64,6 +65,7 @@ func (r *SteamGameRepository) Save(ctx context.Context, game *model.SteamGame, a
 			},
 			clause.Returning{Columns: []clause.Column{
 				{Name: "id"}, {Name: "custom_title"}, {Name: "custom_cover_url"},
+				{Name: "rating"}, {Name: "notes"}, {Name: "notes_updated_at"},
 			}},
 		).Create(game).Error
 		if err != nil {
@@ -99,6 +101,29 @@ func (r *SteamGameRepository) UpdateMetadata(ctx context.Context, user uint, app
 			Updates(map[string]any{
 				"custom_title":     customTitle,
 				"custom_cover_url": customCoverURL,
+			})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return ErrSteamGameNotFound
+		}
+		var err error
+		game, err = findSteamGame(tx, user, appID)
+		return err
+	})
+	return game, err
+}
+
+func (r *SteamGameRepository) UpdateReview(ctx context.Context, user uint, appID uint32, rating *int, notes string, updatedAt *time.Time) (model.SteamGame, error) {
+	var game model.SteamGame
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&model.SteamGame{}).
+			Where("user_id = ? AND app_id = ?", user, appID).
+			Updates(map[string]any{
+				"rating":           rating,
+				"notes":            notes,
+				"notes_updated_at": updatedAt,
 			})
 		if result.Error != nil {
 			return result.Error

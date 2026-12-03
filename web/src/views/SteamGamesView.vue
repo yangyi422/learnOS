@@ -62,6 +62,7 @@
         <el-select v-model="sort" aria-label="排序">
           <el-option value="synced" label="最近同步" />
           <el-option value="progress" label="按完成度" />
+          <el-option value="rating" label="按个人评分" />
           <el-option value="title" label="按名称" />
         </el-select>
         <div class="steam-toolbar-actions">
@@ -101,7 +102,7 @@
           <li v-for="game in filteredGames" :key="game.app_id">
             <RouterLink
               :to="`/explore/library/media/games/${game.app_id}`"
-              :class="gallery ? 'steam-game-card' : 'steam-game-row'"
+              :class="[gallery ? 'steam-game-card' : 'steam-game-row', { 'is-perfect': isPerfect(game) }]"
             >
               <div
                 :class="[
@@ -134,13 +135,14 @@
                   <span class="steam-game-cover__monogram">{{ monogram(game) }}</span>
                   <span class="steam-game-cover__empty-label">暂无封面</span>
                 </div>
-                <span v-if="gallery && isPerfect(game)" class="steam-perfect-badge">全成就</span>
+                <SteamPerfectSeal v-if="gallery && isPerfect(game)" variant="corner" class="steam-perfect-corner" />
               </div>
 
               <div :class="gallery ? 'steam-game-card__body' : 'steam-game-row__body'">
                 <div class="steam-game-card__head">
                   <strong class="steam-game-card__title" :title="displayTitle(game)">{{ displayTitle(game) }}</strong>
-                  <span v-if="!gallery && isPerfect(game)" class="steam-perfect-pill">全成就</span>
+                  <SteamPerfectSeal v-if="!gallery && isPerfect(game)" variant="inline" />
+                  <span v-if="game.rating != null" class="steam-rating-pill">{{ game.rating }} 分</span>
                 </div>
 
                 <div v-if="game.achievement_count > 0" class="steam-game-card__progress">
@@ -178,6 +180,7 @@ import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import PageHeader from '@/components/PageHeader.vue'
 import PageShell from '@/components/PageShell.vue'
+import SteamPerfectSeal from '@/components/media/SteamPerfectSeal.vue'
 import {
   addSteamGame,
   clearSteamConfiguration,
@@ -196,7 +199,7 @@ const router = useRouter()
 const lifetime = new AbortController()
 const catalog = ref<SteamCatalog | null>(null)
 const gallery = ref(true)
-const sort = ref<'synced' | 'progress' | 'title'>('synced')
+const sort = ref<'synced' | 'progress' | 'rating' | 'title'>('synced')
 const libraryQuery = ref('')
 const librarySearch = ref('')
 const addOpen = ref(false)
@@ -247,6 +250,13 @@ const filteredGames = computed(() => {
       const diff = progressRatio(right) - progressRatio(left)
       if (diff !== 0) return diff
       return right.unlocked_count - left.unlocked_count
+    })
+  } else if (sort.value === 'rating') {
+    list.sort((left, right) => {
+      const lr = left.rating ?? -1
+      const rr = right.rating ?? -1
+      if (rr !== lr) return rr - lr
+      return progressRatio(right) - progressRatio(left)
     })
   }
   return list
@@ -578,28 +588,54 @@ onBeforeUnmount(() => {
   color: var(--color-text-secondary);
 }
 
-.steam-perfect-badge {
+.steam-perfect-corner {
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 2;
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--steep-peach);
-  color: var(--steep-sienna);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  z-index: 3;
 }
-.steam-perfect-pill {
+
+.steam-game-card.is-perfect,
+.steam-game-row.is-perfect {
+  border-color: color-mix(in srgb, var(--color-surface) 42%, #c98c24 58%);
+  box-shadow: inset 0 0 0 1px rgba(212, 162, 68, 0.2), var(--studio-card-shadow);
+}
+@media (hover: hover) {
+  .steam-game-card.is-perfect:hover,
+  .steam-game-row.is-perfect:hover {
+    border-color: color-mix(in srgb, var(--color-surface) 22%, #d69a2e 78%);
+    box-shadow: inset 0 0 0 1px rgba(212, 162, 68, 0.3), var(--studio-card-shadow-hover);
+  }
+}
+
+.steam-game-card.is-perfect .steam-game-cover {
+  border-color: color-mix(in srgb, var(--color-surface) 48%, #c98c24 52%);
+}
+.steam-game-card.is-perfect .steam-game-cover::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(244, 210, 140, 0.56);
+  pointer-events: none;
+  z-index: 2;
+}
+.steam-game-row.is-perfect .steam-game-row__cover {
+  border-color: color-mix(in srgb, var(--color-surface) 42%, #c98c24 58%);
+}
+
+.steam-rating-pill {
   flex: none;
-  padding: 2px 8px;
+  margin-left: auto;
+  padding: 2px 7px;
   border-radius: var(--radius-pill);
-  background: var(--steep-peach);
-  color: var(--steep-sienna);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 
 .steam-game-card__body {
@@ -644,7 +680,7 @@ onBeforeUnmount(() => {
   transition: width 240ms ease;
 }
 .steam-progress-fill.is-perfect {
-  background: #c88a2e;
+  background: linear-gradient(90deg, #b87d1e, #e2af4f);
 }
 .steam-game-card__meta {
   display: flex;

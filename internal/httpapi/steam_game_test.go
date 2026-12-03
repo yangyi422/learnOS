@@ -72,6 +72,7 @@ func TestSteamGameUpdateAndDeleteHandlers(t *testing.T) {
 		c.Next()
 	})
 	router.PATCH("/api/v1/library/steam-games/:appID", handler.updateSteamGame)
+	router.PUT("/api/v1/library/steam-games/:appID/review", handler.updateSteamGameReview)
 	router.DELETE("/api/v1/library/steam-games/:appID", handler.deleteSteamGame)
 
 	// Invalid cover URL returns 400
@@ -90,6 +91,38 @@ func TestSteamGameUpdateAndDeleteHandlers(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"custom_title":"传送门 2"`) {
 		t.Fatalf("unexpected PATCH response: %d %s", rec.Code, rec.Body)
+	}
+
+	// Invalid review rating (out of range or float) returns 400
+	for _, payload := range []string{`{"rating":11,"notes":"hi"}`, `{"rating":8.5,"notes":"hi"}`} {
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodPut, "/api/v1/library/steam-games/620/review", strings.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for payload %s, got %d: %s", payload, rec.Code, rec.Body)
+		}
+	}
+
+	// Valid PUT review saves rating + notes, and preserves custom_title
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/library/steam-games/620/review", strings.NewReader(`{"rating":10,"notes":"神作无疑"}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"rating":10`) ||
+		!strings.Contains(rec.Body.String(), `"notes":"神作无疑"`) ||
+		!strings.Contains(rec.Body.String(), `"custom_title":"传送门 2"`) {
+		t.Fatalf("unexpected PUT review response: %d %s", rec.Code, rec.Body)
+	}
+
+	// Clearing review resets rating and notes
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/library/steam-games/620/review", strings.NewReader(`{"rating":null,"notes":""}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `"rating":`) || !strings.Contains(rec.Body.String(), `"notes":""`) {
+		t.Fatalf("unexpected clear review response: %d %s", rec.Code, rec.Body)
 	}
 
 	// DELETE removes game

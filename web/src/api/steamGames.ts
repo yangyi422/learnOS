@@ -7,6 +7,9 @@ export interface SteamGame {
   header_url?: string
   custom_title?: string
   custom_cover_url?: string
+  rating?: number | null
+  notes?: string
+  notes_updated_at?: string | null
   achievement_count: number
   unlocked_count: number
   synced_at: string
@@ -116,6 +119,16 @@ export async function updateSteamGame(
 ) {
   return (await request<{ data: SteamGame }>(`${root}/${appId}`, {
     method: 'PATCH', body: JSON.stringify(payload), signal,
+  })).data
+}
+
+export async function updateSteamGameReview(
+  appId: number,
+  payload: { rating: number | null; notes: string },
+  signal: AbortSignal,
+) {
+  return (await request<{ data: SteamGame }>(`${root}/${appId}/review`, {
+    method: 'PUT', body: JSON.stringify(payload), signal,
   })).data
 }
 

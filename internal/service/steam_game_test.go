@@ -205,6 +205,33 @@ func TestSteamGameStoreFallbackAndMetadataLifecycle(t *testing.T) {
 		t.Fatalf("clearing custom metadata failed: %+v, %v", cleared, err)
 	}
 
+	// Review validation, persistence across Sync, and clearing.
+	for _, badRating := range []int{0, -1, 11} {
+		r := badRating
+		if _, err := svc.UpdateReview(ctx, 1, 71340, &r, "ok"); !errors.Is(err, ErrSteamReviewInput) {
+			t.Fatalf("expected ErrSteamReviewInput for rating %d, got %v", badRating, err)
+		}
+	}
+	if _, err := svc.UpdateReview(ctx, 1, 71340, nil, strings.Repeat("字", 10001)); !errors.Is(err, ErrSteamReviewInput) {
+		t.Fatalf("expected ErrSteamReviewInput for overlong notes, got %v", err)
+	}
+	nine := 9
+	reviewed, err := svc.UpdateReview(ctx, 1, 71340, &nine, "  # 全成就纪念\r\n手感爽快！  ")
+	if err != nil || reviewed.Rating == nil || *reviewed.Rating != 9 || reviewed.Notes != "# 全成就纪念\n手感爽快！" || reviewed.NotesUpdatedAt == nil {
+		t.Fatalf("unexpected saved review: %+v, %v", reviewed, err)
+	}
+	if _, err := svc.UpdateReview(ctx, 2, 71340, &nine, "other"); !errors.Is(err, repository.ErrSteamGameNotFound) {
+		t.Fatalf("review update must be scoped to owner: %v", err)
+	}
+	resynced, err := svc.Sync(ctx, 1, 71340)
+	if err != nil || resynced.Rating == nil || *resynced.Rating != 9 || resynced.Notes != "# 全成就纪念\n手感爽快！" || resynced.NotesUpdatedAt == nil {
+		t.Fatalf("sync lost personal review: %+v, %v", resynced, err)
+	}
+	clearedReview, err := svc.UpdateReview(ctx, 1, 71340, nil, "   ")
+	if err != nil || clearedReview.Rating != nil || clearedReview.Notes != "" || clearedReview.NotesUpdatedAt != nil {
+		t.Fatalf("clearing review failed: %+v, %v", clearedReview, err)
+	}
+
 	// Delete is scoped to owner and removes game + achievements.
 	if err := svc.Delete(ctx, 2, 71340); !errors.Is(err, repository.ErrSteamGameNotFound) {
 		t.Fatalf("delete must be scoped to owner: %v", err)
