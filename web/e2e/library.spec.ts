@@ -144,6 +144,8 @@ test("私人书库上传重试、编辑、搜索、下载与回收恢复", async
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   const bookButton = page.getByRole("button", { name: /更新后的书名/ });
   await expect(bookButton).toContainText("在读");
+  await page.getByRole("button", { name: "列表", exact: true }).click();
+  await expect(page.getByRole("list", { name: "书籍" }).locator(".media-list__row")).toHaveCount(1);
   const status = page.getByRole("combobox", { name: "筛选阅读状态" });
   await status.press("Enter");
   await page.getByRole("option", { name: "已读", exact: true }).click();
@@ -202,6 +204,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto(shelfRoute);
       const book = page.getByRole("button", { name: /城市地图与自然观察/ });
       await expect(book).toBeVisible();
+      await expect(page.getByRole("list", { name: "书籍" }).locator(".media-card")).toHaveCount(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: info.outputPath("shelf.png"), fullPage: true, animations: "disabled" });
       await book.focus();

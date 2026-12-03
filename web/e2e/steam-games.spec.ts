@@ -20,7 +20,8 @@ const sample: SteamGameDetail = {
 
 async function steamFixture(page: Page, { configured = true, imported = true, fromEnvironment = false } = {}) {
   let game = imported ? structuredClone(sample) : undefined
-  const state = { failSync: false, payloads: [] as unknown[] }
+  const state = { failSync: false, detailReads: 0, payloads: [] as unknown[] }
+  await page.route('https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/**', route => route.fulfill({ status: 404 }))
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -44,7 +45,10 @@ async function steamFixture(page: Page, { configured = true, imported = true, fr
       game = structuredClone(sample)
       return ok(game)
     }
-    if (game && path === `${endpoint}/123`) return ok(game)
+    if (game && path === `${endpoint}/123`) {
+      state.detailReads++
+      return ok(game)
+    }
     if (game && path === `${endpoint}/123/pin`) {
       const input = request.postDataJSON()
       state.payloads.push(input)
@@ -139,7 +143,34 @@ test('添加游戏、置顶、同步进度并在失败后保留快照', async ({
   await expect(list.getByText('遥远航迹')).toBeVisible()
   await expect(list.getByText('首次着陆')).toBeVisible()
   await page.reload()
+  await page.getByRole('button', { name: /星图档案：外环探索/ }).click()
   await expect(page.getByText('还差 2 项')).toBeVisible()
+})
+
+test('已添加的游戏可搜索和切换列表，打开条目后才读取成就', async ({ page }) => {
+  const state = await steamFixture(page)
+  await page.goto(gamePath)
+  const gallery = page.getByRole('list', { name: '我的游戏' })
+  await expect(gallery.locator('.media-card')).toHaveCount(1)
+  await expect(gallery.getByText('无封面', { exact: true })).toBeVisible()
+  expect(state.detailReads).toBe(0)
+  const search = page.getByRole('textbox', { name: '搜索已添加的游戏' })
+  await search.fill('没有这个游戏')
+  await search.press('Enter')
+  await expect(page.getByText('没有符合条件的游戏')).toBeVisible()
+  await search.fill('深空')
+  await search.press('Enter')
+  await page.getByRole('button', { name: '列表', exact: true }).click()
+  const game = gallery.locator('.media-list__row')
+  await expect(game).toHaveCount(1)
+  await game.click()
+  await expect(page.getByRole('dialog').getByText('还差 3 项')).toBeVisible()
+  expect(state.detailReads).toBe(1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(game).toBeFocused()
+  await page.getByRole('button', { name: '添加游戏', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: '添加 Steam 游戏' })).toBeVisible()
 })
 
 for (const theme of ['light', 'dark'] as const) {
@@ -152,12 +183,19 @@ for (const theme of ['light', 'dark'] as const) {
       await steamFixture(page)
       await page.goto(gamePath)
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-      await expect(page.getByText('还差 3 项')).toBeVisible()
-      await expect(page.getByRole('button', { name: '未解锁', exact: true })).toHaveAttribute('aria-pressed', 'true')
-      await expect(page.getByRole('button', { name: '搜索游戏' })).toBeDisabled()
+      const card = page.getByRole('list', { name: '我的游戏' }).locator('.media-card')
+      await expect(card).toContainText('1 / 4 已解锁')
+      await expect(card.getByText('无封面')).toBeVisible()
+      await expect(page.getByRole('dialog')).toBeHidden()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await page.evaluate(() => document.fonts.ready)
       await page.screenshot({ path: info.outputPath('steam-games.png'), fullPage: true, animations: 'disabled' })
+      await card.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('dialog').getByText('还差 3 项')).toBeVisible()
+      await expect(page.getByRole('button', { name: '未解锁', exact: true })).toHaveAttribute('aria-pressed', 'true')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.screenshot({ path: info.outputPath('achievements.png'), animations: 'disabled' })
     })
   }
 }

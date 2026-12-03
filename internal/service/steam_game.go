@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -20,9 +21,17 @@ var (
 	ErrSteamNotConfigured = errors.New("Steam credentials not configured")
 	ErrSteamSyncBusy      = errors.New("Steam sync already in progress")
 	ErrSteamRemote        = errors.New("Steam service unavailable")
+	ErrSteamTimeout       = errors.New("Steam request timed out")
+	ErrSteamRateLimited   = errors.New("Steam rate limited the request")
 	ErrSteamKey           = errors.New("Steam rejected the API key")
 	ErrSteamSchema        = errors.New("Steam game schema unavailable")
 	ErrSteamProgress      = errors.New("Steam player progress unavailable")
+)
+
+const (
+	steamSyncTimeout   = 30 * time.Second
+	steamRetryDelay    = time.Second
+	steamMaxRetryDelay = 3 * time.Second
 )
 
 type SteamGameDetail struct {
@@ -126,6 +135,8 @@ func (s *SteamGameService) sync(ctx context.Context, user uint, appID uint32) (S
 		return SteamGameDetail{}, ErrSteamNotConfigured
 	}
 
+	remoteCtx, cancelRemote := context.WithTimeout(ctx, steamSyncTimeout)
+	defer cancelRemote()
 	params := url.Values{"appid": {strconv.FormatUint(uint64(appID), 10)}, "l": {"schinese"}}
 	var schema struct {
 		Game struct {
@@ -140,7 +151,7 @@ func (s *SteamGameService) sync(ctx context.Context, user uint, appID uint32) (S
 			} `json:"availableGameStats"`
 		} `json:"game"`
 	}
-	if err := s.get(ctx, "GetSchemaForGame/v2/", params, credentials.APIKey, &schema, ErrSteamSchema); err != nil {
+	if err := s.get(remoteCtx, "GetSchemaForGame/v2/", params, credentials.APIKey, &schema, ErrSteamSchema); err != nil {
 		return SteamGameDetail{}, err
 	}
 	title := strings.TrimSpace(schema.Game.Name)
@@ -176,7 +187,7 @@ func (s *SteamGameService) sync(ctx context.Context, user uint, appID uint32) (S
 				} `json:"achievements"`
 			} `json:"playerstats"`
 		}
-		if err := s.get(ctx, "GetPlayerAchievements/v1/", params, credentials.APIKey, &progress, ErrSteamProgress); err != nil {
+		if err := s.get(remoteCtx, "GetPlayerAchievements/v1/", params, credentials.APIKey, &progress, ErrSteamProgress); err != nil {
 			return SteamGameDetail{}, err
 		}
 		if !progress.Stats.Success || progress.Stats.Achievements == nil {
@@ -212,26 +223,88 @@ func (s *SteamGameService) get(ctx context.Context, path string, params url.Valu
 		return ErrSteamRemote
 	}
 	req.Header.Set("x-webapi-key", apiKey)
+
+	delay, err := s.fetchSteam(req, result, unavailable)
+	if delay <= 0 || delay > steamMaxRetryDelay || ctx.Err() != nil {
+		return err
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return err
+	case <-timer.C:
+		if ctx.Err() != nil {
+			return err
+		}
+		_, err = s.fetchSteam(req, result, unavailable)
+		return err
+	}
+}
+
+// A positive delay permits one retry. Keeping retries at the read boundary
+// avoids repeating a successful schema request or any database write.
+func (s *SteamGameService) fetchSteam(req *http.Request, result any, unavailable error) (time.Duration, error) {
 	res, err := s.client.Do(req)
 	if err != nil {
-		return ErrSteamRemote
+		return steamReadFailure(err)
 	}
 	defer res.Body.Close()
-	switch {
-	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
+	switch res.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden:
 		if unavailable == ErrSteamProgress {
-			return ErrSteamProgress
+			return 0, ErrSteamProgress
 		}
-		return ErrSteamKey
-	case res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusNotFound:
-		return unavailable
-	case res.StatusCode != http.StatusOK:
-		return ErrSteamRemote
+		return 0, ErrSteamKey
+	case http.StatusBadRequest, http.StatusNotFound:
+		return 0, unavailable
+	case http.StatusTooManyRequests:
+		return steamRetryAfter(res.Header.Get("Retry-After"), time.Now()), ErrSteamRateLimited
+	case http.StatusGatewayTimeout:
+		return steamRetryAfter(res.Header.Get("Retry-After"), time.Now()), ErrSteamTimeout
+	case http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable:
+		return steamRetryAfter(res.Header.Get("Retry-After"), time.Now()), ErrSteamRemote
+	case http.StatusOK:
+	default:
+		return 0, ErrSteamRemote
 	}
 	const maxSize = 8 << 20
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxSize+1))
-	if err != nil || len(body) > maxSize || json.Unmarshal(body, result) != nil {
-		return ErrSteamRemote
+	if err != nil {
+		return steamReadFailure(err)
 	}
-	return nil
+	if len(body) > maxSize || json.Unmarshal(body, result) != nil {
+		return 0, ErrSteamRemote
+	}
+	return 0, nil
+}
+
+func steamReadFailure(err error) (time.Duration, error) {
+	var networkErr net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &networkErr) && networkErr.Timeout()) {
+		return steamRetryDelay, ErrSteamTimeout
+	}
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
+		return 0, ErrSteamRemote
+	}
+	var operationErr *net.OpError
+	if errors.As(err, &operationErr) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return steamRetryDelay, ErrSteamRemote
+	}
+	return 0, ErrSteamRemote
+}
+
+func steamRetryAfter(value string, now time.Time) time.Duration {
+	value = strings.TrimSpace(value)
+	if seconds, err := strconv.ParseUint(value, 10, 64); err == nil {
+		if seconds > uint64(steamMaxRetryDelay/time.Second) {
+			return steamMaxRetryDelay + time.Second
+		}
+		return max(steamRetryDelay, time.Duration(seconds)*time.Second)
+	}
+	if until, err := http.ParseTime(value); err == nil {
+		return max(steamRetryDelay, until.Sub(now))
+	}
+	return steamRetryDelay
 }

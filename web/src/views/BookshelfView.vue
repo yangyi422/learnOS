@@ -1,6 +1,6 @@
 <template>
-  <PageShell variant="standard" class="bookshelf">
-    <PageHeader title="电子书" description="上传并管理自己的 EPUB 和 PDF 电子书，记录阅读状态并支持 OPDS 阅读器访问。">
+  <PageShell variant="standard" class="media-page bookshelf">
+    <PageHeader title="电子书" :description="subtitle">
       <template #breadcrumbs>
         <nav class="library-breadcrumb" aria-label="当前位置">
           <RouterLink to="/explore/library">我的资料库</RouterLink><span>/</span>
@@ -15,23 +15,27 @@
       </template>
     </PageHeader>
 
-    <div class="shelf-toolbar">
-      <div class="media-view-toggle" role="group" aria-label="书库视图">
-        <button type="button" :aria-pressed="view === 'shelf'" @click="switchView('shelf')">书架</button>
-        <button type="button" :aria-pressed="view === 'trash'" @click="switchView('trash')">回收站</button>
-      </div>
-      <form class="shelf-filters" @submit.prevent="applySearch">
-        <el-input v-model="keyword" aria-label="搜索书名或作者" placeholder="搜索书名或作者" :maxlength="200" clearable @clear="clearSearch" />
-        <el-select v-model="status" aria-label="筛选阅读状态" :empty-values="[null, undefined]" @change="load(1)">
-          <el-option label="全部状态" value="" />
-          <el-option v-for="(label, value) in readingStatuses" :key="value" :label="label" :value="value" />
-        </el-select>
+    <form class="media-toolbar" @submit.prevent="applySearch">
+      <el-input v-model="keyword" aria-label="搜索书名或作者" placeholder="搜索书名或作者" :maxlength="200" clearable @clear="clearSearch" />
+      <el-select v-model="status" aria-label="筛选阅读状态" :empty-values="[null, undefined]" @change="load(1)">
+        <el-option label="全部状态" value="" />
+        <el-option v-for="(label, value) in readingStatuses" :key="value" :label="label" :value="value" />
+      </el-select>
+      <div class="shelf-toolbar-actions">
+        <div class="media-view-toggle" role="group" aria-label="视图">
+          <button type="button" :aria-pressed="gallery" @click="gallery = true">画廊</button>
+          <button type="button" :aria-pressed="!gallery" @click="gallery = false">列表</button>
+        </div>
         <el-button native-type="submit">搜索</el-button>
-      </form>
-    </div>
+        <div class="media-view-toggle shelf-scope" role="group" aria-label="书库位置">
+          <button type="button" :aria-pressed="view === 'shelf'" @click="switchView('shelf')">书架</button>
+          <button type="button" :aria-pressed="view === 'trash'" @click="switchView('trash')">回收站</button>
+        </div>
+      </div>
+    </form>
 
     <el-alert v-if="actionError" :title="actionError" type="error" @close="actionError = ''" />
-    <section class="shelf-results" :aria-busy="loading" aria-label="书籍">
+    <section class="media-results" :aria-busy="loading">
       <p v-if="loading" class="shelf-muted" role="status">正在读取书库…</p>
       <div v-else-if="listError" class="shelf-error">
         <el-alert :title="listError" type="error" :closable="false" />
@@ -39,22 +43,7 @@
       </div>
       <el-empty v-else-if="!books.length" :description="emptyText" />
       <template v-else>
-        <p class="shelf-muted" role="status">共 {{ total }} 本</p>
-        <ul class="shelf-grid">
-          <li v-for="book in books" :key="book.id">
-            <button type="button" class="shelf-book" @click="openBook(book)">
-              <span class="shelf-cover" aria-hidden="true">
-                <span>{{ book.format.toUpperCase() }}</span>
-                <img v-if="book.cover_mime && view === 'shelf'" :src="shelfCoverURL(book.id)" alt="" loading="lazy" @error="hideCover" />
-              </span>
-              <span class="shelf-book-text">
-                <strong>{{ book.title }}</strong>
-                <span v-if="book.authors" class="shelf-authors">{{ book.authors }}</span>
-                <span class="shelf-status">{{ readingStatuses[book.reading_status] }}</span>
-              </span>
-            </button>
-          </li>
-        </ul>
+        <MediaCatalogItems :items="catalogItems" :gallery="gallery" label="书籍" @open="openBook" />
         <el-pagination
           v-if="total > pageSize"
           layout="prev, pager, next" :current-page="currentPage"
@@ -99,6 +88,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import MediaCatalogItems from '@/components/MediaCatalogItems.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageShell from '@/components/PageShell.vue'
 import {
@@ -112,6 +102,7 @@ const books = ref<ShelfBook[]>([])
 const selected = ref<ShelfBook | null>(null)
 const draft = ref<ShelfEdit | null>(null)
 const view = ref<'shelf' | 'trash'>('shelf')
+const gallery = ref(true)
 const keyword = ref('')
 const status = ref<ReadingStatus | ''>('')
 const currentPage = ref(1)
@@ -125,6 +116,19 @@ const listError = ref('')
 const actionError = ref('')
 const editError = ref('')
 let listRequest: AbortController | undefined
+
+const subtitle = computed(() => {
+  const collection = view.value === 'trash' ? '回收站' : 'EPUB / PDF'
+  return loading.value || listError.value ? collection : `${collection} · 共 ${total.value} 本`
+})
+const catalogItems = computed(() => books.value.map(book => ({
+  id: book.id,
+  title: book.title,
+  cover: book.cover_mime && view.value === 'shelf' ? shelfCoverURL(book.id) : undefined,
+  coverLabel: book.format.toUpperCase(),
+  meta: book.authors,
+  status: readingStatuses[book.reading_status],
+})))
 
 const emptyText = computed(() => {
   if (search.value || status.value) return '没有符合条件的书籍'
@@ -202,7 +206,9 @@ async function onPickFile(event: Event) {
   }
 }
 
-function openBook(book: ShelfBook) {
+function openBook(id: number) {
+  const book = books.value.find(item => item.id === id)
+  if (!book) return
   selected.value = book
   draft.value = {
     title: book.title, authors: book.authors, reading_status: book.reading_status, version: book.version,
@@ -253,10 +259,6 @@ async function moveBook(action: 'trash' | 'restore' | 'purge') {
   await updateBook(() => changeShelfBook(book, action), labels[action])
 }
 
-function hideCover(event: Event) {
-  (event.target as HTMLImageElement).hidden = true
-}
-
 function message(error: unknown) {
   return error instanceof Error ? error.message : '书库操作失败，请重试。'
 }
@@ -270,70 +272,16 @@ onBeforeUnmount(() => listRequest?.abort())
 </script>
 
 <style scoped>
-.shelf-toolbar,
-.shelf-filters,
+.shelf-toolbar-actions,
 .shelf-dialog-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-3);
 }
-.shelf-toolbar { justify-content: space-between; margin-bottom: var(--space-4); }
-.shelf-filters { flex: 1 1 400px; justify-content: flex-end; }
-.shelf-filters .el-input { width: min(230px, 100%); }
-.shelf-filters .el-select { width: 132px; }
-.shelf-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin: 0 0 var(--space-5);
-  padding: 0;
-  list-style: none;
-}
-.shelf-book {
-  width: 100%;
-  min-height: 112px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3);
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-surface);
-  box-shadow: var(--studio-card-shadow);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.shelf-book:hover { border-color: var(--control-border-hover); box-shadow: var(--studio-card-shadow-hover); }
-.shelf-book:focus-visible { outline: 2px solid var(--color-link); outline-offset: 3px; }
-.shelf-cover {
-  display: grid;
-  place-items: center;
-  position: relative;
-  overflow: hidden;
-  flex: 0 0 60px;
-  aspect-ratio: 3 / 4;
-  border-radius: 6px;
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-}
-.shelf-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--color-surface-subtle); }
-.shelf-book-text { min-width: 0; display: grid; justify-items: start; gap: var(--space-1); }
-.shelf-book-text strong,
-.shelf-authors { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.shelf-muted,
-.shelf-authors { color: var(--color-text-secondary); font-size: var(--font-small, 13px); }
-.shelf-status {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
+.shelf-toolbar-actions { flex-basis: 100%; }
+.shelf-scope { margin-inline-start: auto; }
+.shelf-muted { color: var(--color-text-secondary); font-size: var(--font-meta); }
 .shelf-edit,
 .shelf-error { display: grid; justify-items: start; gap: var(--space-2); }
 .shelf-edit { margin-top: var(--space-3); }
@@ -346,8 +294,7 @@ onBeforeUnmount(() => listRequest?.abort())
 .shelf-description { max-height: 8rem; overflow: auto; white-space: pre-wrap; }
 :deep(.el-dialog__title) { overflow-wrap: anywhere; }
 @media (max-width: 700px) {
-  .shelf-grid { grid-template-columns: minmax(0, 1fr); }
-  .shelf-filters { justify-content: flex-start; }
-  .shelf-filters .el-input { width: 100%; }
+  .shelf-toolbar-actions .el-button, .shelf-toolbar-actions .media-view-toggle button { min-height: 44px; }
+  .shelf-scope { margin-inline-start: 0; }
 }
 </style>

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -42,6 +44,7 @@ func TestSteamGameSyncPreservesPinsAndLastSuccessfulSnapshot(t *testing.T) {
 	progress := `{"playerstats":{"success":true,"achievements":[{"apiname":"first","achieved":1}]}}`
 	const schema = `{"game":{"gameName":"测试游戏","availableGameStats":{"achievements":[{"name":"first","displayName":"First"},{"name":"next","displayName":"Next","hidden":1}]}}}`
 	requests := 0
+	retryProgress := false
 	svc.client.Transport = steamTestTransport(func(req *http.Request) (*http.Response, error) {
 		requests++
 		if req.URL.Scheme != "https" || req.URL.Host != "api.steampowered.com" || req.Method != http.MethodGet ||
@@ -57,6 +60,10 @@ func TestSteamGameSyncPreservesPinsAndLastSuccessfulSnapshot(t *testing.T) {
 		case "/ISteamUserStats/GetPlayerAchievements/v1/":
 			if req.URL.Query().Get("steamid") != steamID {
 				t.Fatal("missing SteamID64")
+			}
+			if retryProgress {
+				retryProgress = false
+				return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody}, nil
 			}
 			body = progress
 		default:
@@ -80,9 +87,14 @@ func TestSteamGameSyncPreservesPinsAndLastSuccessfulSnapshot(t *testing.T) {
 		t.Fatalf("pin must be scoped to the authenticated owner: %v", err)
 	}
 	progress = `{"playerstats":{"success":true,"achievements":[{"apiname":"first","achieved":1},{"apiname":"next","achieved":1}]}}`
+	retryProgress = true
+	beforeSync := requests
 	game, err = svc.Sync(ctx, 1, game.AppID)
 	if err != nil || game.UnlockedCount != 2 || len(game.Achievements) != 2 || !game.Achievements[1].Pinned {
 		t.Fatalf("sync failed to update progress and retain pins: %+v, %v", game, err)
+	}
+	if requests-beforeSync != 3 {
+		t.Fatalf("expected one schema read and one retry of the progress request, got %d requests", requests-beforeSync)
 	}
 	progress = `{"playerstats":{"success":true,"achievements":[{"apiname":"next"}]}}`
 	if _, err := svc.Sync(ctx, 1, game.AppID); !errors.Is(err, ErrSteamProgress) {
@@ -95,6 +107,75 @@ func TestSteamGameSyncPreservesPinsAndLastSuccessfulSnapshot(t *testing.T) {
 	encoded, err := json.Marshal(stored)
 	if err != nil || strings.Contains(string(encoded), apiKey) || strings.Contains(string(encoded), steamID) {
 		t.Fatalf("game details must not serialize credentials: %v", err)
+	}
+}
+
+func TestSteamGameRequestRetryPolicy(t *testing.T) {
+	tests := []struct {
+		name       string
+		status     int
+		retryAfter string
+		firstErr   error
+		nextStatus int
+		cancel     bool
+		want       error
+		calls      int
+	}{
+		{name: "timeout then succeeds", firstErr: context.DeadlineExceeded, nextStatus: http.StatusOK, calls: 2},
+		{name: "rate limit then succeeds", status: http.StatusTooManyRequests, retryAfter: "1", nextStatus: http.StatusOK, calls: 2},
+		{name: "persistent outage stops after retry", status: http.StatusServiceUnavailable, nextStatus: http.StatusServiceUnavailable, want: ErrSteamRemote, calls: 2},
+		{name: "long rate limit stops without retry", status: http.StatusTooManyRequests, retryAfter: "60", want: ErrSteamRateLimited, calls: 1},
+		{name: "permission denial is not retried", status: http.StatusForbidden, want: ErrSteamProgress, calls: 1},
+		{name: "missing application is not retried", status: http.StatusNotFound, want: ErrSteamProgress, calls: 1},
+		{name: "canceled sync is not retried", status: http.StatusServiceUnavailable, cancel: true, want: ErrSteamRemote, calls: 1},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			calls := 0
+			svc := NewSteamGameService(nil, nil, "", "")
+			svc.client.Transport = steamTestTransport(func(req *http.Request) (*http.Response, error) {
+				calls++
+				if test.cancel {
+					cancel()
+				}
+				if calls == 1 {
+					if test.firstErr != nil {
+						return nil, test.firstErr
+					}
+					return &http.Response{
+						StatusCode: test.status, Header: http.Header{"Retry-After": {test.retryAfter}}, Body: http.NoBody,
+					}, nil
+				}
+				if calls > test.calls {
+					t.Fatalf("unexpected retry %d", calls)
+				}
+				return &http.Response{
+					StatusCode: test.nextStatus, Body: io.NopCloser(strings.NewReader(`{"result":"ok"}`)),
+				}, nil
+			})
+
+			var decoded map[string]string
+			err := svc.get(ctx, "GetPlayerAchievements/v1/", url.Values{}, "test-key", &decoded, ErrSteamProgress)
+			if !errors.Is(err, test.want) || calls != test.calls {
+				t.Fatalf("err=%v, calls=%d; want err=%v, calls=%d", err, calls, test.want, test.calls)
+			}
+			if test.want == nil && decoded["result"] != "ok" {
+				t.Fatalf("did not decode the successful response: %v", decoded)
+			}
+		})
+	}
+}
+
+func TestSteamGameRetryAfterAcceptsHTTPDate(t *testing.T) {
+	now := time.Date(2026, time.December, 3, 8, 0, 0, 0, time.UTC)
+	if delay := steamRetryAfter(now.Add(2*time.Second).Format(http.TimeFormat), now); delay != 2*time.Second {
+		t.Fatalf("expected the HTTP-date delay, got %s", delay)
+	}
+	if delay := steamRetryAfter(now.Add(10*time.Second).Format(http.TimeFormat), now); delay <= steamMaxRetryDelay {
+		t.Fatalf("the upstream wait must not be shortened to the retry threshold: %s", delay)
 	}
 }
 

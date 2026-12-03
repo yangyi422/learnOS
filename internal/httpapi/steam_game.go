@@ -206,6 +206,10 @@ func steamGameError(c *gin.Context, err error) {
 		status, code, message, retryable = http.StatusBadGateway, "STEAM_SCHEMA_UNAVAILABLE", "Steam 未返回游戏资料，请确认链接或 AppID。", false
 	case errors.Is(err, service.ErrSteamProgress):
 		status, code, message = http.StatusBadGateway, "STEAM_PROGRESS_UNAVAILABLE", "Steam 未返回解锁进度，请检查 SteamID64、游戏详情的隐私设置，以及游戏是否已在该账号上游玩。"
+	case errors.Is(err, service.ErrSteamRateLimited):
+		status, code, message = http.StatusTooManyRequests, "STEAM_RATE_LIMITED", "Steam 暂时限制了请求频率，请稍后再同步。"
+	case errors.Is(err, service.ErrSteamTimeout):
+		status, code, message = http.StatusGatewayTimeout, "STEAM_TIMEOUT", "连接 Steam 超时，请稍后再同步。"
 	case errors.Is(err, service.ErrSteamRemote):
 		status, code, message = http.StatusBadGateway, "STEAM_REMOTE_ERROR", "Steam 暂时无法读取，请稍后重试。"
 	}
