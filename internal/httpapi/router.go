@@ -99,6 +99,17 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 			api.GET("/library/media/series/:externalID", handler.mediaSeries)
 			api.GET("/library/media/series/:externalID/episodes", handler.mediaEpisodes)
 		}
+		if handler.steamGames != nil {
+			games := api.Group("/library/steam-games", middleware.RequireAdmin())
+			games.GET("", handler.listSteamGames)
+			games.POST("", handler.addSteamGame)
+			games.POST("/search", handler.searchSteamGames)
+			games.PUT("/configuration", handler.configureSteamGames)
+			games.DELETE("/configuration", handler.clearSteamConfiguration)
+			games.GET("/:appID", handler.getSteamGame)
+			games.POST("/:appID/sync", handler.syncSteamGame)
+			games.PATCH("/:appID/pin", handler.pinSteamAchievement)
+		}
 		api.POST("/auth/logout", handler.Logout)
 		// Scoped credentials: minted and revoked only from an authenticated
 		// session, so the browser stays the root of trust.

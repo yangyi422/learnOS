@@ -1,6 +1,6 @@
 <template>
   <PageShell class="media-page" variant="standard">
-    <PageHeader title="媒体中心" description="统一管理电子书、电影、电视剧与后续游戏内容">
+    <PageHeader title="媒体中心" description="统一管理电子书、电影、电视剧和游戏成就">
       <template #breadcrumbs><nav class="library-breadcrumb">
         <RouterLink to="/explore/library">我的资料库</RouterLink><span>/</span><span>媒体中心</span>
       </nav></template>
@@ -12,7 +12,6 @@
         :key="entry.kind"
         :to="entry.route"
         class="media-entry-card"
-        :class="{ 'is-reserved': entry.reserved }"
       >
         <div class="media-entry-preview" :class="{ 'is-empty': !entry.covers.length }">
           <div v-if="entry.covers.length" class="media-entry-mosaic">
@@ -29,16 +28,16 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path :d="entry.icon" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
             </svg>
-            <em>{{ entry.reserved ? "待接入" : "暂无封面" }}</em>
+            <em v-if="entry.kind !== 'game'">暂无封面</em>
           </span>
         </div>
         <div class="media-entry-body">
           <div class="media-entry-title">
             <h2>{{ entry.label }}</h2>
-            <span class="media-entry-status" :class="{ 'is-reserved': entry.reserved }">{{ entry.status }}</span>
+            <span class="media-entry-status">{{ entry.status }}</span>
           </div>
           <p class="media-entry-source">{{ entry.source }}</p>
-          <p v-if="!entry.reserved" class="media-entry-count">{{ entry.count }}</p>
+          <p v-if="entry.kind !== 'game'" class="media-entry-count">{{ entry.count }}</p>
         </div>
       </RouterLink>
     </div>
@@ -74,9 +73,9 @@ let shelfRequest: AbortController | undefined;
 const entries = computed(() =>
   mediaKindBadges.map(badge => {
     const kind = badge.value as MediaCategoryKind;
-    const reserved = kind === "game";
+    const isGame = kind === "game";
     const isBook = kind === "book";
-    const covers = reserved
+    const covers = isGame
       ? []
       : isBook
         ? (shelfOverview.value
@@ -87,7 +86,7 @@ const entries = computed(() =>
             .filter((id): id is string => Boolean(id))
             .slice(0, 6)
             .map(id => mediaCoverURL(id));
-    const count = reserved
+    const count = isGame
       ? undefined
       : isBook
         ? shelfOverview.value?.total
@@ -99,7 +98,6 @@ const entries = computed(() =>
       icon: ICONS[kind],
       source: mediaSources[kind],
       status: mediaStatusLabel(kind),
-      reserved,
       covers,
       count: `${mediaCountLabel(count)} 件`,
     };

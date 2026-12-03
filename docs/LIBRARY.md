@@ -155,3 +155,11 @@ API 共用 LearnOS 登录会话和 `/api/v1/library/bookshelf`。GET 列表支�
 2026-12-01 验收：Go 配置、书库和凭证专项、`go vet`、前端类型检查、79 项单元测试及隔离构建通过。用隔离的生产配置完成真实 HTTP 登录、上传、OPDS 导航、搜索、下载原文件和撤销验证。首页视觉与材质回归 13 项通过。
 
 本机 `127.0.0.1:8080` 已部署，服务健康、Schema 39 和 OPDS 的匿名 401 认证响应已核实。实际首页 JS/CSS 为 `index-Bj3K_V3-.js` 和 `index-Bs4Lt7kl.css`，响应哈希与构建相同。部署版 8 项 Chrome 复核通过，设置页使用合成账号和令牌，固定时间并启用 Reduced Motion，核查深浅主题和 1440/390px 布局。截图位于 `.tmp/opds-before` 和 `.tmp/opds-served-after`。
+
+## Steam 游戏成就
+
+管理员通过本机地址或 HTTPS 打开「我的资料库 → 媒体中心 → 游戏」，填写 17 位 SteamID64 和个人 Steam Web API Key，保存后立即生效。页头「Steam 设置」可更新或清除配置。凭据保存在服务器数据目录的 `steam-credentials.json`，由该目录的文件权限保护，接口只返回配置状态，数据库备份包排除该文件。若在后端同时设置 `STEAM_WEB_API_KEY` 和 `STEAM_ID64`，优先使用这两个环境变量。Steam 提供 [个人 Web API Key 管理页](https://steamcommunity.com/dev/apikey)。
+
+添加游戏时可输入中文名或英文名，搜索公开 Steam 商店并从候选中选择。如果游戏未收录于商店结果或搜索暂时不可用，仍可使用 Steam 商店链接或 AppID。搜索请求只发送关键词和商店地区语言参数。游戏详情默认显示未解锁成就，可以切换到已解锁或全部、置顶本次想完成的项目，并手动刷新。同步失败会保留上次成功的快照；读不到解锁进度时可检查「游戏详情」可见性和单款游戏的私密设置。
+
+游戏与成就使用 Schema 41 的 SQLite 表，随数据库备份。同步请求只发送到 Steam 官方 HTTPS Web API；浏览已保存的快照和置顶成就均使用本地数据。

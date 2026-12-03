@@ -5,7 +5,7 @@ export interface MediaKindOption {
   value: MediaKind
 }
 
-// 顺序即「统一内容库」的入口顺序：电子书、电影、电视剧，最后是预留的游戏入口。
+// 顺序即「统一内容库」的入口顺序：电子书、电影、电视剧、游戏。
 export const mediaKindOptions: MediaKindOption[] = [
   { label: '全部类型', value: 'all' },
   { label: '电子书', value: 'book' },
@@ -16,11 +16,6 @@ export const mediaKindOptions: MediaKindOption[] = [
 
 // 概览 chips 与分区的展示顺序（不含「全部类型」）。
 export const mediaKindBadges: MediaKindOption[] = mediaKindOptions.filter(option => option.value !== 'all')
-
-// 游戏只是 UI 预留：后端没有 game 类型，查询前必须短路，不能把不支持的类型发给后端。
-export function isReservedMediaKind(kind: string): boolean {
-  return kind === 'game'
-}
 
 export function mediaKindName(value: string): string {
   return mediaKindOptions.find(option => option.value === value)?.label ?? value
@@ -57,7 +52,6 @@ export const mediaCategoryByRoute: Record<string, MediaCategoryKind | undefined>
   books: 'book',
   movies: 'movie',
   series: 'series',
-  games: 'game',
 }
 
 // 入口卡与分类页共用的来源说明。
@@ -65,11 +59,11 @@ export const mediaSources: Record<MediaCategoryKind, string> = {
   book: 'EPUB / PDF · OPDS',
   movie: 'Jellyfin',
   series: 'Jellyfin',
-  game: 'Steam · Windows',
+  game: 'Steam',
 }
 
 export function mediaStatusLabel(kind: MediaCategoryKind): string {
-  return isReservedMediaKind(kind) ? '即将接入' : '已接入'
+  return kind === 'game' ? '成就管理' : '已接入'
 }
 
 export type MediaSort = 'recent' | 'title' | 'year'

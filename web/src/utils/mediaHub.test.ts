@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatEpisodeCode, formatRuntime, isReservedMediaKind, mediaCategoryByRoute, mediaCategoryRoutes, mediaCountLabel, mediaKindBadges, mediaKindName, mediaKindOptions, mediaSortOptions, mediaSources, mediaStatusLabel, mediaSubtitle, recentMediaNames, seasonLabel, sortMediaItems } from './mediaHub'
+import { formatEpisodeCode, formatRuntime, mediaCategoryByRoute, mediaCategoryRoutes, mediaCountLabel, mediaKindBadges, mediaKindName, mediaKindOptions, mediaSortOptions, mediaSources, mediaStatusLabel, mediaSubtitle, recentMediaNames, seasonLabel, sortMediaItems } from './mediaHub'
 
 describe('media hub kinds', () => {
-  it('lists the three connected libraries and the reserved game entry in order', () => {
+  it('lists the four media entries in order', () => {
     expect(mediaKindOptions.map(option => option.label)).toEqual(['全部类型', '电子书', '电影', '电视剧', '游戏'])
     expect(mediaKindOptions.map(option => option.value)).toEqual(['all', 'book', 'movie', 'series', 'game'])
     expect(mediaKindBadges.map(option => option.value)).toEqual(['book', 'movie', 'series', 'game'])
-  })
-
-  it('treats only the game entry as reserved so it never reaches the backend', () => {
-    expect(isReservedMediaKind('game')).toBe(true)
-    for (const kind of ['all', 'book', 'movie', 'series']) expect(isReservedMediaKind(kind)).toBe(false)
   })
 
   it('resolves display names and falls back to the raw value', () => {
@@ -45,14 +40,15 @@ describe('media categories', () => {
       game: '/explore/library/media/games',
     })
     expect(mediaCategoryByRoute.movies).toBe('movie')
+    expect(mediaCategoryByRoute.games).toBeUndefined()
     expect(mediaCategoryByRoute.unknown).toBeUndefined()
   })
 
-  it('labels sources and reservation state per type', () => {
+  it('labels media sources and the Steam achievements entry', () => {
     expect(mediaSources.book).toBe('EPUB / PDF · OPDS')
-    expect(mediaSources.game).toBe('Steam · Windows')
+    expect(mediaSources.game).toBe('Steam')
     expect(mediaStatusLabel('book')).toBe('已接入')
-    expect(mediaStatusLabel('game')).toBe('即将接入')
+    expect(mediaStatusLabel('game')).toBe('成就管理')
   })
 
   it('sorts within the loaded page without mutating the input', () => {

@@ -24,6 +24,7 @@ async function mockMovies(page: Page, count = 6, kind: "movie" | "series" | "boo
     const url = new URL(route.request().url());
     const reply = (data: unknown) => route.fulfill({ json: { data } });
     if (url.pathname === "/api/v1/auth/me") return reply({ id: 1, username: "fixture", role: "admin", status: "active" });
+    if (url.pathname === "/api/v1/library/steam-games") return reply({ configured: false, configuration_source: "none", games: [] });
     if (url.pathname === "/api/v1/library/media/batch-delete") {
       const ids = route.request().postDataJSON().ids as number[];
       const type = route.request().postDataJSON().type || "movie";
@@ -302,7 +303,7 @@ for (const kind of ["series"] as const) {
   });
 }
 
-test("扩展分类切换清空旧选择，游戏仍为预留入口", async ({ page }) => {
+test("扩展分类切换清空旧选择，游戏使用独立成就页", async ({ page }) => {
   const state = await mockMovies(page, 6, "movie");
   await page.goto("/explore/library/media/movies");
   await page.getByRole("button", { name: "批量删除", exact: true }).click();
@@ -313,7 +314,7 @@ test("扩展分类切换清空旧选择，游戏仍为预留入口", async ({ pa
   await expect(page.getByRole("button", { name: "批量删除", exact: true })).toBeDisabled();
   await page.getByRole("link", { name: "返回媒体中心", exact: true }).click();
   await page.locator('a[href="/explore/library/media/games"]').click();
-  await expect(page.getByText("游戏库即将接入", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "配置 Steam 同步", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "批量删除", exact: true })).toHaveCount(0);
   expect(state.deletes).toHaveLength(0);
 });

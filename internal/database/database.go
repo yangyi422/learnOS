@@ -94,6 +94,7 @@ func Open(cfg config.Config) (*gorm.DB, error) {
 		&model.ShelfBook{},
 		// Schema 40: private life calendar (periods, intimacy counts, special dates).
 		&model.PeriodCycle{}, &model.PeriodSetting{}, &model.IntimacyLog{}, &model.SpecialDate{},
+		&model.SteamGame{}, &model.SteamAchievement{},
 	); err != nil {
 		if preMigrationBackup.Path != "" {
 			return nil, fmt.Errorf("migrate database: %w (pre-migration backup: %s)", err, preMigrationBackup.Path)

@@ -52,6 +52,8 @@ func TestOpenCreatesPreMigrationBackupForExistingDatabase(t *testing.T) {
 		t.Fatalf("migration did not preserve existing data: course=%+v err=%v", preserved, err)
 	}
 	columns := map[any][]string{
+		&model.SteamGame{}:           {"app_id", "unlocked_count", "synced_at"},
+		&model.SteamAchievement{}:    {"game_id", "key", "pinned"},
 		&model.Lesson{}:              {"content"},
 		&model.LearningTurn{}:        {"idempotency_key", "evidence_used_json", "confidence", "uncertainty", "recommended_next_action", "transfer_challenge_eligible", "mastery_score_before", "mastery_score_after"},
 		&model.AssessmentChallenge{}: {"idempotency_key"},

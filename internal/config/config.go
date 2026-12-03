@@ -30,6 +30,8 @@ type Config struct {
 	DeepSeekAPIKey                       string
 	DeepSeekBaseURL                      string
 	DeepSeekModel                        string
+	SteamWebAPIKey                       string
+	SteamID64                            string
 	AITimeoutSeconds                     int
 	ChallengeGenerationTimeoutSeconds    int
 	CurriculumDraftTimeoutSeconds        int
@@ -98,6 +100,8 @@ func Load() (Config, error) {
 		DeepSeekAPIKey:                       strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")),
 		DeepSeekBaseURL:                      envOrDefault("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
 		DeepSeekModel:                        envOrDefault("DEEPSEEK_MODEL", "deepseek-v4-flash"),
+		SteamWebAPIKey:                       strings.TrimSpace(os.Getenv("STEAM_WEB_API_KEY")),
+		SteamID64:                            strings.TrimSpace(os.Getenv("STEAM_ID64")),
 		AITimeoutSeconds:                     45,
 		ChallengeGenerationTimeoutSeconds:    60,
 		CurriculumDraftTimeoutSeconds:        60,

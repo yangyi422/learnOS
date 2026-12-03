@@ -20,6 +20,7 @@ import (
 type Handler struct {
 	valueItems     *service.ValueItemService
 	media          *service.MediaService
+	steamGames     *service.SteamGameService
 	shelf          *service.ShelfService
 	lifeCalendar   *service.LifeCalendarService
 	recent         *service.WorkspaceRecentService

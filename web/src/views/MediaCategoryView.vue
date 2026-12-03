@@ -10,17 +10,7 @@
       </template>
     </PageHeader>
 
-    <div v-if="reserved" class="media-reserved">
-      <svg class="media-reserved__icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M7.5 8h9a3.5 3.5 0 0 1 3.5 3.5v3a3.5 3.5 0 0 1-3.5 3.5c-1 0-1.9-.43-2.53-1.16L13.1 15.9a1.5 1.5 0 0 0-2.2 0l-.87.94A3.4 3.4 0 0 1 7.5 18 3.5 3.5 0 0 1 4 14.5v-3A3.5 3.5 0 0 1 7.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-        <path d="M8 11.2v2.6M6.7 12.5h2.6M15.2 11.9h.01M16.9 13.4h.01" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-      </svg>
-      <h3>游戏库即将接入</h3>
-      <p>未来支持 Steam 游戏收藏、封面与游玩时间</p>
-      <p class="media-reserved__note">本阶段只预留入口，暂不接入 Steam 数据</p>
-    </div>
-
-    <template v-else>
+    <template v-if="kind">
       <form class="media-toolbar" @submit.prevent="load(1)">
         <el-input v-model="query" aria-label="媒体标题" placeholder="搜索标题" :disabled="batchBusy" />
         <el-select v-model="sort" aria-label="排序" :disabled="batchBusy">
@@ -148,7 +138,6 @@ import PageHeader from "../components/PageHeader.vue";
 import PageShell from "../components/PageShell.vue";
 import { deleteMedia, listMedia, mediaCoverURL, mediaPlayerURL, type MediaItem } from "@/api/media";
 import {
-  isReservedMediaKind,
   mediaCategoryByRoute,
   mediaKindName,
   mediaSortOptions,
@@ -164,11 +153,9 @@ const router = useRouter();
 const kind = computed<MediaCategoryKind | undefined>(() => mediaCategoryByRoute[String(route.params.kind ?? "")]);
 const batchKind = computed(() => kind.value === "movie" || kind.value === "series" ? kind.value : undefined);
 const label = computed(() => (kind.value ? mediaKindName(kind.value) : "媒体分类"));
-const reserved = computed(() => (kind.value ? isReservedMediaKind(kind.value) : false));
 const r18Relevant = computed(() => kind.value === "movie" || kind.value === "series");
 const subtitle = computed(() => {
   if (!kind.value) return "该分类不存在";
-  if (reserved.value) return "Steam · Windows · 即将接入";
   return `Jellyfin · 共 ${mediaTotal.value} 件`;
 });
 
@@ -317,7 +304,7 @@ const sortedItems = computed(() => sortMediaItems(items.value, sort.value));
 async function load(next: number) {
   selectedIDs.value = [];
   deleteError.value = "";
-  if (!kind.value || reserved.value) {
+  if (!kind.value) {
     request += 1;
     items.value = [];
     mediaTotal.value = 0;

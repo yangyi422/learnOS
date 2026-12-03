@@ -24,6 +24,8 @@ learnos
 server
 bin/
 .data/
+steam-credentials.json
+.steam-credentials-*
 
 # Personal uploaded images and complete backup bundles
 backups/
