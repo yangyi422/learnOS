@@ -54,14 +54,17 @@ func (r *SteamGameRepository) Detail(ctx context.Context, user uint, appID uint3
 func (r *SteamGameRepository) Save(ctx context.Context, game *model.SteamGame, achievements []model.SteamAchievement) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Take the write lock before reading pins so a concurrent change cannot be lost.
+		// Preserve user-supplied custom_title and custom_cover_url across syncs.
 		err := tx.Clauses(
 			clause.OnConflict{
 				Columns: []clause.Column{{Name: "user_id"}, {Name: "app_id"}},
 				DoUpdates: clause.AssignmentColumns([]string{
-					"title", "achievement_count", "unlocked_count", "synced_at",
+					"title", "cover_url", "header_url", "achievement_count", "unlocked_count", "synced_at",
 				}),
 			},
-			clause.Returning{Columns: []clause.Column{{Name: "id"}}},
+			clause.Returning{Columns: []clause.Column{
+				{Name: "id"}, {Name: "custom_title"}, {Name: "custom_cover_url"},
+			}},
 		).Create(game).Error
 		if err != nil {
 			return err
@@ -85,6 +88,41 @@ func (r *SteamGameRepository) Save(ctx context.Context, game *model.SteamGame, a
 			achievements[i].Pinned = pinned[achievements[i].Key]
 		}
 		return tx.CreateInBatches(&achievements, 100).Error
+	})
+}
+
+func (r *SteamGameRepository) UpdateMetadata(ctx context.Context, user uint, appID uint32, customTitle, customCoverURL string) (model.SteamGame, error) {
+	var game model.SteamGame
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&model.SteamGame{}).
+			Where("user_id = ? AND app_id = ?", user, appID).
+			Updates(map[string]any{
+				"custom_title":     customTitle,
+				"custom_cover_url": customCoverURL,
+			})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return ErrSteamGameNotFound
+		}
+		var err error
+		game, err = findSteamGame(tx, user, appID)
+		return err
+	})
+	return game, err
+}
+
+func (r *SteamGameRepository) Delete(ctx context.Context, user uint, appID uint32) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		game, err := findSteamGame(tx, user, appID)
+		if err != nil {
+			return err
+		}
+		if err := tx.Where("game_id = ?", game.ID).Delete(&model.SteamAchievement{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("id = ?", game.ID).Delete(&model.SteamGame{}).Error
 	})
 }
 

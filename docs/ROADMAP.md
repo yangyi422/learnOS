@@ -1,5 +1,11 @@
 # LearnOS Roadmap
 
+## 媒体中心：Steam 游戏成就增强与独立详情页（2026-12-03）
+
+- [x] **中文名、真实封面与自定义兜底**：同步时自动从 Steam 商店接口（`appdetails` 与 `IStoreBrowseService/GetItems/v1`）拉取中文名、竖版封面和横版头图，请求失败优雅回退 `GetSchemaForGame` 与默认路径；新增 `PATCH /api/v1/library/steam-games/:appID` 与 `DELETE /api/v1/library/steam-games/:appID`，支持自定义名称/封面 URL（同步时保留，留空恢复官方值）及事务删除游戏与成就。
+- [x] **成就彩/灰图标、解锁时间与全球稀有度**：全量保存 `icon_url`、`icon_gray_url`、`unlocked_at` 及 `GetGlobalAchievementPercentagesForApp/v2/` 全球达成率（降级为空不阻断同步），稀有成就（`<10%`）提供金色边框与「稀有」微徽标，支持按稀有度排序与隐藏成就单项点击「显示名称」。
+- [x] **游戏库专属卡片与独立成就详情子页**：`SteamGamesView` 新增顶部汇总统计条（已追踪游戏、累计已解锁、全成就游戏）、封面自适应与横版头图虚化底衬、进度条与 100%「全成就」金标；新增 `/explore/library/media/games/:appId` 独立详情页（沉浸式 Hero Banner + 成就列表 + 同步/编辑/删除操作），替代原窄弹窗。
+
 ## 媒体中心：游戏和电子书浏览布局（2026-12-03）
 
 - [x] 游戏和电子书沿用电影页的媒体工具栏、竖版封面画廊和列表切换。游戏卡片显示成就进度，点开查看和同步成就。电子书卡片展示书名、作者及阅读状态，点开可编辑、下载和管理回收。

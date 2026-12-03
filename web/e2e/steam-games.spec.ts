@@ -4,23 +4,105 @@ import type { SteamGameDetail } from '../src/api/steamGames'
 const gamePath = '/explore/library/media/games'
 const endpoint = '/api/v1/library/steam-games'
 const clock = new Date('2026-12-03T08:00:00Z')
+
+// Inline SVG data URLs so fixtures render crisp artwork deterministically offline.
+const portraitSvg = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="400" height="600" fill="url(#g)"/><circle cx="200" cy="240" r="90" fill="#f59e0b" opacity="0.22"/><text x="200" y="340" fill="#f8fafc" font-family="sans-serif" font-size="28" font-weight="700" text-anchor="middle">STAR ATLAS</text></svg>',
+)
+const headerSvg = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="460" height="215" viewBox="0 0 460 215"><defs><linearGradient id="h" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="460" height="215" fill="url(#h)"/><text x="230" y="118" fill="#e0e7ff" font-family="sans-serif" font-size="26" font-weight="700" text-anchor="middle">OUTER RIM</text></svg>',
+)
+const iconColorSvg = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#1e293b"/><polygon points="32,12 38,26 53,27 41,37 45,52 32,44 19,52 23,37 11,27 26,26" fill="#f59e0b"/></svg>',
+)
+const iconGraySvg = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#334155"/><polygon points="32,12 38,26 53,27 41,37 45,52 32,44 19,52 23,37 11,27 26,26" fill="#94a3b8"/></svg>',
+)
+
 const sample: SteamGameDetail = {
   app_id: 123,
   title: '星图档案：外环探索与深空航行记录',
+  cover_url: '',
+  header_url: headerSvg,
+  custom_title: '',
+  custom_cover_url: '',
   achievement_count: 4,
   unlocked_count: 1,
   synced_at: clock.toISOString(),
   achievements: [
-    { key: 'landing', name: '首次着陆', description: '在任意行星上完成首次降落。', unlocked: true, hidden: false, pinned: false },
-    { key: 'trail', name: '遥远航迹', description: '在同一次探索中完成外环五个不同区域的导航记录。', unlocked: false, hidden: false, pinned: false },
-    { key: 'secret', name: '尚未公开的内容', description: '隐藏的完成条件', unlocked: false, hidden: true, pinned: false },
-    { key: 'survey', name: '完整调查', description: '记录北部高原及其周围的地貌和异常信号，并将观察结果写入航行日志。', unlocked: false, hidden: false, pinned: true },
+    {
+      key: 'landing',
+      name: '首次着陆',
+      description: '在任意行星上完成首次降落。',
+      icon_url: iconColorSvg,
+      icon_gray_url: iconGraySvg,
+      unlocked: true,
+      unlocked_at: '2026-11-28T10:30:00Z',
+      global_percent: 78.4,
+      hidden: false,
+      pinned: false,
+    },
+    {
+      key: 'trail',
+      name: '遥远航迹',
+      description: '在同一次探索中完成外环五个不同区域的导航记录。',
+      icon_url: iconColorSvg,
+      icon_gray_url: iconGraySvg,
+      unlocked: false,
+      unlocked_at: null,
+      global_percent: 4.2,
+      hidden: false,
+      pinned: false,
+    },
+    {
+      key: 'secret',
+      name: '尚未公开的内容',
+      description: '隐藏的完成条件',
+      icon_url: iconColorSvg,
+      icon_gray_url: iconGraySvg,
+      unlocked: false,
+      unlocked_at: null,
+      global_percent: 1.8,
+      hidden: true,
+      pinned: false,
+    },
+    {
+      key: 'survey',
+      name: '完整调查',
+      description: '记录北部高原及其周围的地貌和异常信号，并将观察结果写入航行日志。',
+      icon_url: iconColorSvg,
+      icon_gray_url: iconGraySvg,
+      unlocked: false,
+      unlocked_at: null,
+      global_percent: 21.5,
+      hidden: false,
+      pinned: true,
+    },
   ],
 }
 
-async function steamFixture(page: Page, { configured = true, imported = true, fromEnvironment = false } = {}) {
-  let game = imported ? structuredClone(sample) : undefined
+const perfectSample: SteamGameDetail = {
+  app_id: 450,
+  title: '星图档案：序章',
+  cover_url: portraitSvg,
+  header_url: headerSvg,
+  custom_title: '',
+  custom_cover_url: '',
+  achievement_count: 2,
+  unlocked_count: 2,
+  synced_at: clock.toISOString(),
+  achievements: [
+    { key: 'p1', name: '启程', description: '离开近地轨道。', icon_url: iconColorSvg, icon_gray_url: iconGraySvg, unlocked: true, unlocked_at: '2026-11-20T09:00:00Z', global_percent: 91.0, hidden: false, pinned: false },
+    { key: 'p2', name: '全星系制图', description: '收集全部星标。', icon_url: iconColorSvg, icon_gray_url: iconGraySvg, unlocked: true, unlocked_at: '2026-11-25T15:00:00Z', global_percent: 6.5, hidden: false, pinned: false },
+  ],
+}
+
+async function steamFixture(page: Page, { configured = true, imported = true, includePerfect = false, fromEnvironment = false } = {}) {
+  const games = new Map<number, SteamGameDetail>()
+  if (imported) games.set(sample.app_id, structuredClone(sample))
+  if (includePerfect) games.set(perfectSample.app_id, structuredClone(perfectSample))
   const state = { failSync: false, detailReads: 0, payloads: [] as unknown[] }
+
   await page.route('https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/**', route => route.fulfill({ status: 404 }))
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
@@ -28,7 +110,11 @@ async function steamFixture(page: Page, { configured = true, imported = true, fr
     const ok = (data: unknown) => route.fulfill({ json: { data } })
     if (path === '/api/v1/auth/me') return ok({ id: 1, username: 'fixture', role: 'admin', status: 'active' })
     if (path === endpoint && request.method() === 'GET') {
-      return ok({ configured, configuration_source: configured ? fromEnvironment ? 'environment' : 'page' : 'none', games: game ? [game] : [] })
+      return ok({
+        configured,
+        configuration_source: configured ? fromEnvironment ? 'environment' : 'page' : 'none',
+        games: Array.from(games.values()),
+      })
     }
     if (path === `${endpoint}/configuration`) {
       configured = request.method() === 'PUT'
@@ -42,26 +128,48 @@ async function steamFixture(page: Page, { configured = true, imported = true, fr
     }
     if (path === endpoint && request.method() === 'POST') {
       state.payloads.push(request.postDataJSON())
-      game = structuredClone(sample)
-      return ok(game)
+      const created = structuredClone(sample)
+      games.set(created.app_id, created)
+      return ok(created)
     }
-    if (game && path === `${endpoint}/123`) {
-      state.detailReads++
-      return ok(game)
-    }
-    if (game && path === `${endpoint}/123/pin`) {
-      const input = request.postDataJSON()
-      state.payloads.push(input)
-      game.achievements.find(x => x.key === input.key)!.pinned = input.pinned
-      return ok({ pinned: input.pinned })
-    }
-    if (game && path === `${endpoint}/123/sync`) {
-      if (state.failSync) {
-        return route.fulfill({ status: 502, json: { error: { code: 'STEAM_REMOTE_ERROR', message: 'Steam 暂时无法读取，请稍后重试。', retryable: true } } })
+    const idMatch = path.match(/^\/api\/v1\/library\/steam-games\/(\d+)(?:\/(pin|sync))?$/)
+    if (idMatch) {
+      const appId = Number(idMatch[1])
+      const action = idMatch[2]
+      const current = games.get(appId)
+      if (!current) {
+        return route.fulfill({ status: 404, json: { error: { code: 'STEAM_NOT_FOUND', message: '找不到这款游戏或成就。', retryable: false } } })
       }
-      game.achievements[1].unlocked = true
-      game.unlocked_count = 2
-      return ok(game)
+      if (!action && request.method() === 'GET') {
+        state.detailReads++
+        return ok(current)
+      }
+      if (!action && request.method() === 'PATCH') {
+        const input = request.postDataJSON()
+        state.payloads.push(input)
+        current.custom_title = input.custom_title ?? ''
+        current.custom_cover_url = input.custom_cover_url ?? ''
+        return ok(current)
+      }
+      if (!action && request.method() === 'DELETE') {
+        games.delete(appId)
+        return ok({ deleted: true })
+      }
+      if (action === 'pin') {
+        const input = request.postDataJSON()
+        state.payloads.push(input)
+        current.achievements.find(x => x.key === input.key)!.pinned = input.pinned
+        return ok({ pinned: input.pinned })
+      }
+      if (action === 'sync') {
+        if (state.failSync) {
+          return route.fulfill({ status: 502, json: { error: { code: 'STEAM_REMOTE_ERROR', message: 'Steam 暂时无法读取，请稍后重试。', retryable: true } } })
+        }
+        current.achievements[1].unlocked = true
+        current.achievements[1].unlocked_at = clock.toISOString()
+        current.unlocked_count = 2
+        return ok(current)
+      }
     }
     return ok({})
   })
@@ -99,7 +207,7 @@ test('已有环境变量时可查看配置来源', async ({ page }) => {
   await expect(page.getByLabel('Steam Web API Key', { exact: true })).toHaveCount(0)
 })
 
-test('用游戏名称搜索，选择对应版本并同步', async ({ page }) => {
+test('用游戏名称搜索，选择对应版本并跳转到详情页', async ({ page }) => {
   const state = await steamFixture(page, { imported: false })
   await page.goto(gamePath)
   const title = page.getByRole('textbox', { name: '添加 Steam 游戏' })
@@ -111,12 +219,12 @@ test('用游戏名称搜索，选择对应版本并同步', async ({ page }) => 
   const matches = page.getByRole('list', { name: 'Steam 游戏搜索结果' })
   await expect(matches.getByRole('listitem')).toHaveCount(2)
   await matches.getByRole('button', { name: /外环探索/ }).click()
+  await expect(page).toHaveURL(/\/explore\/library\/media\/games\/123$/)
   await expect(page.getByText('还差 3 项')).toBeVisible()
-  await expect(matches).toHaveCount(0)
   expect(state.payloads).toEqual([{ query: '找不到的游戏' }, { query: '星图' }, { game: '123' }])
 })
 
-test('添加游戏、置顶、同步进度并在失败后保留快照', async ({ page }) => {
+test('详情页支持置顶、同步、隐藏成就揭晓、编辑名称封面与删除游戏', async ({ page }) => {
   const state = await steamFixture(page, { imported: false })
   await page.goto(gamePath)
   await expect(page.getByText('添加一款 Steam 游戏，开始追踪成就。')).toBeVisible()
@@ -124,36 +232,58 @@ test('添加游戏、置顶、同步进度并在失败后保留快照', async ({
   const storeLink = 'https://store.steampowered.com/app/123/fixture/'
   await page.getByRole('textbox', { name: '添加 Steam 游戏' }).fill(storeLink)
   await page.getByRole('button', { name: '添加并同步' }).click()
+  await expect(page).toHaveURL(/\/explore\/library\/media\/games\/123$/)
   await expect(page.getByText('还差 3 项')).toBeVisible()
   await expect(page.getByText('首次着陆')).toHaveCount(0)
   await expect(page.getByText('尚未公开的内容')).toHaveCount(0)
+
   const list = page.getByRole('list', { name: '成就清单' })
   await expect(list.getByRole('listitem').first()).toContainText('完整调查')
+
+  // Reveal hidden achievement name
+  await page.getByRole('button', { name: '显示名称', exact: true }).click()
+  await expect(list.getByText('尚未公开的内容')).toBeVisible()
+
+  // Pin achievement via keyboard
   await page.getByRole('button', { name: '置顶遥远航迹', exact: true }).focus()
   await page.keyboard.press('Space')
   await expect(page.getByRole('button', { name: '取消置顶遥远航迹', exact: true })).toBeVisible()
-  expect(state.payloads).toEqual([{ game: storeLink }, { key: 'trail', pinned: true }])
+
+  // Sync & verify error fallback
   await page.getByRole('button', { name: '同步成就', exact: true }).click()
   await expect(page.getByText('还差 2 项')).toBeVisible()
   state.failSync = true
   await page.getByRole('button', { name: '同步成就', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Steam 暂时无法读取')
   await expect(page.getByText('还差 2 项')).toBeVisible()
-  await page.getByRole('button', { name: '已解锁', exact: true }).click()
+
+  // Switch to unlocked tab
+  await page.getByRole('button', { name: /已解锁/ }).click()
   await expect(list.getByText('遥远航迹')).toBeVisible()
   await expect(list.getByText('首次着陆')).toBeVisible()
-  await page.reload()
-  await page.getByRole('button', { name: /星图档案：外环探索/ }).click()
-  await expect(page.getByText('还差 2 项')).toBeVisible()
+
+  // Edit custom title
+  await page.getByRole('button', { name: '编辑名称 / 封面' }).click()
+  await page.getByLabel('自定义名称').fill('星图档案（重命名）')
+  await page.getByRole('dialog').getByRole('button', { name: '保存' }).click()
+  await expect(page.getByRole('heading', { name: '星图档案（重命名）' }).first()).toBeVisible()
+
+  // Delete game and return to library
+  await page.getByRole('button', { name: '删除游戏' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '删除游戏' }).click()
+  await expect(page).toHaveURL(/\/explore\/library\/media\/games$/)
+  await expect(page.getByText('添加一款 Steam 游戏，开始追踪成就。')).toBeVisible()
 })
 
-test('已添加的游戏可搜索和切换列表，打开条目后才读取成就', async ({ page }) => {
-  const state = await steamFixture(page)
+test('游戏库页展示汇总统计、搜索与列表切换，点击后跳转详情页读取成就', async ({ page }) => {
+  const state = await steamFixture(page, { imported: true, includePerfect: true })
   await page.goto(gamePath)
+  await expect(page.getByLabel('游戏成就汇总')).toContainText('全成就游戏')
   const gallery = page.getByRole('list', { name: '我的游戏' })
-  await expect(gallery.locator('.media-card')).toHaveCount(1)
-  await expect(gallery.getByText('无封面', { exact: true })).toBeVisible()
+  await expect(gallery.locator('.steam-game-card')).toHaveCount(2)
+  await expect(gallery.getByText('全成就', { exact: true })).toBeVisible()
   expect(state.detailReads).toBe(0)
+
   const search = page.getByRole('textbox', { name: '搜索已添加的游戏' })
   await search.fill('没有这个游戏')
   await search.press('Enter')
@@ -161,41 +291,36 @@ test('已添加的游戏可搜索和切换列表，打开条目后才读取成�
   await search.fill('深空')
   await search.press('Enter')
   await page.getByRole('button', { name: '列表', exact: true }).click()
-  const game = gallery.locator('.media-list__row')
-  await expect(game).toHaveCount(1)
-  await game.click()
-  await expect(page.getByRole('dialog').getByText('还差 3 项')).toBeVisible()
+  const row = gallery.locator('.steam-game-row')
+  await expect(row).toHaveCount(1)
+  await row.click()
+  await expect(page).toHaveURL(/\/explore\/library\/media\/games\/123$/)
+  await expect(page.getByText('还差 3 项')).toBeVisible()
   expect(state.detailReads).toBe(1)
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(game).toBeFocused()
-  await page.getByRole('button', { name: '添加游戏', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: '添加 Steam 游戏' })).toBeVisible()
 })
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [1440, 1024, 390]) {
-    test(`Steam 游戏成就外观 ${theme} ${width}`, async ({ page }, info) => {
+    test(`Steam 游戏库与详情页外观 ${theme} ${width}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 1000 })
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
       await page.addInitScript(theme => localStorage.setItem('learnos-theme', theme), theme)
       await page.clock.setFixedTime(clock)
-      await steamFixture(page)
+      await steamFixture(page, { imported: true, includePerfect: true })
       await page.goto(gamePath)
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-      const card = page.getByRole('list', { name: '我的游戏' }).locator('.media-card')
-      await expect(card).toContainText('1 / 4 已解锁')
-      await expect(card.getByText('无封面')).toBeVisible()
-      await expect(page.getByRole('dialog')).toBeHidden()
+      const cards = page.getByRole('list', { name: '我的游戏' }).locator('.steam-game-card')
+      await expect(cards).toHaveCount(2)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await page.evaluate(() => document.fonts.ready)
       await page.screenshot({ path: info.outputPath('steam-games.png'), fullPage: true, animations: 'disabled' })
-      await card.focus()
-      await page.keyboard.press('Enter')
-      await expect(page.getByRole('dialog').getByText('还差 3 项')).toBeVisible()
-      await expect(page.getByRole('button', { name: '未解锁', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+      await cards.first().click()
+      await expect(page).toHaveURL(/\/explore\/library\/media\/games\/123$/)
+      await expect(page.getByText('还差 3 项')).toBeVisible()
+      await expect(page.getByRole('button', { name: /未解锁/ })).toHaveAttribute('aria-pressed', 'true')
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await page.screenshot({ path: info.outputPath('achievements.png'), animations: 'disabled' })
+      await page.screenshot({ path: info.outputPath('steam-game-detail.png'), fullPage: true, animations: 'disabled' })
     })
   }
 }

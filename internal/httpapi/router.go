@@ -107,6 +107,8 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 			games.PUT("/configuration", handler.configureSteamGames)
 			games.DELETE("/configuration", handler.clearSteamConfiguration)
 			games.GET("/:appID", handler.getSteamGame)
+			games.PATCH("/:appID", handler.updateSteamGame)
+			games.DELETE("/:appID", handler.deleteSteamGame)
 			games.POST("/:appID/sync", handler.syncSteamGame)
 			games.PATCH("/:appID/pin", handler.pinSteamAchievement)
 		}

@@ -38,10 +38,30 @@
       </section>
 
       <p v-if="setupStatus" class="steam-muted" role="status">{{ setupStatus }}</p>
+
+      <section v-if="catalog.games.length" class="steam-summary" aria-label="游戏成就汇总">
+        <article class="steam-stat-card">
+          <span class="steam-stat-card__label">已追踪游戏</span>
+          <strong class="steam-stat-card__value">{{ catalog.games.length }}</strong>
+          <span class="steam-stat-card__hint">Steam 成就库</span>
+        </article>
+        <article class="steam-stat-card">
+          <span class="steam-stat-card__label">累计已解锁</span>
+          <strong class="steam-stat-card__value">{{ summary.unlocked }}</strong>
+          <span class="steam-stat-card__hint">共 {{ summary.total }} 项成就</span>
+        </article>
+        <article class="steam-stat-card" :class="{ 'is-gold': summary.perfect > 0 }">
+          <span class="steam-stat-card__label">全成就游戏</span>
+          <strong class="steam-stat-card__value">{{ summary.perfect }}</strong>
+          <span class="steam-stat-card__hint">100% 达成</span>
+        </article>
+      </section>
+
       <form v-if="catalog.games.length" class="media-toolbar" @submit.prevent="librarySearch = libraryQuery.trim()">
         <el-input v-model="libraryQuery" aria-label="搜索已添加的游戏" placeholder="搜索已添加的游戏" clearable @clear="librarySearch = ''" />
         <el-select v-model="sort" aria-label="排序">
           <el-option value="synced" label="最近同步" />
+          <el-option value="progress" label="按完成度" />
           <el-option value="title" label="按名称" />
         </el-select>
         <div class="steam-toolbar-actions">
@@ -53,6 +73,7 @@
           <el-button v-if="catalog.configured" :aria-expanded="addOpen" :disabled="busy" @click="addOpen = !addOpen">{{ addOpen ? '收起添加' : '添加游戏' }}</el-button>
         </div>
       </form>
+
       <form v-if="catalog.configured && (addOpen || !catalog.games.length)" class="steam-add" @submit.prevent="findOrAddGame">
         <label for="steam-game-link">添加 Steam 游戏</label>
         <div class="steam-add-fields">
@@ -74,102 +95,115 @@
       </form>
 
       <p v-if="error" class="steam-error" role="alert">{{ error }}</p>
+
       <section v-if="catalog.games.length" class="media-results">
-        <MediaCatalogItems v-if="catalogItems.length" :items="catalogItems" :gallery="gallery" :disabled="busy" label="我的游戏" @open="openGame" />
+        <ul v-if="filteredGames.length" :class="gallery ? 'steam-grid' : 'steam-list'" aria-label="我的游戏">
+          <li v-for="game in filteredGames" :key="game.app_id">
+            <RouterLink
+              :to="`/explore/library/media/games/${game.app_id}`"
+              :class="gallery ? 'steam-game-card' : 'steam-game-row'"
+            >
+              <div
+                :class="[
+                  gallery ? 'steam-game-cover' : 'steam-game-row__cover',
+                  { 'is-header-fallback': activeCover(game)?.isHeader },
+                ]"
+                aria-hidden="true"
+              >
+                <template v-if="activeCover(game)">
+                  <img
+                    v-if="activeCover(game)?.isHeader"
+                    class="steam-game-cover__backdrop"
+                    :src="activeCover(game)!.url"
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                    alt=""
+                  />
+                  <img
+                    :class="activeCover(game)?.isHeader ? 'steam-game-cover__fg' : 'steam-game-cover__img'"
+                    :src="activeCover(game)!.url"
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                    alt=""
+                    @error="advanceCover(game.app_id)"
+                  />
+                </template>
+                <div v-else class="steam-game-cover__fallback">
+                  <span class="steam-game-cover__monogram">{{ monogram(game) }}</span>
+                  <span class="steam-game-cover__empty-label">暂无封面</span>
+                </div>
+                <span v-if="gallery && isPerfect(game)" class="steam-perfect-badge">全成就</span>
+              </div>
+
+              <div :class="gallery ? 'steam-game-card__body' : 'steam-game-row__body'">
+                <div class="steam-game-card__head">
+                  <strong class="steam-game-card__title" :title="displayTitle(game)">{{ displayTitle(game) }}</strong>
+                  <span v-if="!gallery && isPerfect(game)" class="steam-perfect-pill">全成就</span>
+                </div>
+
+                <div v-if="game.achievement_count > 0" class="steam-game-card__progress">
+                  <div class="steam-progress-track" aria-hidden="true">
+                    <div
+                      class="steam-progress-fill"
+                      :class="{ 'is-perfect': isPerfect(game) }"
+                      :style="{ width: `${progressPercent(game)}%` }"
+                    />
+                  </div>
+                  <div class="steam-game-card__meta">
+                    <span>{{ game.unlocked_count }} / {{ game.achievement_count }} 已解锁</span>
+                    <span class="steam-game-card__pct">{{ progressPercent(game) }}%</span>
+                  </div>
+                </div>
+                <p v-else class="steam-game-card__empty">暂无 Steam 成就</p>
+              </div>
+
+              <span v-if="!gallery" class="steam-game-row__synced">
+                {{ formatShortDate(game.synced_at) }}
+              </span>
+            </RouterLink>
+          </li>
+        </ul>
         <el-empty v-else description="没有符合条件的游戏" />
       </section>
       <p v-else-if="catalog.configured && matches === null && !searching" class="media-muted">添加一款 Steam 游戏，开始追踪成就。</p>
-
-      <el-dialog
-        :model-value="selectedID !== null" :title="selectedTitle" width="min(760px, 92vw)"
-        :show-close="!syncing && !pinning" :close-on-click-modal="!syncing && !pinning"
-        :close-on-press-escape="!syncing && !pinning" destroy-on-close @close="closeGame"
-      >
-        <p v-if="detailError" class="steam-error" role="alert">{{ detailError }}</p>
-        <p v-if="reading" role="status" class="steam-muted">正在读取成就…</p>
-        <section v-else-if="detail" class="steam-detail" aria-label="成就详情">
-          <div class="steam-detail-header">
-            <p class="steam-muted">上次同步 {{ syncedAt }}</p>
-            <el-button v-if="catalog.configured" :loading="syncing" :disabled="busy" @click="syncGame">同步成就</el-button>
-          </div>
-
-          <div v-if="detail.achievement_count" class="steam-progress">
-            <p role="status">
-              <strong>{{ detail.unlocked_count }} / {{ detail.achievement_count }}</strong> 已解锁
-              <span class="steam-muted">· 还差 {{ detail.achievement_count - detail.unlocked_count }} 项</span>
-            </p>
-            <progress :value="detail.unlocked_count" :max="detail.achievement_count" aria-label="成就完成进度" />
-          </div>
-          <p v-else class="steam-muted" role="status">这款游戏暂无 Steam 成就。</p>
-
-          <template v-if="detail.achievement_count">
-            <div class="media-view-toggle steam-filters" role="group" aria-label="筛选成就">
-              <button v-for="option in filters" :key="option.value" type="button" :aria-pressed="filter === option.value" @click="setFilter(option.value)">
-                {{ option.label }}
-              </button>
-            </div>
-            <p v-if="!filtered.length" class="steam-muted" role="status">
-              {{ filter === 'remaining' ? '成就已全部解锁。' : '还没有解锁成就。' }}
-            </p>
-            <ul v-else class="steam-achievements" aria-label="成就清单">
-              <li v-for="achievement in filtered.slice(0, visibleCount)" :key="achievement.key">
-                <div class="steam-achievement-copy">
-                  <p class="steam-achievement-name">{{ achievement.hidden && !achievement.unlocked ? '隐藏成就' : achievement.name }}</p>
-                  <p v-if="achievement.hidden && !achievement.unlocked" class="steam-muted">解锁后显示成就详情</p>
-                  <p v-else-if="achievement.description" class="steam-muted">{{ achievement.description }}</p>
-                  <p v-if="filter === 'all'" class="steam-muted">{{ achievement.unlocked ? '已解锁' : '未解锁' }}</p>
-                </div>
-                <el-button
-                  v-if="!achievement.unlocked || achievement.pinned"
-                  :aria-label="`${achievement.pinned ? '取消置顶' : '置顶'}${achievement.hidden && !achievement.unlocked ? '隐藏成就' : achievement.name}`"
-                  :aria-disabled="busy"
-                  @click="togglePin(achievement)"
-                >{{ achievement.pinned ? '取消置顶' : '置顶' }}</el-button>
-              </li>
-            </ul>
-            <el-button v-if="filtered.length > visibleCount" @click="visibleCount += 50">显示更多</el-button>
-          </template>
-        </section>
-        <el-button v-else-if="selectedID !== null" @click="openGame(selectedID)">重试读取成就</el-button>
-      </el-dialog>
     </template>
   </PageShell>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import MediaCatalogItems from '@/components/MediaCatalogItems.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageShell from '@/components/PageShell.vue'
-import { addSteamGame, clearSteamConfiguration, getSteamGame, listSteamGames, pinSteamAchievement, saveSteamConfiguration, searchSteamGames, syncSteamGame, type SteamAchievement, type SteamCatalog, type SteamGameDetail, type SteamSearchResult } from '@/api/steamGames'
+import {
+  addSteamGame,
+  clearSteamConfiguration,
+  listSteamGames,
+  saveSteamConfiguration,
+  searchSteamGames,
+  steamGameCoverCandidates,
+  steamGameDisplayTitle,
+  type SteamCatalog,
+  type SteamGame,
+  type SteamSearchResult,
+} from '@/api/steamGames'
 import '@/library.css'
 
-type Filter = 'remaining' | 'unlocked' | 'all'
-const filters: { label: string; value: Filter }[] = [
-  { label: '未解锁', value: 'remaining' },
-  { label: '已解锁', value: 'unlocked' },
-  { label: '全部', value: 'all' },
-]
+const router = useRouter()
 const lifetime = new AbortController()
 const catalog = ref<SteamCatalog | null>(null)
-const detail = ref<SteamGameDetail | null>(null)
-const selectedID = ref<number | null>(null)
 const gallery = ref(true)
-const sort = ref<'synced' | 'title'>('synced')
+const sort = ref<'synced' | 'progress' | 'title'>('synced')
 const libraryQuery = ref('')
 const librarySearch = ref('')
 const addOpen = ref(false)
 const gameLink = ref('')
-const filter = ref<Filter>('remaining')
-const visibleCount = ref(50)
 const error = ref('')
-const detailError = ref('')
 const loading = ref(true)
 const adding = ref(false)
-const syncing = ref(false)
-const pinning = ref(false)
-const reading = ref(false)
 const configuring = ref(false)
 const searching = ref(false)
 const setupOpen = ref(false)
@@ -177,35 +211,88 @@ const setupStatus = ref('')
 const steamID = ref('')
 const steamKey = ref('')
 const matches = ref<SteamSearchResult[] | null>(null)
-let detailRequest: AbortController | undefined
+const coverAttempts = reactive<Record<number, number>>({})
 const secureContext = window.isSecureContext
 const directInput = computed(() => /^(?:\d+$|https?:\/\/)/i.test(gameLink.value.trim()))
-const busy = computed(() => adding.value || syncing.value || pinning.value || reading.value || configuring.value || searching.value)
-const selectedTitle = computed(() => catalog.value?.games.find(game => game.app_id === selectedID.value)?.title ?? '游戏成就')
-const catalogItems = computed(() => {
-  const term = librarySearch.value.toLocaleLowerCase()
-  const games = (catalog.value?.games ?? []).filter(game => game.title.toLocaleLowerCase().includes(term))
-  if (sort.value === 'title') games.sort((left, right) => left.title.localeCompare(right.title, 'zh-CN'))
-  return games.map(game => ({
-    id: game.app_id,
-    title: game.title,
-    cover: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${game.app_id}/library_600x900.jpg`,
-    meta: game.achievement_count ? `${game.unlocked_count} / ${game.achievement_count} 已解锁` : '暂无 Steam 成就',
-  }))
+const busy = computed(() => adding.value || configuring.value || searching.value)
+
+const summary = computed(() => {
+  const games = catalog.value?.games ?? []
+  let unlocked = 0
+  let total = 0
+  let perfect = 0
+  for (const game of games) {
+    unlocked += game.unlocked_count
+    total += game.achievement_count
+    if (game.achievement_count > 0 && game.unlocked_count >= game.achievement_count) {
+      perfect++
+    }
+  }
+  return { unlocked, total, perfect }
 })
-const filtered = computed(() => (detail.value?.achievements ?? [])
-  .filter(item => filter.value === 'all' || item.unlocked === (filter.value === 'unlocked'))
-  .sort((a, b) => Number(b.pinned) - Number(a.pinned)))
-const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
-const syncedAt = computed(() => detail.value ? dateFormat.format(new Date(detail.value.synced_at)) : '')
+
+const filteredGames = computed(() => {
+  const term = librarySearch.value.toLocaleLowerCase()
+  const games = (catalog.value?.games ?? []).filter(game => {
+    if (!term) return true
+    const primary = displayTitle(game).toLocaleLowerCase()
+    const official = game.title.toLocaleLowerCase()
+    return primary.includes(term) || official.includes(term)
+  })
+  const list = [...games]
+  if (sort.value === 'title') {
+    list.sort((left, right) => displayTitle(left).localeCompare(displayTitle(right), 'zh-CN'))
+  } else if (sort.value === 'progress') {
+    list.sort((left, right) => {
+      const diff = progressRatio(right) - progressRatio(left)
+      if (diff !== 0) return diff
+      return right.unlocked_count - left.unlocked_count
+    })
+  }
+  return list
+})
+
+const shortDateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' })
+
+function displayTitle(game: SteamGame) {
+  return steamGameDisplayTitle(game)
+}
+
+function monogram(game: SteamGame) {
+  const text = displayTitle(game).trim()
+  return text ? Array.from(text).slice(0, 2).join('') : 'GM'
+}
+
+function activeCover(game: SteamGame) {
+  const candidates = steamGameCoverCandidates(game)
+  const idx = coverAttempts[game.app_id] ?? 0
+  return candidates[idx] ?? null
+}
+
+function advanceCover(appId: number) {
+  coverAttempts[appId] = (coverAttempts[appId] ?? 0) + 1
+}
+
+function progressRatio(game: SteamGame) {
+  if (!game.achievement_count) return 0
+  return Math.min(1, game.unlocked_count / game.achievement_count)
+}
+
+function progressPercent(game: SteamGame) {
+  return Math.round(progressRatio(game) * 100)
+}
+
+function isPerfect(game: SteamGame) {
+  return game.achievement_count > 0 && game.unlocked_count >= game.achievement_count
+}
+
+function formatShortDate(iso: string) {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? '' : shortDateFormat.format(date)
+}
 
 function message(cause: unknown) {
   return cause instanceof Error ? cause.message : '操作失败，请重试。'
-}
-
-function setFilter(value: Filter) {
-  filter.value = value
-  visibleCount.value = 50
 }
 
 function resetSetup() {
@@ -272,46 +359,6 @@ async function loadCatalog() {
   }
 }
 
-async function openGame(appId: number) {
-  if (busy.value || detail.value?.app_id === appId) return
-  const request = new AbortController()
-  detailRequest = request
-  selectedID.value = appId
-  detail.value = null
-  reading.value = true
-  detailError.value = ''
-  setFilter('remaining')
-  try {
-    const game = await getSteamGame(appId, request.signal)
-    if (!request.signal.aborted) detail.value = game
-  } catch (cause) {
-    if (!request.signal.aborted) detailError.value = message(cause)
-  } finally {
-    if (detailRequest === request) {
-      reading.value = false
-      detailRequest = undefined
-    }
-  }
-}
-
-function closeGame() {
-  if (syncing.value || pinning.value) return
-  detailRequest?.abort()
-  detailRequest = undefined
-  selectedID.value = null
-  detail.value = null
-  detailError.value = ''
-  reading.value = false
-}
-
-function updateGame(game: SteamGameDetail) {
-  if (!catalog.value) return
-  const { achievements, ...summary } = game
-  catalog.value.games = [summary, ...catalog.value.games.filter(item => item.app_id !== game.app_id)]
-  selectedID.value = game.app_id
-  detail.value = { ...summary, achievements }
-}
-
 async function findOrAddGame() {
   const query = gameLink.value.trim()
   if (busy.value || !catalog.value?.configured || !query) return
@@ -336,13 +383,15 @@ async function addGame(input: string) {
   adding.value = true
   error.value = ''
   try {
-    updateGame(await addSteamGame(input, lifetime.signal))
-    setFilter('remaining')
-    detailError.value = ''
+    const added = await addSteamGame(input, lifetime.signal)
+    const { achievements: _achievements, ...summaryItem } = added
+    catalog.value.games = [summaryItem, ...catalog.value.games.filter(item => item.app_id !== added.app_id)]
     addOpen.value = false
     libraryQuery.value = ''
     librarySearch.value = ''
     gameLink.value = ''
+    matches.value = null
+    await router.push(`/explore/library/media/games/${added.app_id}`)
   } catch (cause) {
     error.value = message(cause)
   } finally {
@@ -350,39 +399,10 @@ async function addGame(input: string) {
   }
 }
 
-async function syncGame() {
-  if (busy.value || !catalog.value?.configured || !detail.value) return
-  syncing.value = true
-  detailError.value = ''
-  try {
-    updateGame(await syncSteamGame(detail.value.app_id, lifetime.signal))
-  } catch (cause) {
-    detailError.value = message(cause)
-  } finally {
-    syncing.value = false
-  }
-}
-
-async function togglePin(achievement: SteamAchievement) {
-  if (busy.value || !detail.value) return
-  pinning.value = true
-  detailError.value = ''
-  const pinned = !achievement.pinned
-  try {
-    await pinSteamAchievement(detail.value.app_id, achievement.key, pinned, lifetime.signal)
-    achievement.pinned = pinned
-  } catch (cause) {
-    detailError.value = message(cause)
-  } finally {
-    pinning.value = false
-  }
-}
-
 watch(gameLink, () => { matches.value = null })
 onMounted(loadCatalog)
 onBeforeUnmount(() => {
   lifetime.abort()
-  detailRequest?.abort()
 })
 </script>
 
@@ -419,25 +439,304 @@ onBeforeUnmount(() => {
 .steam-error { color: var(--color-danger); overflow-wrap: anywhere; }
 .steam-toolbar-actions { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 12px; align-items: center; }
 .steam-toolbar-actions > .el-button { min-height: 32px; margin-left: 0; }
-.steam-filters button:focus-visible, .steam-page .el-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.steam-detail { max-height: 62dvh; overflow: auto; padding: 2px 4px 4px 2px; }
-.steam-detail-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-.steam-detail-header p { margin: 0; font-size: var(--font-meta); }
-:deep(.el-dialog__title) { overflow-wrap: anywhere; }
-.steam-progress { margin: 18px 0; }
-.steam-progress p { margin: 0 0 6px; }
-.steam-progress strong { font-size: 22px; }
-.steam-progress progress { display: block; width: 100%; max-width: 440px; height: 8px; accent-color: var(--color-link); }
-.steam-filters { width: fit-content; margin: 16px 0 4px; }
-.steam-filters button { min-height: 44px; }
-.steam-achievements { list-style: none; margin: 8px 0; padding: 0; }
-.steam-achievements li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-border); }
-.steam-achievement-copy { min-width: 0; overflow-wrap: anywhere; }
-.steam-achievement-copy p { margin: 4px 0 0; }
-.steam-achievement-name { font-weight: 600; }
-.steam-achievements .el-button[aria-disabled='true'] { opacity: .7; cursor: default; }
+.steam-page .el-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Summary strip */
+.steam-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 4px 0 6px;
+}
+.steam-stat-card {
+  display: grid;
+  gap: 2px;
+  padding: 14px 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: var(--studio-card-shadow);
+  min-width: 0;
+}
+.steam-stat-card__label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.steam-stat-card__value {
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+.steam-stat-card.is-gold .steam-stat-card__value {
+  color: var(--steep-sienna);
+}
+.steam-stat-card__hint {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* Gallery grid */
+.steam-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 18px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.steam-grid > li { min-width: 0; }
+.steam-game-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  box-shadow: var(--studio-card-shadow);
+  transition: transform var(--motion-base) var(--motion-ease-standard),
+    border-color var(--motion-base) var(--motion-ease-standard),
+    box-shadow var(--motion-base) var(--motion-ease-standard);
+}
+@media (hover: hover) {
+  .steam-game-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--control-border-hover);
+    box-shadow: var(--studio-card-shadow-hover);
+  }
+}
+.steam-game-card:focus-visible,
+.steam-game-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.steam-game-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+.steam-game-cover__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.steam-game-cover__backdrop {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(18px) saturate(1.15);
+  opacity: 0.55;
+  transform: scale(1.06);
+}
+.steam-game-cover__fg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  padding: 6px;
+  box-sizing: border-box;
+}
+.steam-game-cover__fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  background: linear-gradient(155deg, var(--color-surface-subtle), var(--color-surface-hover));
+  color: var(--color-text-secondary);
+}
+.steam-game-cover__monogram {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  opacity: 0.72;
+}
+.steam-game-cover__empty-label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.steam-perfect-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--steep-peach);
+  color: var(--steep-sienna);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+.steam-perfect-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--steep-peach);
+  color: var(--steep-sienna);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.steam-game-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.steam-game-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.steam-game-card__title {
+  font-size: var(--font-card-title);
+  font-weight: 600;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.steam-game-card__progress {
+  margin-top: auto;
+  display: grid;
+  gap: 6px;
+}
+.steam-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  overflow: hidden;
+}
+.steam-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-link);
+  transition: width 240ms ease;
+}
+.steam-progress-fill.is-perfect {
+  background: #c88a2e;
+}
+.steam-game-card__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.steam-game-card__pct {
+  font-weight: 600;
+  color: var(--color-text);
+}
+.steam-game-card__empty {
+  margin: auto 0 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* List view */
+.steam-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.steam-list > li { min-width: 0; }
+.steam-game-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  text-decoration: none;
+  color: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: var(--studio-card-shadow);
+  transition: border-color var(--motion-base) var(--motion-ease-standard),
+    box-shadow var(--motion-base) var(--motion-ease-standard);
+}
+@media (hover: hover) {
+  .steam-game-row:hover {
+    border-color: var(--control-border-hover);
+    box-shadow: var(--studio-card-shadow-hover);
+  }
+}
+.steam-game-row__cover {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 68px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+.steam-game-row__cover .steam-game-cover__monogram {
+  font-size: 14px;
+}
+.steam-game-row__cover .steam-game-cover__empty-label {
+  display: none;
+}
+.steam-game-row__body {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.steam-game-row__body .steam-progress-track {
+  max-width: 280px;
+}
+.steam-game-row__body .steam-game-card__meta {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.steam-game-row__synced {
+  flex: none;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 700px) {
+  .steam-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .steam-stat-card { padding: 12px; }
+  .steam-stat-card__value { font-size: 20px; }
+  .steam-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
   .steam-toolbar-actions > .el-button, .steam-toolbar-actions .media-view-toggle button { min-height: 44px; }
+  .steam-game-row__synced { display: none; }
 }
 @media (max-width: 480px) {
   .steam-message, .steam-add { padding: 14px; }

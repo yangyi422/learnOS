@@ -41,13 +41,37 @@ func TestSteamGameSyncPreservesPinsAndLastSuccessfulSnapshot(t *testing.T) {
 	const steamID = "76561198000000000"
 	const apiKey = "test-key-never-serialize"
 	svc := NewSteamGameService(repository.NewSteamGameRepository(db), repository.NewSteamCredentialsRepository(t.TempDir()), apiKey, steamID)
-	progress := `{"playerstats":{"success":true,"achievements":[{"apiname":"first","achieved":1}]}}`
-	const schema = `{"game":{"gameName":"测试游戏","availableGameStats":{"achievements":[{"name":"first","displayName":"First"},{"name":"next","displayName":"Next","hidden":1}]}}}`
-	requests := 0
+	progress := `{"playerstats":{"success":true,"achievements":[{"apiname":"first","achieved":1,"unlocktime":1700000000}]}}`
+	const schema = `{"game":{"gameName":"ValveTestApp123","availableGameStats":{"achievements":[{"name":"first","displayName":"First","icon":"https://cdn.example/first.jpg","icongray":"https://cdn.example/first_gray.jpg"},{"name":"next","displayName":"Next","hidden":1,"icon":"https://cdn.example/next.jpg","icongray":"https://cdn.example/next_gray.jpg"}]}}}`
+	const appDetails = `{"123":{"success":true,"data":{"name":"测试游戏中文名","header_image":"https://cdn.example/123/header.jpg"}}}`
+	const browseItems = `{"response":{"store_items":[{"appid":123,"name":"测试游戏中文名","assets":{"asset_url_format":"steam/apps/123/hash/${FILENAME}","header":"header.jpg","library_capsule":"library_600x900.jpg"}}]}}`
+	const globalPct = `{"achievementpercentages":{"achievements":[{"name":"first","percent":42.5},{"name":"next","percent":"3.2"}]}}`
+	apiRequests := 0
 	retryProgress := false
 	svc.client.Transport = steamTestTransport(func(req *http.Request) (*http.Response, error) {
-		requests++
-		if req.URL.Scheme != "https" || req.URL.Host != "api.steampowered.com" || req.Method != http.MethodGet ||
+		if req.Method != http.MethodGet || req.URL.Scheme != "https" {
+			t.Fatalf("unexpected Steam request: %s %s", req.Method, req.URL)
+		}
+		if req.URL.Host == "store.steampowered.com" && req.URL.Path == "/api/appdetails" {
+			if req.Header.Get("x-webapi-key") != "" || req.URL.Query().Has("steamid") {
+				t.Fatal("store metadata request must not send credentials")
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(appDetails))}, nil
+		}
+		if req.URL.Host == "api.steampowered.com" && req.URL.Path == "/IStoreBrowseService/GetItems/v1/" {
+			if req.Header.Get("x-webapi-key") != "" || req.URL.Query().Has("steamid") {
+				t.Fatal("store browse request must not send credentials")
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(browseItems))}, nil
+		}
+		if req.URL.Host == "api.steampowered.com" && req.URL.Path == "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/" {
+			if req.Header.Get("x-webapi-key") != "" || req.URL.Query().Has("steamid") || req.URL.Query().Get("gameid") != "123" {
+				t.Fatalf("unexpected global percentages request: %s", req.URL)
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(globalPct))}, nil
+		}
+		apiRequests++
+		if req.URL.Host != "api.steampowered.com" ||
 			req.Header.Get("x-webapi-key") != apiKey || strings.Contains(req.URL.String(), apiKey) || req.URL.Query().Get("appid") != "123" {
 			t.Fatalf("unexpected Steam request: %s %s", req.Method, req.URL)
 		}
@@ -74,11 +98,21 @@ func TestSteamGameSyncPreservesPinsAndLastSuccessfulSnapshot(t *testing.T) {
 
 	ctx := context.Background()
 	game, err := svc.Add(ctx, 1, "https://store.steampowered.com/app/123/test/?l=schinese")
-	if err != nil || game.UnlockedCount != 1 || len(game.Achievements) != 2 || game.Achievements[1].Unlocked || !game.Achievements[1].Hidden {
+	if err != nil || game.Title != "测试游戏中文名" ||
+		game.CoverURL != "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/123/hash/library_600x900.jpg" ||
+		game.HeaderURL != "https://cdn.example/123/header.jpg" ||
+		game.UnlockedCount != 1 || len(game.Achievements) != 2 || game.Achievements[1].Unlocked || !game.Achievements[1].Hidden {
 		t.Fatalf("invalid initial snapshot: %+v, %v", game, err)
 	}
-	if _, err := svc.Add(ctx, 1, "123"); err != nil || requests != 2 {
-		t.Fatalf("adding the same app must reuse its snapshot: requests=%d, err=%v", requests, err)
+	if game.Achievements[0].IconURL != "https://cdn.example/first.jpg" ||
+		game.Achievements[0].IconGrayURL != "https://cdn.example/first_gray.jpg" ||
+		game.Achievements[0].UnlockedAt == nil || game.Achievements[0].UnlockedAt.Unix() != 1700000000 ||
+		game.Achievements[0].GlobalPercent == nil || *game.Achievements[0].GlobalPercent != 42.5 ||
+		game.Achievements[1].GlobalPercent == nil || *game.Achievements[1].GlobalPercent != 3.2 {
+		t.Fatalf("achievement metadata not populated: %+v", game.Achievements)
+	}
+	if _, err := svc.Add(ctx, 1, "123"); err != nil || apiRequests != 2 {
+		t.Fatalf("adding the same app must reuse its snapshot: apiRequests=%d, err=%v", apiRequests, err)
 	}
 	if err := svc.Pin(ctx, 1, game.AppID, "next", true); err != nil {
 		t.Fatal(err)
@@ -86,27 +120,104 @@ func TestSteamGameSyncPreservesPinsAndLastSuccessfulSnapshot(t *testing.T) {
 	if err := svc.Pin(ctx, 2, game.AppID, "next", false); !errors.Is(err, repository.ErrSteamGameNotFound) {
 		t.Fatalf("pin must be scoped to the authenticated owner: %v", err)
 	}
-	progress = `{"playerstats":{"success":true,"achievements":[{"apiname":"first","achieved":1},{"apiname":"next","achieved":1}]}}`
-	retryProgress = true
-	beforeSync := requests
-	game, err = svc.Sync(ctx, 1, game.AppID)
-	if err != nil || game.UnlockedCount != 2 || len(game.Achievements) != 2 || !game.Achievements[1].Pinned {
-		t.Fatalf("sync failed to update progress and retain pins: %+v, %v", game, err)
+	if updated, err := svc.UpdateMetadata(ctx, 1, game.AppID, "自定义标题", "https://img.example/custom.jpg"); err != nil ||
+		updated.CustomTitle != "自定义标题" || updated.CustomCoverURL != "https://img.example/custom.jpg" {
+		t.Fatalf("update metadata failed: %+v, %v", updated, err)
 	}
-	if requests-beforeSync != 3 {
-		t.Fatalf("expected one schema read and one retry of the progress request, got %d requests", requests-beforeSync)
+	progress = `{"playerstats":{"success":true,"achievements":[{"apiname":"first","achieved":1,"unlocktime":1700000000},{"apiname":"next","achieved":1,"unlocktime":1700000500}]}}`
+	retryProgress = true
+	beforeSync := apiRequests
+	game, err = svc.Sync(ctx, 1, game.AppID)
+	if err != nil || game.UnlockedCount != 2 || len(game.Achievements) != 2 || !game.Achievements[1].Pinned ||
+		game.CustomTitle != "自定义标题" || game.CustomCoverURL != "https://img.example/custom.jpg" {
+		t.Fatalf("sync failed to update progress and retain pins/custom metadata: %+v, %v", game, err)
+	}
+	if apiRequests-beforeSync != 3 {
+		t.Fatalf("expected one schema read and one retry of the progress request, got %d requests", apiRequests-beforeSync)
 	}
 	progress = `{"playerstats":{"success":true,"achievements":[{"apiname":"next"}]}}`
 	if _, err := svc.Sync(ctx, 1, game.AppID); !errors.Is(err, ErrSteamProgress) {
 		t.Fatalf("incomplete Steam response should fail: %v", err)
 	}
 	stored, err := svc.Detail(ctx, 1, game.AppID)
-	if err != nil || !stored.SyncedAt.Equal(game.SyncedAt) || stored.UnlockedCount != 2 || !stored.Achievements[1].Pinned {
+	if err != nil || !stored.SyncedAt.Equal(game.SyncedAt) || stored.UnlockedCount != 2 || !stored.Achievements[1].Pinned ||
+		stored.CustomTitle != "自定义标题" {
 		t.Fatalf("failed sync replaced the successful snapshot: %+v, %v", stored, err)
 	}
 	encoded, err := json.Marshal(stored)
 	if err != nil || strings.Contains(string(encoded), apiKey) || strings.Contains(string(encoded), steamID) {
 		t.Fatalf("game details must not serialize credentials: %v", err)
+	}
+}
+
+func TestSteamGameStoreFallbackAndMetadataLifecycle(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = conn.Close() })
+	if err := db.AutoMigrate(&model.SteamGame{}, &model.SteamAchievement{}); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewSteamGameService(repository.NewSteamGameRepository(db), repository.NewSteamCredentialsRepository(t.TempDir()), "test-key", "76561198000000000")
+	svc.client.Transport = steamTestTransport(func(req *http.Request) (*http.Response, error) {
+		switch req.URL.Path {
+		case "/ISteamUserStats/GetSchemaForGame/v2/":
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"game":{"gameName":"Fallback Title","availableGameStats":{"achievements":[{"name":"a1","displayName":"A1"}]}}}`))}, nil
+		case "/ISteamUserStats/GetPlayerAchievements/v1/":
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"playerstats":{"success":true,"achievements":[{"apiname":"a1","achieved":0}]}}`))}, nil
+		default:
+			// Simulate store metadata and global percentage endpoints failing.
+			return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody}, nil
+		}
+	})
+
+	ctx := context.Background()
+	game, err := svc.Add(ctx, 1, "71340")
+	if err != nil {
+		t.Fatalf("store/global failure must not block sync: %v", err)
+	}
+	if game.Title != "Fallback Title" ||
+		!strings.HasSuffix(game.CoverURL, "/71340/library_600x900.jpg") ||
+		!strings.HasSuffix(game.HeaderURL, "/71340/header.jpg") ||
+		game.Achievements[0].GlobalPercent != nil {
+		t.Fatalf("unexpected fallback snapshot: %+v", game)
+	}
+
+	// Reject invalid custom cover URLs.
+	for _, bad := range []string{"javascript:alert(1)", "ftp://example.com/a.jpg", "not-a-url"} {
+		if _, err := svc.UpdateMetadata(ctx, 1, 71340, "ok", bad); !errors.Is(err, ErrSteamMetadataInput) {
+			t.Fatalf("expected ErrSteamMetadataInput for %q, got %v", bad, err)
+		}
+	}
+	// Clearing custom fields restores official values.
+	if _, err := svc.UpdateMetadata(ctx, 1, 71340, "自定义名", "https://example.com/c.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err := svc.UpdateMetadata(ctx, 1, 71340, "", "")
+	if err != nil || cleared.CustomTitle != "" || cleared.CustomCoverURL != "" {
+		t.Fatalf("clearing custom metadata failed: %+v, %v", cleared, err)
+	}
+
+	// Delete is scoped to owner and removes game + achievements.
+	if err := svc.Delete(ctx, 2, 71340); !errors.Is(err, repository.ErrSteamGameNotFound) {
+		t.Fatalf("delete must be scoped to owner: %v", err)
+	}
+	if err := svc.Delete(ctx, 1, 71340); err != nil {
+		t.Fatalf("delete failed: %v", err)
+	}
+	if _, err := svc.Detail(ctx, 1, 71340); !errors.Is(err, repository.ErrSteamGameNotFound) {
+		t.Fatalf("deleted game still found: %v", err)
+	}
+	var remaining int64
+	if err := db.Model(&model.SteamAchievement{}).Count(&remaining).Error; err != nil || remaining != 0 {
+		t.Fatalf("expected 0 remaining achievements after delete, got %d (err=%v)", remaining, err)
 	}
 }
 

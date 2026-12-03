@@ -160,6 +160,40 @@ func (h *Handler) pinSteamAchievement(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"pinned": *input.Pinned}})
 }
 
+func (h *Handler) updateSteamGame(c *gin.Context) {
+	user, appID, ok := steamGameTarget(c)
+	if !ok {
+		return
+	}
+	var input struct {
+		CustomTitle    string `json:"custom_title"`
+		CustomCoverURL string `json:"custom_cover_url"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+	if c.ShouldBindJSON(&input) != nil {
+		steamGameError(c, service.ErrSteamMetadataInput)
+		return
+	}
+	game, err := h.steamGames.UpdateMetadata(c.Request.Context(), user, appID, input.CustomTitle, input.CustomCoverURL)
+	if err != nil {
+		steamGameError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": game})
+}
+
+func (h *Handler) deleteSteamGame(c *gin.Context) {
+	user, appID, ok := steamGameTarget(c)
+	if !ok {
+		return
+	}
+	if err := h.steamGames.Delete(c.Request.Context(), user, appID); err != nil {
+		steamGameError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"deleted": true}})
+}
+
 func steamGameTarget(c *gin.Context) (uint, uint32, bool) {
 	user, ok := projectUserID(c)
 	if !ok {
@@ -186,6 +220,8 @@ func steamGameError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrSteamGameInput):
 		status, code, message, retryable = http.StatusBadRequest, "STEAM_INVALID_INPUT", "请输入 Steam 商店游戏链接或数字 AppID。", false
+	case errors.Is(err, service.ErrSteamMetadataInput):
+		status, code, message, retryable = http.StatusBadRequest, "STEAM_INVALID_METADATA", "请输入 255 字以内的名称，以及有效的 http/https 封面链接（留空恢复默认）。", false
 	case errors.Is(err, repository.ErrSteamGameNotFound):
 		status, code, message, retryable = http.StatusNotFound, "STEAM_NOT_FOUND", "找不到这款游戏或成就。", false
 	case errors.Is(err, service.ErrSteamNotConfigured):

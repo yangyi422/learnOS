@@ -1,23 +1,33 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+	"learnos/internal/auth"
+	"learnos/internal/model"
+	"learnos/internal/repository"
 	"learnos/internal/service"
 )
 
 func TestSteamGameSyncReportsRateLimitAndTimeout(t *testing.T) {
 	for _, test := range []struct {
-		err    error
-		status int
-		code   string
+		err       error
+		status    int
+		code      string
+		retryable bool
 	}{
-		{service.ErrSteamRateLimited, http.StatusTooManyRequests, "STEAM_RATE_LIMITED"},
-		{service.ErrSteamTimeout, http.StatusGatewayTimeout, "STEAM_TIMEOUT"},
+		{service.ErrSteamRateLimited, http.StatusTooManyRequests, "STEAM_RATE_LIMITED", true},
+		{service.ErrSteamTimeout, http.StatusGatewayTimeout, "STEAM_TIMEOUT", true},
+		{service.ErrSteamMetadataInput, http.StatusBadRequest, "STEAM_INVALID_METADATA", false},
 	} {
 		t.Run(test.code, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
@@ -32,9 +42,69 @@ func TestSteamGameSyncReportsRateLimitAndTimeout(t *testing.T) {
 			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
 				t.Fatal(err)
 			}
-			if recorder.Code != test.status || body.Error.Code != test.code || !body.Error.Retryable {
+			if recorder.Code != test.status || body.Error.Code != test.code || body.Error.Retryable != test.retryable {
 				t.Fatalf("unexpected Steam error response: %d %s", recorder.Code, recorder.Body)
 			}
 		})
+	}
+}
+
+func TestSteamGameUpdateAndDeleteHandlers(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&model.SteamGame{}, &model.SteamAchievement{}); err != nil {
+		t.Fatal(err)
+	}
+	repo := repository.NewSteamGameRepository(db)
+	game := model.SteamGame{UserID: 1, AppID: 620, Title: "Portal 2", SyncedAt: time.Now().UTC()}
+	if err := repo.Save(context.Background(), &game, []model.SteamAchievement{{Key: "a1", Name: "A1", Position: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	handler := &Handler{}
+	handler.SetSteamGames(service.NewSteamGameService(repo, repository.NewSteamCredentialsRepository(t.TempDir()), "", ""))
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(auth.WithPrincipal(c.Request.Context(), auth.Principal{UserID: 1, Role: "admin"}))
+		c.Next()
+	})
+	router.PATCH("/api/v1/library/steam-games/:appID", handler.updateSteamGame)
+	router.DELETE("/api/v1/library/steam-games/:appID", handler.deleteSteamGame)
+
+	// Invalid cover URL returns 400
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/library/steam-games/620", strings.NewReader(`{"custom_title":"传送门 2","custom_cover_url":"javascript:alert(1)"}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid cover url, got %d: %s", rec.Code, rec.Body)
+	}
+
+	// Valid PATCH updates metadata
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPatch, "/api/v1/library/steam-games/620", strings.NewReader(`{"custom_title":"传送门 2","custom_cover_url":"https://example.com/p2.jpg"}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"custom_title":"传送门 2"`) {
+		t.Fatalf("unexpected PATCH response: %d %s", rec.Code, rec.Body)
+	}
+
+	// DELETE removes game
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/library/steam-games/620", nil)
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("unexpected DELETE response: %d %s", rec.Code, rec.Body)
+	}
+
+	// Second DELETE returns 404
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/library/steam-games/620", nil)
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 after delete, got %d: %s", rec.Code, rec.Body)
 	}
 }

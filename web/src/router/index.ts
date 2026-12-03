@@ -76,6 +76,7 @@ const router = createRouter({
     { path: '/explore/library/media/bookshelf', redirect: '/explore/library/media/books' },
   { path: '/explore/library/media/series/:externalID', component: () => import('../views/MediaSeriesView.vue'), meta: { title: '电视剧' } },
   { path: '/explore/library/media/games', component: () => import('../views/SteamGamesView.vue'), meta: { title: '游戏成就', requiresAdmin: true } },
+  { path: '/explore/library/media/games/:appId', component: () => import('../views/SteamGameDetailView.vue'), meta: { title: '游戏成就详情', requiresAdmin: true } },
   { path: '/explore/library/media/:kind(movies|series)', component: () => import('../views/MediaCategoryView.vue'), meta: { title: '媒体分类' } },
     { path: '/explore/library', component: LibraryView, meta: { title: '我的资料库' } },
     { path: '/explore/library/:collection', redirect: '/explore/library' },
