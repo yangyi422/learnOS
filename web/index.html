@@ -1,39 +1,29 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="botanical">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#05070a" />
+    <meta name="theme-color" content="#F4F1EA" />
     <meta name="description" content="LearnOS / LifeOS：自托管的个人长期学习与生活管理工作台。" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317191c'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%23f8f8f9' font-family='sans-serif'%3EL%3C/text%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232E4A3B'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%23FAF8F4' font-family='Georgia,serif'%3EL%3C/text%3E%3C/svg%3E" />
     <title>LearnOS</title>
     <script>
-      // 皮肤在首帧之前落到 <html>，避免背景层与 token 闪烁。
-      // 与 web/src/theme.ts 的 SKIN_MAP 保持一致。
+      // 主题在首帧之前落到 <html>，避免画布与卡片闪烁。
+      // 与 web/src/theme.ts 的 THEME_MAP 保持一致；旧键（learnos-skin / learnos-theme）不迁移。
       try {
-        var MODES = { holo: 'dark', neon: 'dark', aurora: 'light' }
-        var COLORS = { holo: '#05070a', neon: '#06070b', aurora: '#f1f3fc' }
-        var saved = localStorage.getItem('learnos-skin')
-        var id = 'holo'
-        if (saved && Object.prototype.hasOwnProperty.call(MODES, saved)) id = saved
-        else {
-          // 迁移：没有皮肤偏好时按旧版明暗偏好落到最接近的一套。
-          var legacy = localStorage.getItem('learnos-theme')
-          if (legacy === 'light') id = 'aurora'
-          else if (legacy === 'dark') id = 'holo'
-          else if (legacy === 'system') id = matchMedia('(prefers-color-scheme: dark)').matches ? 'holo' : 'aurora'
-        }
+        var COLORS = { botanical: '#F4F1EA', terracotta: '#F5EFE8', nordic: '#EEF2F5', plum: '#F3EFF2', darkroom: '#141513' }
+        var MODES = { botanical: 'light', terracotta: 'light', nordic: 'light', plum: 'light', darkroom: 'dark' }
+        var saved = localStorage.getItem('learnos-film-theme')
+        var id = Object.prototype.hasOwnProperty.call(COLORS, saved) ? saved : 'botanical'
         var root = document.documentElement
-        root.dataset.skin = id
-        root.dataset.theme = MODES[id]
+        root.dataset.theme = id
         root.style.colorScheme = MODES[id]
         var meta = document.querySelector('meta[name="theme-color"]')
         if (meta) meta.setAttribute('content', COLORS[id])
       } catch (error) {
         var fallback = document.documentElement
-        fallback.dataset.skin = 'holo'
-        fallback.dataset.theme = 'dark'
-        fallback.style.colorScheme = 'dark'
+        fallback.dataset.theme = 'botanical'
+        fallback.style.colorScheme = 'light'
       }
     </script>
   </head>

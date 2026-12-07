@@ -2,7 +2,6 @@
 import { onErrorCaptured, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
-import SkinBackdrop from '@/components/ambient/SkinBackdrop.vue'
 
 const route = useRoute()
 const messageConfig = { offset: 76 }
@@ -20,7 +19,6 @@ onErrorCaptured((error) => {
 </script>
 
 <template>
-  <SkinBackdrop />
   <el-config-provider :message="messageConfig">
     <div v-if="renderError" class="app-fatal" role="alert">
       <h1>页面出现异常</h1>

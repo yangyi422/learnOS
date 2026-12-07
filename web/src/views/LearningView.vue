@@ -533,7 +533,7 @@ onBeforeUnmount(() => {
 
 .learning-page { position: relative; padding-bottom: 180px; }
 .learning-page .editorial-layout { display: block; min-height: 320px; max-width: var(--page-reading-width); margin-inline: auto; }
-.learning-context-header h1 { font-family: var(--font-ui); font-size: var(--font-page-title); font-weight: 600; letter-spacing: -.025em; }
+.learning-context-header h1 { font-family: var(--font-display); font-size: var(--font-page-title); font-weight: 600; letter-spacing: -.025em; }
 .learning-context-header h1 small { font-family: var(--font-ui); font-size: 14px; font-weight: 400; margin-left: 12px; color: var(--text-secondary); }
 .lesson-notes { padding: 20px 0; border-bottom: 1px solid var(--border-default); }
 .notes-toggle { display: inline-flex; align-items: center; margin-bottom: 14px; padding: 4px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); cursor: pointer; font: inherit; font-size: 12px; font-weight: 500; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }

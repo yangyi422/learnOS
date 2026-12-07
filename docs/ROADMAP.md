@@ -1,5 +1,21 @@
 # LearnOS Roadmap
 
+## 森系胶片 · 实体手账风重构（2026-12-07，进行中）
+
+阶段一（主题层）已完成并部署；阶段二 / 三 / 四未开始。规范见 [design.md](../design.md)。
+
+- [x] **主题轴换成 5 套实体胶片色系**：`<html data-theme>` 承载 `botanical` / `terracotta` / `nordic` / `plum` / `darkroom`，持久化新键 `learnos-film-theme`；旧键 `learnos-skin` / `learnos-theme` **不迁移**（两套设计语言不可互换，硬映射只会得到半新半旧的界面）。`theme.ts` 与 `index.html` 内联启动脚本同步，首帧前落主题避免闪烁。
+- [x] **颜色收敛到 `web/src/theme.css`**：5 套色值 + 共享派生 token + 35mm 胶片颗粒层（`body::after`，SVG `feTurbulence`，`opacity .03`，`pointer-events: none`）+ 衬线/等宽排版。`workspace-theme.css` / `glass-system.css` 改为只保留别名映射与结构规则，**不再写死任何色值、不再按 `data-theme` 分支**。
+- [x] **删除皮肤层与背景光场**：`skin-theme.css`、`ambient/SkinBackdrop.vue`、`ambient/HomeAmbient.vue`、`HomeLightField.vue` 已删除。实测全站 `backdrop-filter` 0 处、`--skin-*` 残留 0 处、`.bgfx` 不存在。
+- [x] **自托管衬线字体**：Newsreader 400/500/600 + Noto Serif SC 400/600（202 个 unicode-range 分片，9 MB）落到 `web/public/fonts`；`web/src/fonts.css` 由 `.tmp/gen-fonts.mjs` 从 `@fontsource` 生成，只保留 woff2 并带 `unicode-range`。
+- [x] **弹簧曲线**：`--ease-spring: cubic-bezier(.34, 1.56, .64, 1)` 与 `--motion-spring: 420ms` 定义在 `motion/tokens.css`；`.el-button` 已落地按压回弹（`:active` → `scale(.96)`）。
+- [x] **验证**：`typecheck` 通过；单元测试 22 文件 / 75 用例通过；`build:check` 通过（隔离输出 `.tmp/dist-check`，未覆盖 `internal/webassets/dist`）；本机部署 `/health` 200、首页资源 `assets/index-B2rqEiB1.js`；真实 Chrome 5 主题 × 1440 / 390 截图 + 审计，18 项对比度检查 **0 失败**（最低文字 4.51:1、描边 3.03:1），`h1` 实际渲染 Newsreader。
+- [ ] **阶段二（布局与导航）**：移除卡片描边 / 页眉横线 / 列表分割线、内容区收敛到 `max-width: 1120px`、吸顶导航滑动指示块 `NavSlider`、右上角 5 色主题圆点 `ThemeDots`、数字位点逐组件绑等宽 + `tabular-nums`。
+- [ ] **阶段三（3D 与动效）**：`directives/tiltHolo.ts` + `components/fx/TiltCard.vue`（`perspective: 1000px`、`preserve-3d`、`will-change`、`±13deg`、反向动态 `box-shadow`、前景 `translateZ(28px)`、全息层 `pointer-events: none` + `mix-blend-mode` + `radial-gradient` + `--mx` / `--my`、`mouseleave` 弹簧回弹）；弹簧接入导航滑块 / 待办勾选 / 看板拖拽落位 / 弹窗展开。
+- [ ] **阶段四（命令面板与热力图）**：全局 Ctrl/Cmd+K `CommandPalette.vue`（复用 `QuickCaptureDialog` 的快速录入能力，首页搜索保留不变）；学习打卡热力图（受「业务逻辑、路由、数据结构不变」约束，只用现有 API 或 localStorage）；**10 个 spec 约 137 处皮肤 / 玻璃 / 描边断言统一重写**。
+- [ ] 未验证：Safari / Firefox 与真实触屏设备；工作台与各业务页的 5 主题截图（留到阶段二一起做，避免为截图捏造业务数据）；E2E 重写后的全量回归。
+- [ ] 已知风险：用户自定义强调色不受对比度红线约束（保留既有功能的取舍）；衬线字体约 9 MB 进入 `internal/webassets/dist`，Go 二进制体积相应增大。
+
 ## 三套皮肤落地：颜色层（2026-12-04）
 
 - [x] **皮肤轴取代明暗轴**：`web/src/theme.ts` 从 `light / dark / system` 偏好改为 `holo / neon / aurora` 皮肤，每套锁定自己的 `data-theme`（holo / neon 深、aurora 浅）；`data-skin` 与 `data-theme` 同时写入 `<html>`，localStorage 键由 `learnos-theme` 改为 `learnos-skin`；`web/index.html` 内联启动脚本同步，首帧前落皮肤避免闪烁。

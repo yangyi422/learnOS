@@ -1,35 +1,39 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="botanical">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#F4F1EA" />
+    <meta name="description" content="LearnOS / LifeOS：自托管的个人长期学习与生活管理工作台。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232E4A3B'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%23FAF8F4' font-family='Georgia,serif'%3EL%3C/text%3E%3C/svg%3E" />
     <title>LearnOS</title>
     <script>
+      // 主题在首帧之前落到 <html>，避免画布与卡片闪烁。
+      // 与 web/src/theme.ts 的 THEME_MAP 保持一致；旧键（learnos-skin / learnos-theme）不迁移。
       try {
-        const saved = localStorage.getItem('learnos-theme')
-        const theme = saved === 'dark' || (saved === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
-        document.documentElement.dataset.theme = theme
-        document.documentElement.style.colorScheme = theme
-      } catch { document.documentElement.dataset.theme = 'light'; document.documentElement.style.colorScheme = 'light' }
+        var COLORS = { botanical: '#F4F1EA', terracotta: '#F5EFE8', nordic: '#EEF2F5', plum: '#F3EFF2', darkroom: '#141513' }
+        var MODES = { botanical: 'light', terracotta: 'light', nordic: 'light', plum: 'light', darkroom: 'dark' }
+        var saved = localStorage.getItem('learnos-film-theme')
+        var id = Object.prototype.hasOwnProperty.call(COLORS, saved) ? saved : 'botanical'
+        var root = document.documentElement
+        root.dataset.theme = id
+        root.style.colorScheme = MODES[id]
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', COLORS[id])
+      } catch (error) {
+        var fallback = document.documentElement
+        fallback.dataset.theme = 'botanical'
+        fallback.style.colorScheme = 'light'
+      }
     </script>
-    <script type="module" crossorigin src="/assets/index-Ci-6Oj9a.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/PageShell-DAcaLpo9.js">
-    <link rel="modulepreload" crossorigin href="/assets/use-global-config-p-SwLvU6.js">
-    <link rel="modulepreload" crossorigin href="/assets/message-box-B71-x6RW.js">
-    <link rel="modulepreload" crossorigin href="/assets/message-BZtZ7nZb.js">
-    <link rel="modulepreload" crossorigin href="/assets/useApi-DtucMc-S-DpBR5VOz.js">
-    <link rel="modulepreload" crossorigin href="/assets/http-B2n06yyn.js">
-    <link rel="modulepreload" crossorigin href="/assets/valueItemsPresentation-B0QFxRY-.js">
-    <link rel="modulepreload" crossorigin href="/assets/externalLinks-CsQKeL8t.js">
-    <link rel="modulepreload" crossorigin href="/assets/bookshelf-URBPVP-g.js">
-    <link rel="modulepreload" crossorigin href="/assets/mediaHub-Dxz9_UVO.js">
-    <link rel="stylesheet" crossorigin href="/assets/PageShell-CLyb5qrx.css">
-    <link rel="stylesheet" crossorigin href="/assets/valueItemsPresentation-DgcoUTE6.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-BZ8t7Qpl.css">
-    <link rel="stylesheet" crossorigin href="/assets/library-CyoQ7mAG.css">
+    <script type="module" crossorigin src="/assets/index-B2rqEiB1.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/framework-BuBafxHC.js">
+    <link rel="modulepreload" crossorigin href="/assets/element-plus-htUQe6wR.js">
+    <link rel="modulepreload" crossorigin href="/assets/http-eR_YA9n8.js">
+    <link rel="stylesheet" crossorigin href="/assets/element-plus-C_gDB-KB.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-CaguHLIf.css">
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"></div>
   </body>
 </html>

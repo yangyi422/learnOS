@@ -1,86 +1,10 @@
-/* Shared Steep Warm-Paper surface and control roles.
+/* 卡片与浮层的表面配方。
+   颜色与材质 token 全部来自 theme.css；本文件只负责「哪些元素套哪条配方」，
+   不写死任何色值，也不再按 data-theme 分支。
    Static cards rely on quiet tonal paper steps with no drop shadow;
    floating controls, composers, and dialogs stay crisp and legible. */
-:root, :root[data-theme] {
-  --material-surface-fill: var(--home-panel);
-  --material-surface-fill-hover: var(--home-panel-hover);
-  --material-surface-edge: var(--home-edge);
-  --material-surface-rim: none;
-  --material-surface-glint: transparent;
-  --material-surface-shade: transparent;
-  --material-surface-sheen: transparent;
-  --material-surface-inset: none;
-  --material-surface-hover-shadow: var(--studio-card-shadow-hover);
-  --material-surface-filter: none;
-  --material-surface-shadow: var(--studio-card-shadow);
-  --material-surface-shadow-hover: var(--studio-card-shadow-hover);
-  --material-surface-feather: 0px;
-  --material-surface-film: none;
-  --material-surface-fallback: var(--home-panel);
-  --material-reading-fill: #ffffff;
-  --material-control-fill: var(--color-surface);
-  --glass-card-base: var(--material-surface-fill);
-  --glass-card-hover: var(--material-surface-fill-hover);
-  --glass-card-edge: var(--material-surface-edge);
-  --glass-reading: var(--material-reading-fill);
-  --glass-control: var(--material-control-fill);
-  --color-canvas: var(--home-canvas);
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f0f1f4;
-  --color-surface-hover: #e8e9ee;
-  --color-text: var(--home-ink);
-  --color-text-secondary: var(--home-secondary);
-  --color-text-muted: var(--home-muted);
-  --color-border: rgba(23, 25, 28, .08);
-  --color-border-strong: #767a84;
-  --color-accent: var(--home-primary);
-  --color-accent-hover: var(--home-primary-hover);
-  --color-accent-soft: #fde7d9;
-  --color-link: var(--home-link);
-  --color-focus: var(--home-link);
-  --color-primary: var(--home-link);
-  --button-primary-text: var(--home-primary-text, #ffffff);
-  --card-surface: var(--home-panel);
-  --card-surface-hover: var(--home-panel-hover);
-  --card-border: var(--home-edge);
-  --card-border-hover: var(--control-border-hover);
-  --shadow-card: var(--studio-card-shadow);
-  --shadow-card-hover: var(--studio-card-shadow-hover);
-  --drawer-bg: var(--color-surface);
-  --drawer-control: var(--color-surface-subtle);
-  --drawer-edge: var(--color-border);
-  --drawer-shadow: var(--shadow-modal);
-  --surface-column: var(--color-surface-subtle);
-  --board-count-bg: var(--color-surface-subtle);
-  --glass-surface: var(--material-surface-fill);
-}
-:root[data-theme='dark'] {
-  --color-canvas: #0d0e11;
-  --color-surface: #16171c;
-  --color-surface-subtle: #1e2026;
-  --color-surface-hover: #262830;
-  --color-border: rgba(255, 255, 255, .08);
-  --color-border-strong: #8b8986;
-  --color-accent-soft: #31231d;
-  --drawer-shadow: var(--shadow-modal);
-  --material-reading-fill: #16171c;
-  --material-control-fill: #16171c;
-}
 
-:root[data-theme='light'] {
-  --material-surface-fill: #ffffff;
-  --material-surface-fill-hover: #ffffff;
-  --material-surface-edge: rgba(23, 25, 28, .08);
-}
-
-:root[data-theme='dark'] {
-  --material-surface-fill: #16171c;
-  --material-surface-fill-hover: #1b1d23;
-  --material-surface-edge: rgba(255, 255, 255, .08);
-  --material-surface-fallback: #16171c;
-}
-
-/* Recipe: surface — crisp Warm-Paper cards with subtle studio elevation. */
+/* Recipe: surface — 纸面卡片：画布/卡片明度差 + 极轻环境阴影。 */
 .app-shell :is(.page-shell,.main-content) :is(.el-card,.current-focus,.dashboard-onboarding,.domain-tile,.discovery-card,.project-list-card,.life-event-card,.life-goal-card,.library-collection-card,.library-entry-card,.media-card,.media-entry-card),
 .app-shell .review-sections > section,
 .app-shell .is-list:not(.has-reader) .library-page-link {
@@ -92,7 +16,7 @@
   backdrop-filter: none;
   transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard);
 }
-/* Compact workbench & metric surfaces stay crisp studio paper white/charcoal. */
+/* Compact workbench & metric surfaces stay crisp studio paper. */
 .app-shell .page-shell .task-card {
   border: 1px solid var(--color-border);
   border-radius: 14px;
@@ -119,7 +43,7 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* Recipe: reading — crisp studio reading & working panes; learning flow stays unboxed. */
+/* Recipe: reading — 阅读与工作面板；学习流保持无框。 */
 .app-shell .page-shell :is(.inbox-list,.finance-content,.library-reader,.life-note-editor) {
   padding: 24px;
   border: 1px solid var(--color-border);

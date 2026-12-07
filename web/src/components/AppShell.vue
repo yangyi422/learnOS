@@ -1,7 +1,6 @@
 <template>
   <el-container class="app-shell" :class="{ 'app-shell--home': route.path === '/' }">
     <el-container class="app-content" direction="vertical">
-      <div class="home-ambient" aria-hidden="true"><HomeAmbient /></div>
       <header class="home-topbar">
         <button ref="mobileMenuButton" type="button" class="mobile-menu-button" aria-label="打开导航" aria-controls="mobile-navigation" :aria-expanded="drawerOpen" @click="openDrawer"><WorkspaceIcon name="menu" /></button>
         <RouterLink to="/" class="home-brand" aria-label="LearnOS 工作区"><strong>LifeOS</strong><span>LearnOS</span></RouterLink>
@@ -57,7 +56,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { currentUser, logout, type User } from '@/api/auth'
 import WorkspaceIcon from '@/components/WorkspaceIcon.vue'
 import HomeAppearanceDialog from '@/components/HomeAppearanceDialog.vue'
-import HomeAmbient from '@/components/ambient/HomeAmbient.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -161,25 +159,18 @@ watch(() => route.fullPath, () => {
 .app-shell { --sidebar-width: 0px; }
 /* The document scrolls; this separate, non-interactive layer stays in the content viewport. */
 .app-shell .app-content { isolation: isolate; background: var(--home-canvas); }
-.home-ambient {
-  position: fixed; inset: 76px 0 0; z-index: -1;
-  pointer-events: none; overflow: hidden;
-  background: var(--home-environment);
-}
 .app-shell .main-content { position: relative; background: transparent; }
 /* One horizontal frame across all authenticated routes. */
 .app-shell--home { --sidebar-width: 0px; }
 .app-shell--home .app-content { background: var(--home-canvas); }
-.app-shell--home .home-ambient { inset: 76px 0 0; background: var(--home-environment); }
-.home-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 20px; height: 64px; flex: none; padding: 0 var(--home-gutter, 32px); background: var(--home-bar); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--home-edge); color: var(--home-ink); }
+.home-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 20px; height: 64px; flex: none; padding: 0 var(--home-gutter, 32px); background: var(--home-bar); -webkit-backdrop-filter: var(--home-bar-filter); backdrop-filter: var(--home-bar-filter); border-bottom: 1px solid var(--home-edge); color: var(--home-ink); }
 .home-brand { display: flex; align-items: baseline; gap: 8px; text-decoration: none; color: var(--home-ink); flex: none; }
 .home-brand strong { font-family: var(--font-ui); font-size: 18px; font-weight: 700; letter-spacing: -.04em; }
 .home-brand > span { font-size: 11px; color: var(--home-muted); opacity: .65; }
 .home-topnav { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; width: max-content; justify-content: center; }
 .home-topnav > a { display: flex; align-items: center; gap: 6px; position: relative; flex: none; height: 34px; padding: 0 13px; border-radius: 999px; color: var(--home-secondary); text-decoration: none; font-size: 13.5px; font-weight: 500; transition: background-color 150ms ease, color 150ms ease; }
 .home-topnav > a:not([aria-current='page']):hover { background: var(--home-tint); color: var(--home-ink); box-shadow: none; }
-.home-topnav > a[aria-current='page'] { background: var(--color-surface); color: var(--home-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
-:global([data-theme='dark']) .home-topnav > a[aria-current='page'] { background: rgba(255, 255, 255, .09); box-shadow: none; }
+.home-topnav > a[aria-current='page'] { background: var(--home-nav-active); color: var(--home-nav-active-text); box-shadow: var(--home-nav-active-shadow); }
 .home-topnav svg { display: none; }
 .home-header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; }
 .home-account { color: var(--home-ink); flex: none; }
@@ -199,7 +190,6 @@ watch(() => route.fullPath, () => {
   .home-header-actions { margin-left: 0; }
   .home-account__button { gap: 4px; }
   .home-account__button > svg { display: none; }
-  .app-shell .home-ambient { inset-block-start: 60px; }
   .app-shell--home .main-content { padding: 24px 16px; }
 }
 </style>

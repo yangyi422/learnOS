@@ -19,13 +19,13 @@
         <fieldset class="appearance-settings__options">
           <legend class="sr-only">选择界面风格</legend>
           <button
-            v-for="option in skinOptions"
+            v-for="option in themeOptions"
             :key="option.value"
             type="button"
             :aria-label="option.label"
-            :aria-pressed="skin === option.value"
-            :class="{ 'is-active': skin === option.value }"
-            @click="setSkin(option.value)"
+            :aria-pressed="theme === option.value"
+            :class="{ 'is-active': theme === option.value }"
+            @click="setTheme(option.value)"
           >
             <WorkspaceIcon :name="option.icon" />
             <span><strong>{{ option.label }}</strong><small>{{ option.description }}</small></span>
@@ -219,7 +219,7 @@ import StatusTag from '@/components/StatusTag.vue'
 import WorkspaceIcon from '@/components/WorkspaceIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { SKINS, setSkin, useTheme, type SkinId } from '@/theme'
+import { THEMES, setTheme, useTheme, type ThemeId } from '@/theme'
 import HomeAppearanceDialog from '@/components/HomeAppearanceDialog.vue'
 import {
   createBackup, exportLearningData, getAIConfiguration, getConsistency, getDiagnostics, listBackups,
@@ -256,9 +256,9 @@ const createdToken = ref('')
 const error = ref('')
 const liveMessage = ref('')
 const knownModels = ['deepseek-chat', 'deepseek-reasoner']
-const { skin } = useTheme()
+const { theme } = useTheme()
 const appearanceOpen = ref(false)
-const skinOptions: { value: SkinId; label: string; description: string; icon: 'sun' | 'moon' }[] = SKINS.map(item => ({
+const themeOptions: { value: ThemeId; label: string; description: string; icon: 'sun' | 'moon' }[] = THEMES.map(item => ({
   value: item.id,
   label: item.label,
   description: item.description,

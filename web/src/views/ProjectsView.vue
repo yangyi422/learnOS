@@ -488,7 +488,7 @@ watch(() => route.query.task, async value => {
 .projects-tabs button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .projects-tabs button:hover { color: var(--text-primary); }
 .projects-tabs button.is-active { background: var(--color-surface); color: var(--text-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06); }
-:global([data-theme='dark']) .projects-tabs button.is-active { background: var(--color-surface-elevated); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32); }
+:global([data-theme='darkroom']) .projects-tabs button.is-active { background: var(--color-surface-elevated); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32); }
 .projects-toolbar__meta { color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .projects-toolbar__action { height: 32px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--text-secondary); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), filter var(--motion-fast) var(--motion-ease-standard); }
 .projects-toolbar__action:hover:not(:disabled) { border-color: var(--control-border-hover); color: var(--text-primary); }

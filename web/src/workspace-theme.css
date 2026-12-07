@@ -1,124 +1,9 @@
-/* Modern Studio Warm-Paper System: canonical semantic tokens; compatibility aliases share these values. */
-:root,
-:root[data-theme='light'] {
-  color-scheme: light;
-  --color-canvas: #f8f8f9;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f0f1f4;
-  --color-surface-hover: #e8e9ee;
-  --steep-peach: #fde7d9;
-  --steep-sienna: #7a3b20;
-  --steep-fog: #f8f8f9;
-  --color-accent: #17191c;
-  --color-accent-hover: #2d3036;
-  --color-accent-soft: #fde7d9;
-  --color-text: #17191c;
-  --color-text-secondary: #525661;
-  --color-text-muted: #5a5e69; /* accessible on hover/selected/peach surfaces too */
-  --color-border: rgba(23, 25, 28, .08);
-  --color-border-strong: #767a84;
-  --control-border: rgba(23, 25, 28, .12);
-  --control-border-hover: rgba(23, 25, 28, .24);
-  --color-focus: #7a3b20;
-  --color-link: #7a3b20;
-  --button-semantic-text: #ffffff;
-  --focus-surface: var(--steep-peach);
-  --color-success: #1f6b4b;
-  --color-success-soft: #e9f4ee;
-  --color-warning: #8a5612;
-  --color-warning-soft: #fbf1df;
-  --color-danger: #a82e24;
-  --color-danger-soft: #fceded;
-  --color-exploration: var(--color-accent);
-  --color-exploration-soft: var(--color-accent-soft);
-  --button-primary-text: #ffffff;
-  --shadow-popover: 0 0 0 1px rgba(0, 0, 0, .05), 0 4px 24px rgba(0, 0, 0, .08);
-  --shadow-modal: 0 0 0 1px rgba(0, 0, 0, .05), 0 12px 36px rgba(0, 0, 0, .10);
-  --studio-card-shadow: 0 1px 2px rgba(23, 25, 28, .04), 0 8px 24px -12px rgba(23, 25, 28, .07);
-  --studio-card-shadow-hover: 0 2px 6px rgba(23, 25, 28, .05), 0 12px 28px -12px rgba(23, 25, 28, .10);
-  --task-overlay: rgba(23, 25, 28, .28);
-}
-/* Obsidian Studio Charcoal: dark counterpart with crisp card separation. */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --color-canvas: #0d0e11;
-  --color-surface: #16171c;
-  --color-surface-subtle: #1e2026;
-  --color-surface-hover: #262830;
-  --steep-peach: #31231d;
-  --steep-sienna: #f2be9c;
-  --steep-fog: #121318;
-  --color-text: #f4f3f0;
-  --color-text-secondary: #c6c4c0;
-  --color-text-muted: #9d9b98;
-  --color-border: rgba(255, 255, 255, .08);
-  --color-border-strong: #8b8986;
-  --control-border: rgba(255, 255, 255, .13);
-  --control-border-hover: rgba(255, 255, 255, .24);
-  --color-accent: #f4f3f0;
-  --color-accent-hover: #ffffff;
-  --color-accent-soft: #31231d;
-  --color-link: #f2be9c;
-  --color-focus: #f2be9c;
-  --color-success: #79c99e;
-  --color-success-soft: #182921;
-  --color-warning: #e9c174;
-  --color-warning-soft: #2e2418;
-  --color-danger: #f2a298;
-  --color-danger-soft: #331e1d;
-  --button-primary-text: #17191c;
-  --button-semantic-text: #131315;
-  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, .08), 0 8px 28px rgba(0, 0, 0, .48);
-  --shadow-modal: 0 0 0 1px rgba(255, 255, 255, .10), 0 16px 44px rgba(0, 0, 0, .60);
-  --studio-card-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 10px 26px -12px rgba(0, 0, 0, .42);
-  --studio-card-shadow-hover: 0 2px 6px rgba(0, 0, 0, .34), 0 14px 32px -12px rgba(0, 0, 0, .52);
-  --task-overlay: rgba(0, 0, 0, .64);
-  --focus-surface: var(--steep-peach);
-}
+/* 结构、间距、圆角与 Element Plus 映射。
+   颜色一律来自 theme.css 的语义 token —— 本文件不再写死任何色值，
+   也不再按 data-theme 分支：5 套胶片色系是同一套设计语言的换色，不是明暗两版。 */
 
 :root {
-  --font-display: 'Inter', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, -apple-system, sans-serif;
-  --font-editorial: var(--font-display);
-  --font-ui: 'Inter', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, -apple-system, sans-serif;
   font-family: var(--font-ui);
-  --bg-outer: var(--color-canvas);
-  --bg-app: var(--color-surface);
-  --bg-surface: var(--color-surface);
-  --bg-subtle: var(--color-surface-subtle);
-  --bg-raised: var(--color-surface);
-  --text-primary: var(--color-text);
-  --text-secondary: var(--color-text-secondary);
-  --text-tertiary: var(--color-text-muted);
-  --border-default: var(--color-border);
-  --border-subtle: var(--color-border);
-  --workspace-border: var(--color-border);
-  --workspace-shadow: none;
-  --color-primary: var(--color-link);
-  --color-primary-hover: var(--color-accent-hover);
-  --color-primary-soft: var(--color-accent-soft);
-  --color-cyan: var(--color-accent);
-  --card-surface: var(--color-surface);
-  --card-surface-hover: var(--color-surface-hover);
-  --card-border: var(--color-border);
-  --card-border-hover: var(--color-border-strong);
-  --card-highlight: transparent;
-  --shadow-card: var(--studio-card-shadow);
-  --shadow-card-hover: var(--studio-card-shadow-hover);
-  --drawer-bg: var(--color-surface);
-  --drawer-control: var(--color-surface);
-  --drawer-control-border: var(--color-border-strong);
-  --drawer-control-border-hover: var(--color-accent);
-  --drawer-attribute-bg: var(--color-surface-subtle);
-  --drawer-edge: var(--color-border);
-  --drawer-shadow: var(--shadow-modal);
-  --drawer-footer-shadow: none;
-  --sidebar-bg: var(--color-surface-subtle);
-  --sidebar-active: var(--color-accent-soft);
-  --surface-glass: color-mix(in srgb, var(--color-surface) 92%, transparent);
-  --surface-column: var(--color-surface-subtle);
-  --board-divider: var(--color-border);
-  --board-count-bg: var(--color-surface-subtle);
-  --focus-ring: color-mix(in srgb, var(--color-focus) 20%, transparent);
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
   /* Radius: semantic roles first. Legacy names below are compatibility aliases
@@ -207,7 +92,7 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 .app-shell .el-button.is-text:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .el-button { border-radius: var(--radius-button); font-weight: 500; }
 .app-shell .el-button--primary { box-shadow: none; }
-:root[data-theme='dark'] .el-button--primary.is-plain { --el-button-text-color: var(--color-link); }
+:root[data-theme='darkroom'] .el-button--primary.is-plain { --el-button-text-color: var(--color-link); }
 .app-shell .el-button--primary:hover { box-shadow: none; }
 .app-shell .el-button:not(.el-button--small):not(.el-button--large):not(.is-link):not(.is-circle) { height: var(--control-height); }
 .app-shell .el-select:not(.el-select--small):not(.el-select--large) .el-select__wrapper { min-height: var(--control-height); }
@@ -257,50 +142,50 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 /* Element Plus places focus on the wrapper rather than its nested input. */
 .el-input__inner:focus-visible, .el-select__input:focus-visible, .el-textarea__inner:focus-visible { outline: none; }
 
-/* Legacy learning surfaces remain readable in either theme until their own redesign. */
-:root[data-theme='dark'] .question-box,
-:root[data-theme='dark'] .evaluation-loading-card,
-:root[data-theme='dark'] .cognitive-stat-grid > div,
-:root[data-theme='dark'] .feedback-metrics > div,
-:root[data-theme='dark'] .feedback-understanding,
-:root[data-theme='dark'] .history-item,
-:root[data-theme='dark'] .discovery-card,
-:root[data-theme='dark'] .current-focus__stats div,
-:root[data-theme='dark'] .curriculum-draft-row__lessons li,
-:root[data-theme='dark'] .knowledge-map-canvas,
-:root[data-theme='dark'] .knowledge-flow-node,
-:root[data-theme='dark'] .knowledge-tree-node,
-:root[data-theme='dark'] .answer-editor .el-textarea__inner { background: var(--bg-surface) !important; border-color: var(--border-default); color: var(--text-primary); }
-:root[data-theme='dark'] .current-focus { background: var(--color-surface); border-color: var(--border-default); box-shadow: var(--studio-card-shadow); }
-:root[data-theme='dark'] .misconception-followup,
-:root[data-theme='dark'] .misconception-item,
-:root[data-theme='dark'] .editorial-feedback__misconception { background: var(--color-warning-soft); border-color: var(--color-warning); }
-:root[data-theme='dark'] .knowledge-node:hover,
-:root[data-theme='dark'] .knowledge-node--selected { background: var(--bg-subtle); }
-:root[data-theme='dark'] .knowledge-flow-node.is-current,
-:root[data-theme='dark'] .knowledge-tree-node.is-current { background: var(--color-surface) !important; border-color: var(--steep-sienna) !important; box-shadow: var(--studio-card-shadow-hover); }
-:root[data-theme='dark'] .knowledge-flow-node.is-blueprint,
-:root[data-theme='dark'] .knowledge-tree-node.is-blueprint { background: var(--bg-subtle) !important; }
-:root[data-theme='dark'] .recent-change p,
-:root[data-theme='dark'] .knowledge-breadcrumb,
-:root[data-theme='dark'] .feedback-understanding p,
-:root[data-theme='dark'] .feedback-section p,
-:root[data-theme='dark'] .feedback-section li,
-:root[data-theme='dark'] .history-item__answer,
-:root[data-theme='dark'] .history-item__feedback,
-:root[data-theme='dark'] .history-item__explanation,
-:root[data-theme='dark'] .exploration-item p,
-:root[data-theme='dark'] .cognitive-summary,
-:root[data-theme='dark'] .position-section p,
-:root[data-theme='dark'] .position-section li,
-:root[data-theme='dark'] .relation-group p,
-:root[data-theme='dark'] .relation-group li { color: var(--text-secondary); }
-:root[data-theme='dark'] .status-tag--primary,
-:root[data-theme='dark'] .status-tag--success,
-:root[data-theme='dark'] .status-tag--warning,
-:root[data-theme='dark'] .status-tag--exploration,
-:root[data-theme='dark'] .status-tag--neutral,
-:root[data-theme='dark'] .status-tag--danger { --el-tag-border-color: var(--border-default); --el-tag-text-color: var(--text-primary); }
+/* 旧学习页表面写死了浅色纸面；暗房主题下改回语义 token 才可读。 */
+:root[data-theme='darkroom'] .question-box,
+:root[data-theme='darkroom'] .evaluation-loading-card,
+:root[data-theme='darkroom'] .cognitive-stat-grid > div,
+:root[data-theme='darkroom'] .feedback-metrics > div,
+:root[data-theme='darkroom'] .feedback-understanding,
+:root[data-theme='darkroom'] .history-item,
+:root[data-theme='darkroom'] .discovery-card,
+:root[data-theme='darkroom'] .current-focus__stats div,
+:root[data-theme='darkroom'] .curriculum-draft-row__lessons li,
+:root[data-theme='darkroom'] .knowledge-map-canvas,
+:root[data-theme='darkroom'] .knowledge-flow-node,
+:root[data-theme='darkroom'] .knowledge-tree-node,
+:root[data-theme='darkroom'] .answer-editor .el-textarea__inner { background: var(--bg-surface) !important; border-color: var(--border-default); color: var(--text-primary); }
+:root[data-theme='darkroom'] .current-focus { background: var(--color-surface); border-color: var(--border-default); box-shadow: var(--studio-card-shadow); }
+:root[data-theme='darkroom'] .misconception-followup,
+:root[data-theme='darkroom'] .misconception-item,
+:root[data-theme='darkroom'] .editorial-feedback__misconception { background: var(--color-warning-soft); border-color: var(--color-warning); }
+:root[data-theme='darkroom'] .knowledge-node:hover,
+:root[data-theme='darkroom'] .knowledge-node--selected { background: var(--bg-subtle); }
+:root[data-theme='darkroom'] .knowledge-flow-node.is-current,
+:root[data-theme='darkroom'] .knowledge-tree-node.is-current { background: var(--color-surface) !important; border-color: var(--steep-sienna) !important; box-shadow: var(--studio-card-shadow-hover); }
+:root[data-theme='darkroom'] .knowledge-flow-node.is-blueprint,
+:root[data-theme='darkroom'] .knowledge-tree-node.is-blueprint { background: var(--bg-subtle) !important; }
+:root[data-theme='darkroom'] .recent-change p,
+:root[data-theme='darkroom'] .knowledge-breadcrumb,
+:root[data-theme='darkroom'] .feedback-understanding p,
+:root[data-theme='darkroom'] .feedback-section p,
+:root[data-theme='darkroom'] .feedback-section li,
+:root[data-theme='darkroom'] .history-item__answer,
+:root[data-theme='darkroom'] .history-item__feedback,
+:root[data-theme='darkroom'] .history-item__explanation,
+:root[data-theme='darkroom'] .exploration-item p,
+:root[data-theme='darkroom'] .cognitive-summary,
+:root[data-theme='darkroom'] .position-section p,
+:root[data-theme='darkroom'] .position-section li,
+:root[data-theme='darkroom'] .relation-group p,
+:root[data-theme='darkroom'] .relation-group li { color: var(--text-secondary); }
+:root[data-theme='darkroom'] .status-tag--primary,
+:root[data-theme='darkroom'] .status-tag--success,
+:root[data-theme='darkroom'] .status-tag--warning,
+:root[data-theme='darkroom'] .status-tag--exploration,
+:root[data-theme='darkroom'] .status-tag--neutral,
+:root[data-theme='darkroom'] .status-tag--danger { --el-tag-border-color: var(--border-default); --el-tag-text-color: var(--text-primary); }
 
 @media (max-width: 820px) {
   .app-shell { gap: 0; padding: 0; }
@@ -359,191 +244,20 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
   .mobile-nav-drawer .nav-link { min-height: 44px; }
 }
 
-/* Shared Studio Warm-Paper palette across every workspace route. */
-:root {
-  --font-ui: 'Inter', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, -apple-system, sans-serif;
-  --el-font-family: var(--font-ui);
-  font-family: var(--font-ui);
-  --home-primary: #17191c;
-  --home-primary-hover: #2d3036;
-  --home-primary-text: #ffffff;
-  --home-primary-shadow: none;
-  --home-glass-glint: transparent;
-  --home-glass-shade: transparent;
-  --home-panel-inset: none;
-  --home-panel-hover-shadow: none;
-  --home-canvas: #f8f8f9;
-  --home-environment: #f8f8f9;
-  --home-ground-axis: vertical;
-  --home-entry-center: 32% 20%;
-  --home-entry-size: 62% 46%;
-  --home-reflection-center: 86% 46%;
-  --home-reflection-size: 52% 46%;
-  --home-floor-center: 34% 112%;
-  --home-floor-size: 66% 52%;
-  --home-light-entry: transparent;
-  --home-light-reflection: transparent;
-  --home-light-floor: transparent;
-  --home-bar: rgba(248, 248, 249, .86);
-  --home-ink: #17191c;
-  --home-secondary: #525661;
-  --home-muted: #5a5e69;
-  --home-link: #7a3b20;
-  --home-panel: #ffffff;
-  --home-glass-filter: none;
-  --home-panel-hover: #ffffff;
-  --home-edge: rgba(23, 25, 28, .08);
-  --home-reflection: rgba(23, 25, 28, .18);
-  --home-sheen: transparent;
-  --home-tint: #f0f1f4;
-  --home-focus-top: #ffffff;
-  --home-focus-mid: #ffffff;
-  --home-focus-bottom: #ffffff;
-}
-:root[data-theme='dark'] {
-  --home-glass-glint: transparent;
-  --home-glass-shade: transparent;
-  --home-panel-hover-shadow: none;
-  --home-glass-filter: none;
-  --home-primary: #f4f3f0;
-  --home-primary-hover: #ffffff;
-  --home-primary-text: #17191c;
-  --home-primary-shadow: none;
-  --home-panel-inset: none;
-  --home-environment: #0d0e11;
-  --home-entry-center: 14% 90%;
-  --home-entry-size: 70% 60%;
-  --home-reflection-center: 96% 100%;
-  --home-reflection-size: 62% 58%;
-  --home-floor-center: 52% 78%;
-  --home-floor-size: 40% 16%;
-  --home-light-entry: transparent;
-  --home-light-reflection: transparent;
-  --home-light-floor: transparent;
-  --home-canvas: #0d0e11;
-  --home-bar: rgba(13, 14, 17, .86);
-  --home-ink: #f4f3f0;
-  --home-secondary: #c6c4c0;
-  --home-muted: #9d9b98;
-  --home-link: #f2be9c;
-  --home-panel: #16171c;
-  --home-panel-hover: #1b1d23;
-  --home-edge: rgba(255, 255, 255, .08);
-  --home-reflection: rgba(255, 255, 255, .20);
-  --home-sheen: transparent;
-  --home-tint: #1e2026;
-  --home-focus-top: #16171c;
-  --home-focus-mid: #16171c;
-  --home-focus-bottom: #16171c;
-}
-
-/* Saved custom accent applies cleanly to buttons and emphasis links without ambient glow. */
-:root[data-home-accent='custom'] {
-  --home-primary: var(--home-user-accent, #17191c);
-  --home-primary-hover: var(--home-user-accent, #2d3036);
-  --home-primary-text: var(--home-user-foreground, #ffffff);
-  --home-primary-shadow: none;
-  --home-link: hsl(var(--home-user-hue) var(--home-user-saturation) 22%);
-  --home-tint: hsl(var(--home-user-hue) var(--home-user-saturation) 50% / .08);
-  --home-light-entry: transparent;
-  --home-light-reflection: transparent;
-  --home-light-floor: transparent;
-  --home-reflection: hsl(var(--home-user-hue) var(--home-user-saturation) 45% / .32);
-}
-[data-theme='dark']:root[data-home-accent='custom'] {
-  --home-light-entry: transparent;
-  --home-light-reflection: transparent;
-  --home-light-floor: transparent;
-  --home-primary-shadow: none;
-  --home-link: hsl(var(--home-user-hue) var(--home-user-saturation) 80%);
-  --home-environment: #0d0e11;
-}
-
-/* Homepage studio tokens: elevated crisp paper surfaces on soft warm canvas. */
-:root[data-theme] .app-shell--home {
-  --material-mist-radius: 20px;
-  --material-mist-fill: #ffffff;
-  --material-mist-fill-hover: #ffffff;
-  --material-mist-edge: rgba(23, 25, 28, .075);
-  --material-mist-edge-hover: rgba(23, 25, 28, .15);
-  --material-mist-edge-focus: var(--home-link);
-  --material-mist-rim: none;
-  --material-mist-rim-hover: none;
-  --material-mist-shadow: var(--studio-card-shadow);
-  --material-mist-shadow-hover: var(--studio-card-shadow-hover);
-  --material-mist-filter: none;
-  --material-mist-fallback: #ffffff;
-  --home-card-bg: #ffffff;
-  --home-card-border: rgba(23, 25, 28, .075);
-  --home-card-shadow: var(--studio-card-shadow);
-  --home-card-shadow-hover: var(--studio-card-shadow-hover);
-  --home-surface-radius: var(--material-mist-radius);
-  --home-surface-fill: var(--material-mist-fill);
-  --home-surface-fill-hover: var(--material-mist-fill-hover);
-  --home-surface-edge: var(--material-mist-edge);
-  --home-surface-edge-hover: var(--material-mist-edge-hover);
-  --home-surface-edge-focus: var(--material-mist-edge-focus);
-  --home-surface-rim: var(--material-mist-rim);
-  --home-surface-rim-hover: var(--material-mist-rim-hover);
-  --home-surface-shadow: var(--material-mist-shadow);
-  --home-surface-shadow-hover: var(--material-mist-shadow-hover);
-  --home-surface-filter: var(--material-mist-filter);
-  --home-surface-fallback: var(--material-mist-fallback);
-  --home-label-size: 13px;
-  --home-label-tracking: .02em;
-  --home-label-color: var(--home-secondary);
-  --home-control-fill: #ffffff;
-  --home-control-hover: #f0f1f4;
-  --home-control-edge: rgba(23, 25, 28, .10);
-  --home-control-edge-hover: rgba(23, 25, 28, .22);
-  --home-control-shadow: none;
-  --home-control-filter: none;
-  --home-control-selected: #ffffff;
-  --home-control-selected-text: #17191c;
-}
-:root[data-theme='dark'] .app-shell--home {
-  --home-card-bg: #16171c;
-  --home-card-border: rgba(255, 255, 255, .08);
-  --home-card-shadow: var(--studio-card-shadow);
-  --home-card-shadow-hover: var(--studio-card-shadow-hover);
-  --home-surface-fill: #16171c;
-  --home-surface-fill-hover: #1b1d23;
-  --home-surface-edge: rgba(255, 255, 255, .08);
-  --home-surface-edge-hover: rgba(255, 255, 255, .15);
-  --home-surface-rim: none;
-  --home-surface-rim-hover: none;
-  --home-surface-edge-focus: var(--home-link);
-  --home-surface-shadow: var(--home-card-shadow);
-  --home-surface-shadow-hover: var(--home-card-shadow-hover);
-  --home-surface-filter: none;
-  --home-surface-fallback: #16171c;
-  --home-control-fill: #1b1d23;
-  --home-control-hover: #24262e;
-  --home-control-edge: rgba(255, 255, 255, .10);
-  --home-control-edge-hover: rgba(255, 255, 255, .20);
-  --home-control-shadow: none;
-  --home-control-selected: #282a32;
-  --home-control-selected-text: #f4f3f0;
-}
-@media (max-width: 700px) {
-  :root { --home-floor-center: 46% 112%; --home-floor-size: 130% 58%; }
-  :root[data-theme='light'] { --home-entry-center: 50% 10%; --home-entry-size: 128% 42%; --home-reflection-center: 104% 54%; --home-reflection-size: 84% 46%; }
-  :root[data-theme='dark'] { --home-floor-center: 50% 78%; --home-floor-size: 72% 18%; }
-}
-/* 全站统一顶栏：半透明轻磨砂顶栏与极细发丝分隔。 */
-:root[data-theme='light'] .app-shell .home-ambient { inset-block-start: 0; }
+/* 全站统一顶栏。Specificity exceeds the incumbent scoped base rules, including
+   teleported search/capture controls. Only material properties change, never dimensions. */
 :root[data-theme] .app-shell .home-topbar {
   border-bottom-color: var(--home-edge);
   box-shadow: none;
+  -webkit-backdrop-filter: var(--home-bar-filter);
+  backdrop-filter: var(--home-bar-filter);
 }
-/* Specificity exceeds the incumbent scoped base rules, including teleported
-   search/capture controls. Only material properties change, never dimensions. */
 :root[data-theme] .app-shell--home :is(.home-search, .home-capture-button.el-button, .home-account__avatar, .mobile-menu-button) {
   background: var(--home-control-fill);
   border-color: var(--home-control-edge);
   box-shadow: var(--home-control-shadow);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  -webkit-backdrop-filter: var(--home-control-filter);
+  backdrop-filter: var(--home-control-filter);
 }
 @media (hover: hover) {
   :root[data-theme] .app-shell--home :is(.home-search, .home-capture-button.el-button, .mobile-menu-button):not(:disabled):not(.is-disabled):not([aria-disabled='true']):hover,
@@ -558,13 +272,9 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 }
 :root[data-theme] .app-shell--home .home-topnav > a { border-radius: 999px; }
 :root[data-theme] .app-shell--home .home-topnav > a[aria-current='page'] {
-  background: var(--color-surface);
-  color: var(--home-ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
-}
-:root[data-theme='dark'] .app-shell--home .home-topnav > a[aria-current='page'] {
-  background: rgba(255, 255, 255, .09);
-  box-shadow: none;
+  background: var(--home-nav-active);
+  color: var(--home-nav-active-text);
+  box-shadow: var(--home-nav-active-shadow);
 }
 :root[data-theme] .app-shell--home :is(.home-capture-button.el-button, .mobile-menu-button, .home-topnav > a, .capture-entry__submit):focus-visible,
 :root[data-theme] .app-shell--home :is(.home-search, .capture-entry):focus-within,

@@ -1,0 +1,464 @@
+/* ============================================================
+   LearnOS 主题层 —— 森系胶片 · 实体手账风
+   ------------------------------------------------------------
+   5 套实体胶片色系，写在 <html data-theme> 上：
+     botanical   森系棉纸（默认）
+     terracotta  京都暖陶
+     nordic      北欧雾蓝
+     plum        烟雨梅墨
+     darkroom    复古暗房（深色）
+
+   引入位置：main.ts 里 App.vue 之后。SFC scoped 样式按模块求值顺序
+   注入，只有放在组件之后才能覆盖 AppShell / LoginView 的作用域样式。
+
+   颜色只在这里定义。workspace-theme.css / glass-system.css 只保留
+   「别名 → 语义 token」的映射与结构规则，不再写死任何色值。
+
+   特异性约定：
+     :root                       (0,1,0)  共享派生 token
+     :root[data-theme='x']       (0,2,0)  主题色值，压掉上面的共享块
+   ============================================================ */
+
+/* ---------- 0. 字体、排版与动效基元 ---------- */
+:root {
+  /* 衬线大标题：Newsreader（拉丁）+ Noto Serif SC（中文），自托管见 fonts.css */
+  --font-serif: 'Newsreader', 'Noto Serif SC', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, -apple-system, sans-serif;
+  /* 日期、序号、金额、统计数字统一走等宽 */
+  --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --font-display: var(--font-serif);
+  --font-editorial: var(--font-serif);
+  --font-ui: var(--font-sans);
+  --font-numeric: var(--font-mono);
+
+  /* 物理弹簧曲线与时长定义在 motion/tokens.css（--ease-spring / --motion-spring）。 */
+
+  --content-max-width: 1120px;
+  --grain-opacity: .03;
+
+  /* 胶片颗粒：SVG feTurbulence 噪点，固定 240px 平铺，不随主题变化 */
+  --grain-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+body {
+  font-family: var(--font-ui);
+  /* 全局等宽数字：小数点与数位严格对齐 */
+  font-variant-numeric: tabular-nums;
+}
+
+/* 大标题走衬线；h3 及以下保持无衬线，避免小字号衬线发虚 */
+h1,
+h2 { font-family: var(--font-display); }
+
+/* 数字语义：日期、序号、金额、统计数字 */
+time,
+.num,
+.tabular,
+.life-event-date,
+.plan-task__date,
+.knowledge-tree-unit__number,
+.kanban-column__count,
+.project-row__counts,
+.coverage-unit-section__count,
+.today-section__heading span,
+.steam-stat-card__value,
+.coverage-summary strong,
+.graph-stats strong,
+.library-media-stats strong,
+.media-episode__code,
+.review-money dd,
+.review-money b {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 1. 共享派生 token（全部引用语义色，不写死色值） ---------- */
+:root {
+  /* 兼容别名 */
+  --bg-outer: var(--color-canvas);
+  --bg-app: var(--color-surface);
+  --bg-surface: var(--color-surface);
+  --bg-subtle: var(--color-surface-subtle);
+  --bg-raised: var(--color-surface);
+  --text-primary: var(--color-text);
+  --text-secondary: var(--color-text-secondary);
+  --text-tertiary: var(--color-text-muted);
+  --border-default: var(--color-border);
+  --border-subtle: var(--color-border);
+  --workspace-border: var(--color-border);
+  --workspace-shadow: none;
+  --color-primary: var(--color-link);
+  --color-primary-hover: var(--color-accent-hover);
+  --color-primary-soft: var(--color-accent-soft);
+  --color-cyan: var(--color-accent);
+  --card-surface: var(--color-surface);
+  --card-surface-hover: var(--color-surface-hover);
+  --card-border: var(--color-border);
+  --card-border-hover: var(--color-border-strong);
+  --card-highlight: transparent;
+  --shadow-card: var(--studio-card-shadow);
+  --shadow-card-hover: var(--studio-card-shadow-hover);
+  --drawer-bg: var(--color-surface);
+  --drawer-control: var(--color-surface-subtle);
+  --drawer-control-border: var(--color-border-strong);
+  --drawer-control-border-hover: var(--color-accent);
+  --drawer-attribute-bg: var(--color-surface-subtle);
+  --drawer-edge: var(--color-border);
+  --drawer-shadow: var(--shadow-modal);
+  --drawer-footer-shadow: none;
+  --sidebar-bg: var(--color-surface-subtle);
+  --sidebar-active: var(--color-accent-soft);
+  --surface-glass: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  --surface-column: var(--color-surface-subtle);
+  --board-divider: var(--color-border);
+  --board-count-bg: var(--color-surface-subtle);
+  --focus-ring: color-mix(in srgb, var(--color-focus) 20%, transparent);
+  --focus-surface: var(--color-accent-soft);
+
+  /* 旧「Steep」语义：并入强调色，不再单独维护 */
+  --steep-peach: var(--color-accent-soft);
+  --steep-sienna: var(--color-accent);
+  --steep-fog: var(--color-canvas);
+
+  /* 材质角色：不用毛玻璃，全部走不透明纸面 */
+  --material-surface-fill: var(--color-surface);
+  --material-surface-fill-hover: var(--color-surface-hover);
+  --material-surface-edge: var(--color-border);
+  --material-surface-edge-hover: var(--control-border-hover);
+  --material-surface-edge-focus: var(--color-focus);
+  --material-surface-rim: none;
+  --material-surface-glint: transparent;
+  --material-surface-shade: transparent;
+  --material-surface-sheen: transparent;
+  --material-surface-inset: none;
+  --material-surface-hover-shadow: var(--studio-card-shadow-hover);
+  --material-surface-filter: none;
+  --material-surface-shadow: var(--studio-card-shadow);
+  --material-surface-shadow-hover: var(--studio-card-shadow-hover);
+  --material-surface-feather: 0px;
+  --material-surface-film: none;
+  --material-surface-fallback: var(--color-surface);
+  --material-reading-fill: var(--color-surface);
+  --material-control-fill: var(--color-surface);
+  --glass-card-base: var(--color-surface);
+  --glass-card-hover: var(--color-surface-hover);
+  --glass-card-edge: var(--color-border);
+  --glass-reading: var(--color-surface);
+  --glass-control: var(--color-surface);
+  --glass-surface: var(--color-surface);
+
+  /* 首页材质块 */
+  --material-mist-radius: 20px;
+  --material-mist-fill: var(--color-surface);
+  --material-mist-fill-hover: var(--color-surface-hover);
+  --material-mist-edge: var(--color-border);
+  --material-mist-edge-hover: var(--control-border-hover);
+  --material-mist-edge-focus: var(--color-focus);
+  --material-mist-rim: none;
+  --material-mist-rim-hover: none;
+  --material-mist-shadow: var(--studio-card-shadow);
+  --material-mist-shadow-hover: var(--studio-card-shadow-hover);
+  --material-mist-filter: none;
+  --material-mist-fallback: var(--color-surface);
+
+  /* 首页与顶栏 */
+  --home-canvas: var(--color-canvas);
+  --home-environment: var(--color-canvas);
+  --home-panel: var(--color-surface);
+  --home-panel-hover: var(--color-surface-hover);
+  --home-panel-inset: none;
+  --home-panel-hover-shadow: none;
+  --home-tint: var(--color-surface-subtle);
+  --home-bar: color-mix(in srgb, var(--color-canvas) 90%, transparent);
+  --home-bar-filter: none;
+  --home-ink: var(--color-text);
+  --home-secondary: var(--color-text-secondary);
+  --home-muted: var(--color-text-muted);
+  --home-link: var(--color-link);
+  --home-primary: var(--color-accent);
+  --home-primary-hover: var(--color-accent-hover);
+  --home-primary-text: var(--button-primary-text);
+  --home-primary-shadow: none;
+  --home-edge: var(--color-border);
+  --home-reflection: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  --home-sheen: transparent;
+  --home-glass-glint: transparent;
+  --home-glass-shade: transparent;
+  --home-glass-filter: none;
+  --home-light-entry: transparent;
+  --home-light-reflection: transparent;
+  --home-light-floor: transparent;
+  --home-focus-top: var(--color-surface);
+  --home-focus-mid: var(--color-surface);
+  --home-focus-bottom: var(--color-surface);
+  --home-nav-active: var(--color-surface);
+  --home-nav-active-text: var(--color-text);
+  --home-nav-active-shadow: var(--studio-card-shadow);
+  --home-surface-edge-focus: var(--color-focus);
+  --home-label-size: 13px;
+  --home-label-tracking: .02em;
+  --home-label-color: var(--color-text-secondary);
+  --home-control-fill: var(--color-surface);
+  --home-control-hover: var(--color-surface-hover);
+  --home-control-edge: var(--control-border);
+  --home-control-edge-hover: var(--control-border-hover);
+  --home-control-shadow: none;
+  --home-control-filter: none;
+  --home-control-selected: var(--color-accent-soft);
+  --home-control-selected-text: var(--color-accent);
+  --home-card-bg: var(--color-surface);
+  --home-card-border: var(--color-border);
+  --home-card-shadow: var(--studio-card-shadow);
+  --home-card-shadow-hover: var(--studio-card-shadow-hover);
+  --home-surface-radius: var(--material-mist-radius);
+  --home-surface-fill: var(--material-mist-fill);
+  --home-surface-fill-hover: var(--material-mist-fill-hover);
+  --home-surface-edge: var(--material-mist-edge);
+  --home-surface-edge-hover: var(--material-mist-edge-hover);
+  --home-surface-edge-focus: var(--material-mist-edge-focus);
+  --home-surface-rim: none;
+  --home-surface-rim-hover: none;
+  --home-surface-shadow: var(--material-mist-shadow);
+  --home-surface-shadow-hover: var(--material-mist-shadow-hover);
+  --home-surface-filter: none;
+  --home-surface-fallback: var(--material-mist-fallback);
+}
+
+/* ---------- 2. 森系棉纸 botanical（默认） ---------- */
+:root,
+:root[data-theme='botanical'] {
+  color-scheme: light;
+  --color-canvas: #F4F1EA;
+  --color-surface: #FAF8F4;
+  --color-surface-subtle: #f7f4ef;
+  --color-surface-hover: #f5f2ec;
+  --color-surface-elevated: #ffffff;
+  --color-text: #222723;
+  --color-text-secondary: #545753;
+  --color-text-muted: #61645f;
+  --color-accent: #2E4A3B;
+  --color-accent-hover: #253B2F;
+  --color-accent-soft: #e2e3de;
+  --color-accent-2: #B85D43;
+  --color-link: #2E4A3B;
+  --color-focus: #2E4A3B;
+  --color-border: color-mix(in srgb, var(--color-text) 9%, transparent);
+  --color-border-strong: rgba(34, 39, 35, .5);
+  --control-border: color-mix(in srgb, var(--color-text) 16%, transparent);
+  --control-border-hover: color-mix(in srgb, var(--color-accent) 46%, transparent);
+  --button-primary-text: #ffffff;
+  --button-semantic-text: #ffffff;
+  --color-success: #1f6b4b;
+  --color-success-soft: #e9f4ee;
+  --color-warning: #8a5612;
+  --color-warning-soft: #fbf1df;
+  --color-danger: #a82e24;
+  --color-danger-soft: #fceded;
+  --shadow-tint: 34 39 35;
+  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .04), 0 14px 34px -22px rgb(var(--shadow-tint) / .16);
+  --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .06), 0 22px 48px -22px rgb(var(--shadow-tint) / .22);
+  --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .05), 0 18px 44px -18px rgb(var(--shadow-tint) / .28);
+  --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .06), 0 30px 70px -22px rgb(var(--shadow-tint) / .34);
+  --task-overlay: rgb(var(--shadow-tint) / .32);
+}
+
+/* ---------- 3. 京都暖陶 terracotta ---------- */
+:root[data-theme='terracotta'] {
+  color-scheme: light;
+  --color-canvas: #F5EFE8;
+  --color-surface: #FCF9F5;
+  --color-surface-subtle: #f8f4ee;
+  --color-surface-hover: #f6f1ea;
+  --color-surface-elevated: #ffffff;
+  --color-text: #2B221E;
+  --color-text-secondary: #5b534e;
+  --color-text-muted: #6c645f;
+  --color-accent: #A84A32;
+  --color-accent-hover: #863B28;
+  --color-accent-soft: #f2e4de;
+  --color-accent-2: #2E4A3B;
+  --color-link: #A84A32;
+  --color-focus: #A84A32;
+  --color-border: color-mix(in srgb, var(--color-text) 9%, transparent);
+  --color-border-strong: rgba(43, 34, 30, .5);
+  --control-border: color-mix(in srgb, var(--color-text) 16%, transparent);
+  --control-border-hover: color-mix(in srgb, var(--color-accent) 46%, transparent);
+  --button-primary-text: #ffffff;
+  --button-semantic-text: #ffffff;
+  --color-success: #1f6b4b;
+  --color-success-soft: #e9f4ee;
+  --color-warning: #8a5612;
+  --color-warning-soft: #fbf1df;
+  --color-danger: #a82e24;
+  --color-danger-soft: #fceded;
+  --shadow-tint: 43 34 30;
+  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .04), 0 14px 34px -22px rgb(var(--shadow-tint) / .16);
+  --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .06), 0 22px 48px -22px rgb(var(--shadow-tint) / .22);
+  --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .05), 0 18px 44px -18px rgb(var(--shadow-tint) / .28);
+  --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .06), 0 30px 70px -22px rgb(var(--shadow-tint) / .34);
+  --task-overlay: rgb(var(--shadow-tint) / .32);
+}
+
+/* ---------- 4. 北欧雾蓝 nordic ---------- */
+:root[data-theme='nordic'] {
+  color-scheme: light;
+  --color-canvas: #EEF2F5;
+  --color-surface: #F8FAFC;
+  --color-surface-subtle: #f3f6f8;
+  --color-surface-hover: #f0f3f6;
+  --color-surface-elevated: #ffffff;
+  --color-text: #1E2933;
+  --color-text-secondary: #505962;
+  --color-text-muted: #5c656d;
+  --color-accent: #3B5B76;
+  --color-accent-hover: #2F495E;
+  --color-accent-soft: #e1e7ec;
+  --color-accent-2: #B85D43;
+  --color-link: #3B5B76;
+  --color-focus: #3B5B76;
+  --color-border: color-mix(in srgb, var(--color-text) 9%, transparent);
+  --color-border-strong: rgba(30, 41, 51, .5);
+  --control-border: color-mix(in srgb, var(--color-text) 16%, transparent);
+  --control-border-hover: color-mix(in srgb, var(--color-accent) 46%, transparent);
+  --button-primary-text: #ffffff;
+  --button-semantic-text: #ffffff;
+  --color-success: #1f6b4b;
+  --color-success-soft: #e9f4ee;
+  --color-warning: #8a5612;
+  --color-warning-soft: #fbf1df;
+  --color-danger: #a82e24;
+  --color-danger-soft: #fceded;
+  --shadow-tint: 30 41 51;
+  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .04), 0 14px 34px -22px rgb(var(--shadow-tint) / .16);
+  --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .06), 0 22px 48px -22px rgb(var(--shadow-tint) / .22);
+  --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .05), 0 18px 44px -18px rgb(var(--shadow-tint) / .28);
+  --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .06), 0 30px 70px -22px rgb(var(--shadow-tint) / .34);
+  --task-overlay: rgb(var(--shadow-tint) / .32);
+}
+
+/* ---------- 5. 烟雨梅墨 plum ---------- */
+:root[data-theme='plum'] {
+  color-scheme: light;
+  --color-canvas: #F3EFF2;
+  --color-surface: #FAF8FA;
+  --color-surface-subtle: #f6f3f6;
+  --color-surface-hover: #f4f0f3;
+  --color-surface-elevated: #ffffff;
+  --color-text: #2A2128;
+  --color-text-secondary: #5a5258;
+  --color-text-muted: #6a6369;
+  --color-accent: #6B435B;
+  --color-accent-hover: #563649;
+  --color-accent-soft: #e9e2e7;
+  --color-accent-2: #B85D43;
+  --color-link: #6B435B;
+  --color-focus: #6B435B;
+  --color-border: color-mix(in srgb, var(--color-text) 9%, transparent);
+  --color-border-strong: rgba(42, 33, 40, .5);
+  --control-border: color-mix(in srgb, var(--color-text) 16%, transparent);
+  --control-border-hover: color-mix(in srgb, var(--color-accent) 46%, transparent);
+  --button-primary-text: #ffffff;
+  --button-semantic-text: #ffffff;
+  --color-success: #1f6b4b;
+  --color-success-soft: #e9f4ee;
+  --color-warning: #8a5612;
+  --color-warning-soft: #fbf1df;
+  --color-danger: #a82e24;
+  --color-danger-soft: #fceded;
+  --shadow-tint: 42 33 40;
+  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .04), 0 14px 34px -22px rgb(var(--shadow-tint) / .16);
+  --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .06), 0 22px 48px -22px rgb(var(--shadow-tint) / .22);
+  --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .05), 0 18px 44px -18px rgb(var(--shadow-tint) / .28);
+  --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .06), 0 30px 70px -22px rgb(var(--shadow-tint) / .34);
+  --task-overlay: rgb(var(--shadow-tint) / .32);
+}
+
+/* ---------- 6. 复古暗房 darkroom（深色） ---------- */
+:root[data-theme='darkroom'] {
+  color-scheme: dark;
+  --color-canvas: #141513;
+  --color-surface: #1D1F1C;
+  --color-surface-subtle: #181a17;
+  --color-surface-hover: #151714;
+  --color-surface-elevated: #252722;
+  --color-text: #E8E4DC;
+  --color-text-secondary: #b5b2ac;
+  --color-text-muted: #979590;
+  --color-accent: #C89B6E;
+  --color-accent-hover: #E0AE7B;
+  --color-accent-soft: #322e26;
+  --color-accent-2: #7FA08A;
+  --color-link: #C89B6E;
+  --color-focus: #C89B6E;
+  --color-border: color-mix(in srgb, var(--color-text) 10%, transparent);
+  --color-border-strong: rgba(232, 228, 220, .42);
+  --control-border: color-mix(in srgb, var(--color-text) 16%, transparent);
+  --control-border-hover: color-mix(in srgb, var(--color-accent) 50%, transparent);
+  --button-primary-text: #141513;
+  --button-semantic-text: #141513;
+  --color-success: #79c99e;
+  --color-success-soft: #182921;
+  --color-warning: #e9c174;
+  --color-warning-soft: #2e2418;
+  --color-danger: #f2a298;
+  --color-danger-soft: #331e1d;
+  --shadow-tint: 0 0 0;
+  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .4), 0 16px 36px -22px rgb(var(--shadow-tint) / .62);
+  --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .5), 0 24px 52px -22px rgb(var(--shadow-tint) / .74);
+  --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .6), 0 18px 44px -18px rgb(var(--shadow-tint) / .8);
+  --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .7), 0 30px 70px -22px rgb(var(--shadow-tint) / .86);
+  --task-overlay: rgb(var(--shadow-tint) / .68);
+  /* 深色胶片用亮颗粒，避免把噪点压成黑块 */
+  --grain-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* ---------- 7. 用户自定义强调色（保留既有功能，叠在主题之上） ----------
+   home-appearance 写的是 :root[data-home-accent='custom']（0,2,0），与主题块同级；
+   这里补一层 (0,3,0) 把行动色交还给用户预设。 */
+:root[data-theme]:root[data-home-accent='custom'] {
+  --color-accent: var(--home-user-accent);
+  --color-accent-hover: var(--home-user-accent);
+  --color-accent-soft: color-mix(in srgb, var(--home-user-accent) 14%, var(--color-surface));
+  --color-link: var(--home-user-accent);
+  --color-focus: var(--home-user-accent);
+  --home-primary: var(--home-user-accent);
+  --home-primary-hover: var(--home-user-accent);
+  --home-primary-text: var(--home-user-foreground);
+  --button-primary-text: var(--home-user-foreground);
+  --control-border-hover: color-mix(in srgb, var(--home-user-accent) 50%, transparent);
+  --home-surface-edge-focus: var(--home-user-accent);
+  --home-control-selected: color-mix(in srgb, var(--home-user-accent) 14%, var(--color-surface));
+  --home-control-selected-text: var(--home-user-accent);
+  --home-nav-active: color-mix(in srgb, var(--home-user-accent) 12%, var(--color-surface));
+  --home-nav-active-text: var(--home-user-accent);
+}
+
+/* ---------- 8. 35mm 胶片颗粒层 ----------
+   全局固定合成层，不拦截指针事件；透明度 0.025~0.035。 */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: var(--grain-image);
+  background-size: 240px 240px;
+  background-repeat: repeat;
+}
+
+/* ---------- 9. 弹簧曲线落到既有交互原语 ---------- */
+.el-button {
+  transition: transform var(--motion-fast) var(--ease-spring), background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+.el-button:not(:disabled):not(.is-disabled):active { transform: scale(.96); }
+
+/* 弹窗展开用弹簧：Element Plus 的 dialog-fade / drawer 走 CSS 变量 */
+:root {
+  --el-transition-duration: var(--motion-base);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-button:not(:disabled):not(.is-disabled):active { transform: none; }
+}

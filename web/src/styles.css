@@ -579,7 +579,7 @@ p {
 .knowledge-path-workspace .node-detail-panel { top: 24px; }
 .knowledge-tree-path { position: relative; min-width: 0; padding-bottom: 24px; }
 .knowledge-tree-path__connections { position: absolute; z-index: 0; top: 0; left: 0; overflow: visible; pointer-events: none; }
-.knowledge-tree-path__connections path { fill: none; stroke: #c7d3e0; stroke-width: 1.5; }
+.knowledge-tree-path__connections path { fill: none; stroke: var(--control-border); stroke-width: 1.5; }
 .knowledge-tree-unit { position: relative; z-index: 1; padding: 0 0 42px; margin-bottom: 46px; border-bottom: 1px solid var(--border-subtle); scroll-margin-top: 28px; }
 .knowledge-tree-unit.is-selected { border-bottom-color: var(--color-primary); }
 .knowledge-tree-unit__header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
@@ -614,7 +614,7 @@ p {
 }
 .knowledge-tree-unit__path { display: grid; gap: 22px; }
 .knowledge-tree-rank { position: relative; display: grid; grid-template-columns: repeat(var(--rank-columns), minmax(0, 1fr)); gap: 18px; min-height: 86px; align-items: center; justify-items: center; }
-.knowledge-tree-rank:not(.knowledge-tree-rank--first)::before { position: absolute; top: -22px; left: 50%; width: 1px; height: 22px; background: #d9e3ed; content: ''; }
+.knowledge-tree-rank:not(.knowledge-tree-rank--first)::before { position: absolute; top: -22px; left: 50%; width: 1px; height: 22px; background: var(--control-border); content: ''; }
 .knowledge-tree-node { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; width: min(100%, 310px); min-height: 72px; gap: 11px; padding: 13px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--text-primary); text-align: left; cursor: pointer; box-shadow: var(--studio-card-shadow); transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
 .knowledge-tree-node:hover { border-color: var(--control-border-hover); background: var(--color-surface); box-shadow: var(--studio-card-shadow-hover); }
 .knowledge-tree-node.is-selected { border-color: var(--steep-sienna); outline: 3px solid color-mix(in srgb, var(--steep-sienna) 18%, transparent); outline-offset: 2px; }
