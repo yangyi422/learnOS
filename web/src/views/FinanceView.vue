@@ -105,7 +105,7 @@ const file = ref<File>(), fileInput = ref<HTMLInputElement>(), ledgerName = ref(
 const detail = ref<Transaction>(), detailOpen = ref(false)
 const advancedOpen = ref(false), expanded = ref<string[]>([])
 const drillReturn = ref<{ tab: string; query: LocationQueryRaw; scroll: number }>()
-let sequence = 0, detailSequence = 0, restoring = false, ready = false, syncToken = 0
+let sequence = 0, detailSequence = 0, restoring = false, routeWriting = false, ready = false, syncToken = 0
 let subcategoryTimer: ReturnType<typeof setTimeout> | undefined
 const message = (e: unknown) => e instanceof Error ? e.message : '操作失败，请重试。'
 const localTime = (s: string) => new Date(s).toLocaleString('zh-CN')
@@ -165,6 +165,7 @@ function readQuery() {
 // 本地跳转自行恢复查询与刷新，fullPath watcher 只处理外部导航。
 async function navigate(query: LocationQueryRaw) {
   restoring = true
+  routeWriting = true
   try {
     await router.push({ query })
     readQuery()
@@ -172,15 +173,18 @@ async function navigate(query: LocationQueryRaw) {
   } finally {
     await nextTick()
     restoring = false
+    routeWriting = false
   }
 }
 // 自身写入的路由不再回读，避免一次筛选触发两轮请求；并发写入以最后一次为准。
+// routeWriting 只挡 fullPath 回读，筛选 watch 在整个请求期间保持可用：
+// 否则用户在请求返回前改筛选会被静默丢弃（UI 显示新筛选、数据仍是旧的）。
 async function syncRoute() {
   const token = ++syncToken
   const query = currentQuery()
-  restoring = true
+  routeWriting = true
   try { await router.replace({ query }); if (token === syncToken) await refresh() }
-  finally { if (token === syncToken) { await nextTick(); restoring = false } }
+  finally { if (token === syncToken) { await nextTick(); routeWriting = false } }
 }
 function switchTab(value: typeof tab.value) { restoring = true; tab.value = value; void navigate(currentQuery()) }
 async function returnToAnalysis() { const target = drillReturn.value; if (!target) return; await navigate(target.query); await nextTick(); window.scrollTo({ top: target.scroll, behavior: 'instant' }) }
@@ -191,8 +195,8 @@ watch(() => filters.subcategory, value => { if (value) filters.subcategory_empty
 watch(year, () => { if (!year.value) month.value = '' })
 watch([ledgerID, year, month, currency, dateRange, filters], () => { if (restoring || !ready) return; page.value = 1; void syncRoute() }, { deep: true, flush: 'post' })
 watch(page, () => { if (restoring || !ready) return; void syncRoute() }, { flush: 'post' })
-watch(() => route.fullPath, () => { if (restoring) return; readQuery(); if (ready) void refresh() })
-onMounted(async () => { try { if (!isIndependentTab.value) { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { restoring = true; try { await router.replace({ query: currentQuery() }); readQuery() } finally { await nextTick(); restoring = false } } } else { ready = true } } catch (e) { ready = true; error.value = message(e) } })
+watch(() => route.fullPath, () => { if (routeWriting) return; readQuery(); if (ready) void refresh() })
+onMounted(async () => { try { if (!isIndependentTab.value) { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { restoring = true; routeWriting = true; try { await router.replace({ query: currentQuery() }); readQuery() } finally { await nextTick(); restoring = false; routeWriting = false } } } else { ready = true } } catch (e) { ready = true; error.value = message(e) } })
 onBeforeUnmount(() => { ++sequence; ++detailSequence; if (subcategoryTimer) clearTimeout(subcategoryTimer) })
 </script>
 

@@ -172,6 +172,31 @@ test('旧请求不覆盖新筛选，读取失败可重试', async ({ page }) => 
   await expect(page.getByText('88 笔 · 全部时间', { exact: false })).toBeVisible()
 })
 
+test('请求未返回时改筛选不被丢弃，迟到响应不覆盖新结果', async ({ page }) => {
+  await mockFinance(page)
+  let releaseIncome: () => void = () => {}
+  const incomeGate = new Promise<void>(resolve => { releaseIncome = () => resolve() })
+  let intercept = false, incomeRequests = 0
+  await page.route('**/finance/ledgers/1/transactions?**', async route => {
+    if (!intercept) return route.fallback()
+    const income = new URL(route.request().url()).searchParams.get('kind') === 'income'
+    if (income) { incomeRequests++; await incomeGate }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { items: [], total: income ? 77 : 88, page: 1, page_size: 30 } }) })
+  })
+  await page.goto('/life/finance?tab=transactions')
+  await expect(page.getByText('1 笔 · 全部时间', { exact: false })).toBeVisible()
+  intercept = true
+  const kind = page.locator('.el-select').filter({ has: page.getByRole('combobox', { name: '收支类型' }) })
+  await kind.click()
+  await page.getByRole('option', { name: '收入', exact: true }).click()
+  await expect.poll(() => incomeRequests).toBe(1)
+  await kind.click()
+  await page.getByRole('option', { name: '支出', exact: true }).click()
+  await expect(page.getByText('88 笔 · 全部时间', { exact: false })).toBeVisible()
+  releaseIncome()
+  await expect(page.getByText('77 笔 · 全部时间', { exact: false })).toHaveCount(0)
+})
+
 for (const width of [1440, 390]) test(`分类分析与高级筛选 ${width}px 保持宽度和对齐`, async ({ page }) => {
   await mockFinance(page, false, true)
   await page.setViewportSize({ width, height: 850 })

@@ -15,6 +15,12 @@
 - [ ] 未验证：Safari / Firefox 与真实触屏设备；低端设备上 `backdrop-filter` + 常驻合成层的滚动帧率；E2E 规格迁移后的全量回归。
 
 
+## 财务筛选竞态修复（2026-12-07）
+
+- [x] **请求未返回时改筛选被静默丢弃**：`FinanceView.vue` 的 `syncRoute()` 用同一个 `restoring` 布尔值同时挡住「路由回读」和「筛选 watch」，而它在整个 `refresh()` 请求期间保持为 true——用户在请求返回前改筛选会被 watch 直接丢弃（UI 显示新筛选、数据仍是旧的、URL 停在旧值，且不会补发请求）。已把两个职责拆开：新增 `routeWriting` 只挡 `fullPath` 回读，筛选 watch 在请求期间保持可用；并发写入仍由 `syncToken` 与 `refresh()` 的 `sequence` 保证最后一次生效。`navigate()` 与 `onMounted` 的自身路由写入同步补上 `routeWriting`，避免拆标志后多触发一轮回读与请求。
+
+- [x] **回归用例**：`web/e2e/finance.spec.ts` 新增「请求未返回时改筛选不被丢弃，迟到响应不覆盖新结果」——用门控 Promise 让第一次请求挂起、确认已发出后再切筛选，时序确定不依赖机器速度；修复前该用例稳定失败（88 笔 5s 超时），修复后通过。该缺陷由 CI 首次运行的 `.github/workflows/e2e.yml` 暴露：原用例「旧请求不覆盖新筛选，读取失败可重试」在慢 runner 上失败（326 通过 / 1 失败）。
+
 ## 前端全面评审问题修复（2026-12-04）
 
 - [x] **死代码与下线功能残留清理**：删除 23 个零引用前端文件（今日焦点卡与选择器、探索空间视图与发现卡、资料库专题视图与封面/阅读器/编辑器、知识流节点注册表等）、`api/{dailyFocus,exploration,library}.ts`、`types/exploration.ts` 与 3 份对应单测，移除 `workspace.ts` / `DailyPlanPanel` / `PlanningTaskRow` / `curriculum.ts` / `domainInitialization.ts` / `libraryMarkdown.ts` 的死导出与死 prop，并从 `package.json` 移除 `@vue-flow/{core,background,controls}`、`dagre`、`@types/dagre`。后端接口与数据表完整保留，路由重定向不变，可从 git 历史恢复。
