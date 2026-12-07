@@ -4,18 +4,19 @@ const elevatedSelectors = ['.today-section--primary', '.learning-section', '.cap
 const framelessSelectors = ['.projects-section', '.recent-section']
 const topbarControls = ['.home-search', '.home-account__avatar']
 const stamp = '2026-10-28T08:00:00Z'
+const skins = ['holo', 'neon', 'aurora'] as const
 
-async function open(page: Page, theme: 'light' | 'dark', width = 1440) {
+async function open(page: Page, skin: (typeof skins)[number], width = 1440) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
   await page.clock.setFixedTime(new Date(stamp))
-  await page.addInitScript(t => localStorage.setItem('learnos-theme', t), theme)
+  await page.addInitScript(value => localStorage.setItem('learnos-skin', value), skin)
   await page.route('**/api/v1/**', route => {
     const url = new URL(route.request().url())
     const json = (data: unknown) => route.fulfill({ json: { data } })
     if (url.pathname.endsWith('/auth/me')) return json({ id: 1, username: 'material', display_name: '材质验收', role: 'admin', status: 'active', created_at: stamp })
     if (url.pathname.endsWith('/workspace/home')) return json({
       date: '2026-10-28', context: 'all', unclassified_count: 0,
-      focus: null, daily_focus: { work: null, life: null },
+      focus: null,
       today: { date: '2026-10-28', doing: [], due: [], next: [] },
       planning: { items: [], due_today: [], overdue: [], previous_plan: [], summary: { planned: 0, due_today: 0, overdue: 0, previous_plan: 0, total: 0 } },
       projects: [], inbox: { count: 3, items: [] }, errors: {},
@@ -52,14 +53,15 @@ async function inspectAll(page: Page, selectors: string[]) {
   }), selectors)
 }
 
-for (const theme of ['light', 'dark'] as const) {
+for (const skin of skins) {
   for (const width of [1440, 390]) {
-    test(`工作室暖白纸面层级、无框流与顶栏一致性 ${theme} ${width}px`, async ({ page }, info) => {
-      await open(page, theme, width)
-      const expectedCardBg = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(22, 23, 28)'
+    test(`皮肤材质层级、无框流与顶栏一致性 ${skin} ${width}px`, async ({ page }, info) => {
+      await open(page, skin, width)
       const elevated = await inspectAll(page, elevatedSelectors)
+      // 皮肤表面是半透明的：不再钉死旧纸面色，只要求抬起的卡片共用同一层表面且不是透明的。
+      expect(new Set(elevated.map(item => item.background)).size).toBe(1)
       for (const item of elevated) {
-        expect(item.background, item.selector).toBe(expectedCardBg)
+        expect(item.background, item.selector).not.toBe('rgba(0, 0, 0, 0)')
         expect(item.image, item.selector).toBe('none')
         expect(item.borderWidth, item.selector).toBe('1px')
         expect(item.shadow, item.selector).not.toBe('none')
@@ -103,10 +105,11 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('.home-ambient-canvas')).toHaveCount(0)
 
       if (process.env.CAPTURE_VISUALS) {
-        await page.screenshot({ path: info.outputPath(`home-${theme}-${width}.png`), fullPage: true })
-        await page.screenshot({ path: info.outputPath(`home-viewport-${theme}-${width}.png`) })
+        await page.screenshot({ path: info.outputPath(`home-${skin}-${width}.png`), fullPage: true })
+        await page.screenshot({ path: info.outputPath(`home-viewport-${skin}-${width}.png`) })
         const context = await page.evaluate(() => ({
           url: location.href,
+          skin: document.documentElement.dataset.skin,
           theme: document.documentElement.dataset.theme,
           viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
           browser: navigator.userAgent,
@@ -123,8 +126,9 @@ for (const theme of ['light', 'dark'] as const) {
         return { bg: s.backgroundColor, edge: s.borderBottomColor }
       })
       const homeAmbient = await page.locator('.home-ambient').evaluate(el => getComputedStyle(el).backgroundImage)
-      expect(bar.bg).toBe(theme === 'light' ? 'rgba(248, 248, 249, 0.86)' : 'rgba(13, 14, 17, 0.86)')
-      expect(bar.edge).toBe(theme === 'light' ? 'rgba(23, 25, 28, 0.08)' : 'rgba(255, 255, 255, 0.08)')
+      // 顶栏底色跟随皮肤，不再钉死旧纸面色：只要求它有底色并保留一条发丝分隔线。
+      expect(bar.bg).not.toBe('rgba(0, 0, 0, 0)')
+      expect(bar.edge).not.toBe('rgba(0, 0, 0, 0)')
       await page.locator('.home-topnav a[href="/projects"]').evaluate(el => (el as HTMLAnchorElement).click())
       await expect(page).toHaveURL(/\/projects$/)
       await expect(page.locator('.home-mobile-capture')).toHaveCount(0)
@@ -140,8 +144,8 @@ for (const theme of ['light', 'dark'] as const) {
     })
   }
 
-  test(`紧凑控件保持 Hover / Focus / Disabled 与内联快速记录 ${theme}`, async ({ page }) => {
-    await open(page, theme)
+  test(`紧凑控件保持 Hover / Focus / Disabled 与内联快速记录 ${skin}`, async ({ page }) => {
+    await open(page, skin)
     const search = page.locator('.home-search')
     await search.locator('input').focus()
     await expect(search).toHaveCSS('outline-width', '2px')
@@ -163,8 +167,8 @@ for (const theme of ['light', 'dark'] as const) {
     expect(new Set(afterCustom.map(item => item.background)).size).toBe(1)
   })
 
-  test(`今日计划主卡片与浮起阴影几何保持稳定无遮罩 ${theme}`, async ({ page }) => {
-    await open(page, theme)
+  test(`今日计划主卡片与浮起阴影几何保持稳定无遮罩 ${skin}`, async ({ page }) => {
+    await open(page, skin)
     const box = await page.locator('.today-section--primary').boundingBox()
     expect(box).not.toBeNull()
     await expect(page.locator('.today-section--primary')).toHaveCSS('backdrop-filter', 'none')
@@ -174,8 +178,8 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await page.locator('.today-section--primary').boundingBox()).toEqual(box)
   })
 
-  test(`手机首页快速记录可在键盘上方保存并保留草稿 ${theme}`, async ({ page }, info) => {
-    await open(page, theme, 390)
+  test(`手机首页快速记录可在键盘上方保存并保留草稿 ${skin}`, async ({ page }, info) => {
+    await open(page, skin, 390)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const requests: { content: string; capture_key: string }[] = []
     await page.route('**/api/v1/inbox', async route => {
@@ -219,7 +223,7 @@ for (const theme of ['light', 'dark'] as const) {
       const box = (await save.boundingBox())!
       return box.y + box.height
     }).toBeLessThanOrEqual(visibleBottom)
-    if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: info.outputPath(`mobile-capture-${theme}-keyboard-area.png`) })
+    if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: info.outputPath(`mobile-capture-${skin}-keyboard-area.png`) })
 
     await save.click()
     await expect(dialog.getByRole('alert')).toHaveText('网络暂时不可用，请重试。')
@@ -235,7 +239,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(requests[1]?.content).toBe(draft)
     await expect(page.locator('.capture-entry__input')).toHaveValue('')
 
-    if (theme === 'light') {
+    if (skin === 'aurora') {
       await page.setViewportSize({ width: 700, height: 844 })
       await expect(trigger).toBeInViewport()
       await trigger.click()

@@ -24,7 +24,7 @@ async function mockWorkspace(page: Page) {
   const projects = structuredClone(initialProjects)
   let failMove = false
   let failSave = false
-  let saveDelay = 0
+  let saveGate: Promise<void> | undefined
   let saveCount = 0
   let moveCount = 0
   let moveDelay = 0
@@ -35,6 +35,17 @@ async function mockWorkspace(page: Page) {
     const method = request.method()
     const reply = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
     if (path === '/api/v1/auth/me') return reply({ data: { id: 1, username: 'test', role: 'admin', status: 'active' } })
+    if (path === '/api/v1/system/diagnostics') return reply({ data: {
+      app_version: '0.1.0', environment: 'test', schema_version: 42,
+      database_status: { status: 'ok' }, database_path: '/tmp/test.db', database_size: 1024,
+      last_backup: null, ai_provider: 'mock', ai_model: 'mock', ai_timeouts_seconds: {},
+      course_count: 0, lesson_count: 0, learning_turn_count: 0, cognitive_state_count: 0, generated_at: timestamp,
+    } })
+    if (path === '/api/v1/system/ai-config') return reply({ data: {
+      provider: 'mock', api_key_configured: false, base_url: '', model: 'mock',
+      effective_provider: 'mock', effective_model: 'mock', last_successful_call_at: null,
+    } })
+    if (path === '/api/v1/system/backups' || path === '/api/v1/api-tokens') return reply({ data: [] })
     if (path === '/api/v1/projects' && method === 'GET') {
       return reply({ data: projects.map(project => ({
         ...project,
@@ -78,7 +89,7 @@ async function mockWorkspace(page: Page) {
     }
     if (path === '/api/v1/tasks' && method === 'POST') {
       saveCount++
-      if (saveDelay) await new Promise(resolve => setTimeout(resolve, saveDelay))
+      if (saveGate) await saveGate
       if (failSave) return reply({ error: '任务保存失败' }, 500)
       const input = request.postDataJSON() as Partial<MockTask>
       const task: MockTask = { id: tasks.length + 1, project_id: input.project_id!, title: input.title!, description: input.description ?? '', status: input.status ?? 'inbox', sort_order: 2048, priority: input.priority ?? 'normal', due_date: input.due_date ?? null, completed_at: null, created_at: timestamp, updated_at: timestamp }
@@ -88,7 +99,7 @@ async function mockWorkspace(page: Page) {
     const taskPath = path.match(/^\/api\/v1\/tasks\/(\d+)$/)
     if (taskPath && method === 'PATCH') {
       saveCount++
-      if (saveDelay) await new Promise(resolve => setTimeout(resolve, saveDelay))
+      if (saveGate) await saveGate
       if (failSave) return reply({ error: '任务保存失败' }, 500)
       const task = tasks.find(item => item.id === Number(taskPath[1]))!
       const input = request.postDataJSON() as Partial<MockTask>
@@ -122,7 +133,7 @@ async function mockWorkspace(page: Page) {
     setMoveDelay(value: number) { moveDelay = value },
     setFailMove(value: boolean) { failMove = value },
     setFailSave(value: boolean) { failSave = value },
-    setSaveDelay(value: number) { saveDelay = value },
+    setSaveGate(gate: Promise<void>) { saveGate = gate },
     get moveCount() { return moveCount },
     get saveCount() { return saveCount },
   }
@@ -204,12 +215,15 @@ test('重新进入项目页恢复下拉框选择，明确链接优先', async ({
   await expect(page.locator('[data-task-id="3"]')).toBeVisible()
 })
 
-test('keeps manual theme choice and follows system when requested', async ({ page }, testInfo) => {
+test('keeps the chosen skin across pages and migrates legacy theme keys', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await mockWorkspace(page)
   await page.goto('/settings')
-  await page.getByRole('button', { name: '深色主题' }).click()
+  await page.getByRole('button', { name: '霓虹电路' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'neon')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.goto('/projects')
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'neon')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('.task-card')).toHaveCount(4)
   await expect(page.getByRole('navigation', { name: '主要导航' }).getByRole('link', { name: '项目' })).toHaveAttribute('aria-current', 'page')
@@ -251,10 +265,12 @@ test('keeps manual theme choice and follows system when requested', async ({ pag
   await page.setViewportSize({ width: 1280, height: 720 })
 
   await page.goto('/settings')
-  await page.getByRole('button', { name: '浅色主题' }).click()
+  await page.getByRole('button', { name: '流体玻璃' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'aurora')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('learnos-theme'))).toBe('light')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('learnos-skin'))).toBe('aurora')
   await page.goto('/projects')
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'aurora')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: testInfo.outputPath('workspace-light.png'), fullPage: true })
   await page.locator('.task-card').filter({ hasText: '云部署' }).locator('.task-card__body').click()
@@ -280,12 +296,19 @@ test('keeps manual theme choice and follows system when requested', async ({ pag
   await expect(drawer).not.toBeVisible()
 
   await page.goto('/settings')
-  await page.getByRole('button', { name: '深色主题' }).click()
+  await page.getByRole('button', { name: '霓虹电路' }).click()
+  // 皮肤锁定明暗：系统配色变化不再改写 data-theme。
   await page.emulateMedia({ colorScheme: 'light' })
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'neon')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await page.getByRole('button', { name: '跟随系统' }).click()
+  // 旧偏好键迁移一次：light -> aurora，dark -> holo。
+  await page.evaluate(() => { localStorage.removeItem('learnos-skin'); localStorage.setItem('learnos-theme', 'light') })
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'aurora')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.evaluate(() => { localStorage.removeItem('learnos-skin'); localStorage.setItem('learnos-theme', 'dark') })
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'holo')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
 
@@ -418,18 +441,23 @@ test('task drawer keeps focus, long descriptions and failed saves stable', async
   await expect(drawer.locator('.el-input__count')).toHaveCSS('opacity', '1')
   await description.fill('保存失败后应保留的说明')
   workspace.setFailSave(true)
-  workspace.setSaveDelay(250)
-  await drawer.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(drawer.getByRole('button', { name: '保存', exact: true })).toBeDisabled()
-  await expect(drawer.getByRole('button', { name: '保存', exact: true })).toHaveClass(/is-loading/)
+  let releaseSave!: () => void
+  workspace.setSaveGate(new Promise<void>(resolve => { releaseSave = resolve }))
+  const save = drawer.getByRole('button', { name: '保存', exact: true })
+  try {
+    await save.click()
+    await expect(save).toBeDisabled()
+    await expect(save).toHaveClass(/is-loading/)
+  } finally {
+    releaseSave()
+  }
   await expect(page.locator('.el-message--error')).toBeVisible()
   expect(workspace.saveCount).toBe(1)
   await expect(description).toHaveValue('保存失败后应保留的说明')
   await expect(drawer).toBeVisible()
 
   workspace.setFailSave(false)
-  workspace.setSaveDelay(0)
-  await drawer.getByRole('button', { name: '保存', exact: true }).click()
+  await save.click()
   await expect(drawer.locator('.task-drawer__read-description')).toHaveText('保存失败后应保留的说明')
   await expect(drawer.locator('textarea')).toHaveCount(0)
   await expect(page.locator('.task-card').filter({ hasText: '云部署' }).locator('.task-card__summary')).toHaveText('保存失败后应保留的说明')
@@ -504,19 +532,22 @@ for (const width of [375, 768, 1280, 1600]) {
     workspace.tasks[0].description = '完整说明\n'.repeat(150)
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/projects')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
     const card = page.locator('[data-task-id="1"]')
+    await expect(card).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
     expect(await card.locator('strong').evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight) * 2 + 1)).toBe(true)
     await card.click()
     const drawer = page.locator('.task-drawer')
+    const expectedRightEdge = width <= 820 ? width : width - 12
     await expect(drawer.getByRole('button', { name: '编辑', exact: true })).toBeInViewport()
     await expect.poll(async () => {
       const box = await drawer.boundingBox()
-      return box ? Math.abs(box.x + box.width - (width > 760 ? width - 12 : width)) : 999
+      return box ? Math.abs(box.x + box.width - expectedRightEdge) : 999
     }).toBeLessThanOrEqual(1)
     await expect(drawer.locator('input, textarea')).toHaveCount(0)
     await drawer.evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => {}))) })
-    expect(Math.abs((await drawer.boundingBox())!.x + (await drawer.boundingBox())!.width - (width > 760 ? width - 12 : width))).toBeLessThanOrEqual(1)
+    const drawerBox = (await drawer.boundingBox())!
+    expect(Math.abs(drawerBox.x + drawerBox.width - expectedRightEdge)).toBeLessThanOrEqual(1)
     if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: testInfo.outputPath('task-reading.png') })
     await drawer.getByRole('button', { name: '编辑', exact: true }).click()
     await expect(drawer.getByRole('button', { name: '保存', exact: true })).toBeInViewport()

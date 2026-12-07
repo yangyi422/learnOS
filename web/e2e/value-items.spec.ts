@@ -92,13 +92,13 @@ test('搜索、自定义分类、四种排序、升序、空态和读取错误',
   await expect(page.getByText('测试读取或保存失败')).toHaveCount(0)
 })
 
-for (const theme of ['light', 'dark']) for (const width of [1440, 1024, 390]) test(`物品价值 ${theme} ${width}px 长内容及详情`, async ({ page }, info) => {
+for (const skin of ['holo', 'neon', 'aurora'] as const) for (const width of [1440, 1024, 390]) test(`物品价值 ${skin} ${width}px 长内容及详情`, async ({ page }, info) => {
   await mock(page, false, true)
-  await page.addInitScript(t => localStorage.setItem('learnos-theme', t), theme)
+  await page.addInitScript(value => localStorage.setItem('learnos-skin', value), skin)
   await page.setViewportSize({ width, height: 950 })
   await page.goto('/life/finance/value-items')
   await expect(page.getByRole('button', { name: '查看 城市通勤自行车' })).toBeVisible()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+  await expect(page.locator('html')).toHaveAttribute('data-skin', skin)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   const heights = await page.locator('.value-card').evaluateAll(els => els.map(el => el.getBoundingClientRect().height))
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
@@ -139,7 +139,7 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 1024, 390]) te
   const editorBox = (await page.getByRole('dialog', { name: '新增物品', exact: true }).boundingBox())!
   expect(editorBox.y).toBeGreaterThanOrEqual(0); expect(editorBox.y + editorBox.height).toBeLessThanOrEqual(950)
   await page.screenshot({ path: info.outputPath('editor.png'), fullPage: false, animations: 'disabled' })
-  await writeFile(info.outputPath('context.json'), JSON.stringify({ url: page.url(), theme, width, height: 950, date, fixture: true, browser: await page.context().browser()?.version(), scripts: await page.locator('script[src]').evaluateAll(els => els.map(el => el.getAttribute('src'))) }, null, 2))
+  await writeFile(info.outputPath('context.json'), JSON.stringify({ url: page.url(), skin, width, height: 950, date, fixture: true, browser: await page.context().browser()?.version(), scripts: await page.locator('script[src]').evaluateAll(els => els.map(el => el.getAttribute('src'))) }, null, 2))
 })
 
 test('显示方式保持筛选、顺序、金额和天数，刷新恢复列表偏好', async ({ page }) => {

@@ -265,7 +265,7 @@ test('详情页支持置顶、同步、隐藏成就揭晓、编辑名称封面�
   await expect(page.getByText('还差 2 项')).toBeVisible()
   state.failSync = true
   await page.getByRole('button', { name: '同步成就', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Steam 暂时无法读取')
+  await expect(page.locator('.steam-error')).toContainText('Steam 暂时无法读取')
   await expect(page.getByText('还差 2 项')).toBeVisible()
 
   // Switch to unlocked tab
@@ -295,7 +295,8 @@ test('详情页支持置顶、同步、隐藏成就揭晓、编辑名称封面�
   await expect(page.getByRole('button', { name: /记录个人评分与游玩想法/ })).toBeVisible()
 
   // Delete game and return to library
-  await page.getByRole('button', { name: '删除游戏' }).click()
+  await page.getByRole('button', { name: '更多操作' }).click()
+  await page.getByRole('menuitem', { name: '删除游戏' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '删除游戏' }).click()
   await expect(page).toHaveURL(/\/explore\/library\/media\/games$/)
   await expect(page.getByText('添加一款 Steam 游戏，开始追踪成就。')).toBeVisible()
@@ -341,16 +342,16 @@ test('游戏库页展示汇总统计、搜索与列表切换，点击后跳转�
   expect(state.detailReads).toBe(2)
 })
 
-for (const theme of ['light', 'dark'] as const) {
+for (const skin of ['holo', 'neon', 'aurora'] as const) {
   for (const width of [1440, 1024, 390]) {
-    test(`Steam 游戏库与详情页外观 ${theme} ${width}`, async ({ page }, info) => {
+    test(`Steam 游戏库与详情页外观 ${skin} ${width}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 1000 })
-      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
-      await page.addInitScript(theme => localStorage.setItem('learnos-theme', theme), theme)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.addInitScript(value => localStorage.setItem('learnos-skin', value), skin)
       await page.clock.setFixedTime(clock)
       await steamFixture(page, { imported: true, includePerfect: true })
       await page.goto(gamePath)
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await expect(page.locator('html')).toHaveAttribute('data-skin', skin)
       const cards = page.getByRole('list', { name: '我的游戏' }).locator('.steam-game-card')
       await expect(cards).toHaveCount(2)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -373,12 +374,12 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-for (const theme of ['light', 'dark'] as const) {
+for (const skin of ['holo', 'neon', 'aurora'] as const) {
   for (const width of [1440, 390]) {
-    test(`Steam 配置和搜索外观 ${theme} ${width}`, async ({ page }, info) => {
+    test(`Steam 配置和搜索外观 ${skin} ${width}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 1000 })
-      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
-      await page.addInitScript(theme => localStorage.setItem('learnos-theme', theme), theme)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.addInitScript(value => localStorage.setItem('learnos-skin', value), skin)
       await page.clock.setFixedTime(clock)
       await steamFixture(page, { configured: false, imported: false })
       await page.goto(gamePath)

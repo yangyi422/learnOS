@@ -37,14 +37,14 @@ async function mockDashboard(page: Page, state: DashboardState) {
 }
 
 for (const state of ['empty', 'domain', 'continue'] as const) {
-  for (const theme of ['light', 'dark'] as const) {
-    test(`dashboard ${state} ${theme}`, async ({ page }, testInfo) => {
+  for (const skin of ['holo', 'neon', 'aurora'] as const) {
+    test(`dashboard ${state} ${skin}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 720 })
-      await page.addInitScript(theme => localStorage.setItem('learnos-theme', theme), theme)
-      await page.emulateMedia({ colorScheme: theme })
+      await page.addInitScript(value => localStorage.setItem('learnos-skin', value), skin)
       const mock = await mockDashboard(page, state)
       await page.goto('/learn')
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await expect(page.locator('html')).toHaveAttribute('data-skin', skin)
+      await expect(page.locator('.home-topbar')).toBeVisible()
       const frame = await page.evaluate(() => {
         const workspace = document.querySelector('.app-content')!.getBoundingClientRect()
         const topbar = document.querySelector('.home-topbar')!.getBoundingClientRect()
@@ -78,7 +78,7 @@ for (const state of ['empty', 'domain', 'continue'] as const) {
         expect(mock.radarReads).toBe(0)
       }
 
-      if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: testInfo.outputPath(`dashboard-${state}-${theme}.png`), fullPage: true })
+      if (process.env.CAPTURE_VISUALS) await page.screenshot({ path: testInfo.outputPath(`dashboard-${state}-${skin}.png`), fullPage: true })
     })
   }
 }
