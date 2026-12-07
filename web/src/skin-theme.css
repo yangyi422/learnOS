@@ -1,0 +1,561 @@
+/* ============================================================
+   LearnOS 皮肤层（颜色层）
+   ------------------------------------------------------------
+   三套风格各自锁定明暗，不做同一设计语言的深浅两版：
+     holo    全息 HUD  · 深
+     neon    霓虹电路  · 深
+     aurora  流体玻璃  · 浅
+
+   引入位置：main.ts 里 App.vue 之后。SFC scoped 样式按模块求值顺序
+   注入，只有放在组件之后才能覆盖 AppShell / LoginView 的作用域样式。
+
+   本层只换颜色、材质与背景层。圆角阶、倒角、等宽标签排版与 HUD 侧轨
+   壳层属于后续阶段，这里一律不动。
+
+   特异性约定：
+     :root[data-skin='x']                     (0,2,0)  压 workspace-theme / glass-system 的 :root[data-theme]
+     :root[data-skin='x'] .app-shell--home    (0,3,0)  压首页材质块（同级，靠后胜出）
+     :root[data-skin] .app-shell .home-topnav > a[aria-current='page']  (0,5,1)  压导航选中态
+   ============================================================ */
+
+/* ---------- 0. 共享骨架 ---------- */
+:root[data-skin] {
+  --skin-canvas: #05070a;
+  --skin-glass: none;
+  --skin-float: #08100e;
+}
+/* 画布底色画在 html 上：body / .app-shell / .app-content / .login-page 全部
+   走 --color-canvas → transparent，背景层（.bgfx）才能透出来。 */
+html[data-skin] { background-color: var(--skin-canvas); }
+:root[data-skin] .app-shell { position: relative; z-index: 1; }
+/* 旧纸面环境光场由皮肤背景层接管。 */
+:root[data-skin] .app-shell .home-ambient,
+:root[data-skin] .login-page .login-ambient { display: none; }
+
+/* 卡片与浮层跟随皮肤材质；glass-system.css 里写死的 backdrop-filter: none 在这里打开。 */
+:root[data-skin] .app-shell :is(.page-shell,.main-content) :is(.el-card,.current-focus,.dashboard-onboarding,.domain-tile,.discovery-card,.project-list-card,.life-event-card,.life-goal-card,.library-collection-card,.library-entry-card,.media-card,.media-entry-card,.advanced-settings),
+:root[data-skin] .app-shell .review-sections > section,
+:root[data-skin] .app-shell .is-list:not(.has-reader) .library-page-link,
+:root[data-skin] .app-shell .page-shell .task-card,
+:root[data-skin] .app-shell .finance-totals > button,
+/* 页面级阅读容器（.inbox-list / .finance-content / .library-reader / .life-note-editor）
+   只用近实色 --material-reading-fill，不加 backdrop-filter：滤镜会为 position: fixed
+   后代创建包含块，渲染在容器内的 el-dialog / el-drawer 会被关进容器而不是视口
+   （实测 .el-overlay 高度从 950px 掉到 802px，对话框底边超出视口）。 */
+:root[data-skin] .app-shell .learning-composer,
+:root[data-skin] .login-page .login-card,
+:root[data-skin] .el-dialog,
+:root[data-skin] .el-drawer {
+  -webkit-backdrop-filter: var(--skin-glass);
+  backdrop-filter: var(--skin-glass);
+}
+/* 浮层必须近实色：半透明弹层叠在动态背景上会掉对比度。 */
+:root[data-skin] .el-popper,
+:root[data-skin] .el-message-box { --el-bg-color-overlay: var(--skin-float); background: var(--skin-float); }
+
+/* 顶栏与首页控件的磨砂强度跟随皮肤。 */
+:root[data-skin] .app-shell .home-topbar {
+  -webkit-backdrop-filter: var(--home-bar-filter);
+  backdrop-filter: var(--home-bar-filter);
+}
+:root[data-skin] .app-shell--home :is(.home-search, .home-capture-button.el-button, .home-account__avatar, .mobile-menu-button) {
+  -webkit-backdrop-filter: var(--home-control-filter);
+  backdrop-filter: var(--home-control-filter);
+}
+/* 导航选中态：workspace-theme.css 在 (0,5,1) 写死了纸面胶囊，这里统一改成 token。 */
+:root[data-skin] .app-shell .home-topnav > a[aria-current='page'] {
+  background: var(--home-nav-active);
+  color: var(--home-nav-active-text);
+  box-shadow: var(--home-nav-active-shadow);
+}
+/* 深色纸面把语义标签压成了正文色；皮肤下恢复语义色。 */
+:root[data-skin] .status-tag--primary,
+:root[data-skin] .status-tag--success,
+:root[data-skin] .status-tag--warning,
+:root[data-skin] .status-tag--exploration,
+:root[data-skin] .status-tag--neutral,
+:root[data-skin] .status-tag--danger { --el-tag-border-color: transparent; --el-tag-text-color: var(--tag-color); }
+
+/* ---------- 1. 霓虹电路 Neon Circuit · 深 ---------- */
+:root[data-skin='neon'] {
+  color-scheme: dark;
+  --skin-canvas: #06070b;
+  --skin-glass: blur(16px) saturate(150%);
+  --skin-float: rgba(13, 16, 22, .96);
+
+  /* 画布透明 + 极薄白叠层卡片；浮层与阅读区用近实色保可读性 */
+  --color-canvas: transparent;
+  --home-canvas: transparent;
+  --home-environment: transparent;
+  --color-surface: rgba(255, 255, 255, .04);
+  --color-surface-subtle: rgba(255, 255, 255, .07);
+  --color-surface-hover: rgba(255, 255, 255, .11);
+  --home-panel: rgba(255, 255, 255, .04);
+  --home-panel-hover: rgba(255, 255, 255, .07);
+  --home-tint: rgba(255, 255, 255, .07);
+  --bg-raised: rgba(13, 16, 22, .96);
+  --material-surface-fill: rgba(255, 255, 255, .04);
+  --material-surface-fill-hover: rgba(255, 255, 255, .07);
+  --material-surface-fallback: rgba(255, 255, 255, .04);
+  --material-reading-fill: rgba(13, 16, 22, .92);
+  --material-control-fill: rgba(255, 255, 255, .06);
+  --glass-card-base: rgba(255, 255, 255, .04);
+  --glass-card-hover: rgba(255, 255, 255, .07);
+  --glass-reading: rgba(13, 16, 22, .92);
+  --glass-control: rgba(255, 255, 255, .06);
+  --glass-surface: rgba(255, 255, 255, .04);
+  --drawer-bg: rgba(13, 16, 22, .96);
+  --drawer-control: rgba(255, 255, 255, .07);
+  --drawer-attribute-bg: rgba(255, 255, 255, .07);
+  --surface-column: rgba(255, 255, 255, .03);
+  --board-count-bg: rgba(255, 255, 255, .07);
+
+  /* 文字：--color-text-muted 从参考页的 #5b6270 提到 #858d9c，
+     保证叠在 4% 白卡片上仍 ≥ 4.5:1 */
+  --color-text: #e9ecf1;
+  --color-text-secondary: #8f96a3;
+  --color-text-muted: #858d9c;
+  --home-ink: #e9ecf1;
+  --home-secondary: #8f96a3;
+  --home-muted: #858d9c;
+
+  /* 线与描边 */
+  --color-border: rgba(255, 255, 255, .09);
+  --color-border-strong: rgba(255, 255, 255, .38);
+  --control-border: rgba(255, 255, 255, .13);
+  --control-border-hover: rgba(62, 240, 224, .5);
+  --home-edge: rgba(255, 255, 255, .09);
+
+  /* 行动色：青是结构，品红是状态 */
+  --color-accent: #3ef0e0;
+  --color-accent-hover: #6ff5e8;
+  --color-accent-soft: rgba(62, 240, 224, .12);
+  --color-link: #3ef0e0;
+  --color-focus: #3ef0e0;
+  --color-exploration: #ff3d81;
+  --color-exploration-soft: rgba(255, 61, 129, .14);
+  --home-primary: #3ef0e0;
+  --home-primary-hover: #6ff5e8;
+  --home-primary-text: #06070b;
+  --home-link: #3ef0e0;
+  --button-primary-text: #06070b;
+  --button-semantic-text: #06070b;
+  --focus-surface: rgba(62, 240, 224, .12);
+  --steep-peach: rgba(62, 240, 224, .12);
+  --steep-sienna: #3ef0e0;
+  --steep-fog: #06070b;
+
+  /* 语义状态 */
+  --color-success: #4ade9a;
+  --color-success-soft: rgba(74, 222, 154, .14);
+  --color-warning: #ffc857;
+  --color-warning-soft: rgba(255, 200, 87, .14);
+  --color-danger: #ff5c7a;
+  --color-danger-soft: rgba(255, 92, 122, .14);
+
+  /* 霓虹不用投影分层，靠描边与辉光 */
+  --studio-card-shadow: 0 0 0 1px rgba(255, 255, 255, .05) inset;
+  --studio-card-shadow-hover: 0 0 0 1px rgba(62, 240, 224, .34) inset, 0 26px 56px -20px rgba(0, 0, 0, .85);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, .12), 0 18px 44px -16px rgba(0, 0, 0, .9);
+  --shadow-modal: 0 0 0 1px rgba(255, 255, 255, .14), 0 28px 64px -18px rgba(0, 0, 0, .95);
+  --task-overlay: rgba(3, 4, 7, .72);
+  --home-reflection: rgba(62, 240, 224, .28);
+  --home-sheen: transparent;
+
+  /* 顶栏与导航 */
+  --home-bar: color-mix(in srgb, #06070b 74%, transparent);
+  --home-bar-filter: blur(16px) saturate(150%);
+  --home-nav-active: rgba(62, 240, 224, .12);
+  --home-nav-active-text: #3ef0e0;
+  --home-nav-active-shadow: none;
+  --home-surface-edge-focus: #3ef0e0;
+
+  /* 背景层 */
+  --skin-ambient: radial-gradient(780px 480px at 10% -12%, rgba(62, 240, 224, .12), transparent 70%),
+                  radial-gradient(720px 460px at 90% 2%, rgba(255, 61, 129, .10), transparent 70%),
+                  radial-gradient(900px 520px at 50% 112%, rgba(62, 240, 224, .055), transparent 72%);
+  --skin-grid: radial-gradient(circle at 1px 1px, rgba(62, 240, 224, .6) 1px, transparent 0);
+  --skin-grid-size: 28px 28px;
+  --skin-grid-alpha: .075;
+}
+/* 首页材质：workspace-theme.css 的 .app-shell--home 块是 (0,3,0)，必须同级覆盖 */
+:root[data-skin='neon'] .app-shell--home {
+  --material-mist-fill: rgba(255, 255, 255, .04);
+  --material-mist-fill-hover: rgba(255, 255, 255, .07);
+  --material-mist-edge: rgba(255, 255, 255, .09);
+  --material-mist-edge-hover: rgba(62, 240, 224, .5);
+  --material-mist-edge-focus: #3ef0e0;
+  --material-mist-shadow: 0 0 0 1px rgba(255, 255, 255, .05) inset;
+  --material-mist-shadow-hover: 0 0 0 1px rgba(62, 240, 224, .34) inset;
+  --material-mist-filter: var(--skin-glass);
+  --material-mist-fallback: rgba(255, 255, 255, .04);
+  --home-card-bg: rgba(255, 255, 255, .04);
+  --home-card-border: rgba(255, 255, 255, .09);
+  --home-card-shadow: 0 0 0 1px rgba(255, 255, 255, .05) inset;
+  --home-card-shadow-hover: 0 0 0 1px rgba(62, 240, 224, .34) inset;
+  --home-label-color: #8f96a3;
+  --home-control-fill: rgba(255, 255, 255, .06);
+  --home-control-hover: rgba(255, 255, 255, .1);
+  --home-control-edge: rgba(255, 255, 255, .13);
+  --home-control-edge-hover: rgba(62, 240, 224, .5);
+  --home-control-shadow: none;
+  --home-control-filter: var(--skin-glass);
+  --home-control-selected: rgba(62, 240, 224, .12);
+  --home-control-selected-text: #3ef0e0;
+}
+
+/* ---------- 2. 全息 HUD Hologram · 深 ---------- */
+:root[data-skin='holo'] {
+  color-scheme: dark;
+  --skin-canvas: #05070a;
+  --skin-glass: none;
+  --skin-float: #08100e;
+
+  --color-canvas: transparent;
+  --home-canvas: transparent;
+  --home-environment: transparent;
+  --color-surface: rgba(57, 255, 180, .03);
+  --color-surface-subtle: rgba(57, 255, 180, .05);
+  --color-surface-hover: rgba(57, 255, 180, .09);
+  --home-panel: rgba(57, 255, 180, .03);
+  --home-panel-hover: rgba(57, 255, 180, .05);
+  --home-tint: rgba(57, 255, 180, .05);
+  --bg-raised: #08100e;
+  --material-surface-fill: rgba(57, 255, 180, .03);
+  --material-surface-fill-hover: rgba(57, 255, 180, .05);
+  --material-surface-fallback: rgba(57, 255, 180, .03);
+  --material-reading-fill: #08100e;
+  --material-control-fill: rgba(57, 255, 180, .05);
+  --glass-card-base: rgba(57, 255, 180, .03);
+  --glass-card-hover: rgba(57, 255, 180, .05);
+  --glass-reading: #08100e;
+  --glass-control: rgba(57, 255, 180, .05);
+  --glass-surface: rgba(57, 255, 180, .03);
+  --drawer-bg: #08100e;
+  --drawer-control: rgba(57, 255, 180, .05);
+  --drawer-attribute-bg: rgba(57, 255, 180, .05);
+  --surface-column: rgba(57, 255, 180, .022);
+  --board-count-bg: rgba(57, 255, 180, .05);
+
+  /* --color-text-muted 从参考页的 #4d6f62 提到 #64907e（原值仅 3.6:1） */
+  --color-text: #dff7ee;
+  --color-text-secondary: #7fae9c;
+  --color-text-muted: #64907e;
+  --home-ink: #dff7ee;
+  --home-secondary: #7fae9c;
+  --home-muted: #64907e;
+
+  /* 发丝线框是 HUD 的骨架：边线比另外两套更亮 */
+  --color-border: rgba(57, 255, 180, .22);
+  --color-border-strong: rgba(57, 255, 180, .4);
+  --control-border: rgba(57, 255, 180, .26);
+  --control-border-hover: rgba(57, 255, 180, .55);
+  --home-edge: rgba(57, 255, 180, .22);
+
+  --color-accent: #39ffb4;
+  --color-accent-hover: #6bffc6;
+  --color-accent-soft: rgba(57, 255, 180, .1);
+  --color-link: #39ffb4;
+  --color-focus: #39ffb4;
+  --color-exploration: #ffb454;
+  --color-exploration-soft: rgba(255, 180, 84, .14);
+  --home-primary: #39ffb4;
+  --home-primary-hover: #6bffc6;
+  --home-primary-text: #05070a;
+  --home-link: #39ffb4;
+  --button-primary-text: #05070a;
+  --button-semantic-text: #05070a;
+  --focus-surface: rgba(57, 255, 180, .1);
+  --steep-peach: rgba(57, 255, 180, .1);
+  --steep-sienna: #39ffb4;
+  --steep-fog: #05070a;
+
+  --color-success: #39ffb4;
+  --color-success-soft: rgba(57, 255, 180, .12);
+  --color-warning: #ffb454;
+  --color-warning-soft: rgba(255, 180, 84, .14);
+  --color-danger: #ff6b5e;
+  --color-danger-soft: rgba(255, 107, 94, .14);
+
+  --studio-card-shadow: 0 0 0 1px rgba(57, 255, 180, .12) inset;
+  --studio-card-shadow-hover: 0 0 0 1px rgba(57, 255, 180, .4) inset, 0 24px 52px -20px rgba(0, 0, 0, .88);
+  --shadow-popover: 0 0 0 1px rgba(57, 255, 180, .3), 0 18px 44px -16px rgba(0, 0, 0, .92);
+  --shadow-modal: 0 0 0 1px rgba(57, 255, 180, .34), 0 28px 64px -18px rgba(0, 0, 0, .96);
+  --task-overlay: rgba(2, 4, 3, .74);
+  --home-reflection: rgba(57, 255, 180, .3);
+  --home-sheen: transparent;
+
+  --home-bar: #05070a;
+  --home-bar-filter: none;
+  --home-nav-active: rgba(57, 255, 180, .1);
+  --home-nav-active-text: #39ffb4;
+  --home-nav-active-shadow: none;
+  --home-surface-edge-focus: #39ffb4;
+
+  --skin-ambient: radial-gradient(760px 440px at 50% -16%, rgba(57, 255, 180, .085), transparent 72%),
+                  radial-gradient(900px 520px at 50% 116%, rgba(57, 255, 180, .05), transparent 72%);
+  --skin-grid: linear-gradient(rgba(57, 255, 180, .3) 1px, transparent 1px),
+               linear-gradient(90deg, rgba(57, 255, 180, .3) 1px, transparent 1px);
+  --skin-grid-size: 22px 22px;
+  --skin-grid-major: linear-gradient(rgba(57, 255, 180, 1) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(57, 255, 180, 1) 1px, transparent 1px);
+  --skin-grid-major-size: 88px 88px;
+  --skin-grid-alpha: .065;
+}
+:root[data-skin='holo'] .app-shell--home {
+  --material-mist-fill: rgba(57, 255, 180, .03);
+  --material-mist-fill-hover: rgba(57, 255, 180, .05);
+  --material-mist-edge: rgba(57, 255, 180, .22);
+  --material-mist-edge-hover: rgba(57, 255, 180, .55);
+  --material-mist-edge-focus: #39ffb4;
+  --material-mist-shadow: 0 0 0 1px rgba(57, 255, 180, .12) inset;
+  --material-mist-shadow-hover: 0 0 0 1px rgba(57, 255, 180, .4) inset;
+  --material-mist-filter: none;
+  --material-mist-fallback: rgba(57, 255, 180, .03);
+  --home-card-bg: rgba(57, 255, 180, .03);
+  --home-card-border: rgba(57, 255, 180, .22);
+  --home-card-shadow: 0 0 0 1px rgba(57, 255, 180, .12) inset;
+  --home-card-shadow-hover: 0 0 0 1px rgba(57, 255, 180, .4) inset;
+  --home-label-color: #7fae9c;
+  --home-control-fill: rgba(57, 255, 180, .05);
+  --home-control-hover: rgba(57, 255, 180, .09);
+  --home-control-edge: rgba(57, 255, 180, .26);
+  --home-control-edge-hover: rgba(57, 255, 180, .55);
+  --home-control-shadow: none;
+  --home-control-filter: none;
+  --home-control-selected: rgba(57, 255, 180, .1);
+  --home-control-selected-text: #39ffb4;
+}
+
+/* ---------- 3. 流体玻璃 Fluid Glass · 浅 ---------- */
+:root[data-skin='aurora'] {
+  color-scheme: light;
+  --skin-canvas: #f1f3fc;
+  --skin-glass: blur(28px) saturate(190%);
+  --skin-float: rgba(255, 255, 255, .86);
+
+  --color-canvas: transparent;
+  --home-canvas: transparent;
+  --home-environment: transparent;
+  --color-surface: rgba(255, 255, 255, .44);
+  --color-surface-subtle: rgba(255, 255, 255, .64);
+  --color-surface-hover: rgba(255, 255, 255, .78);
+  --home-panel: rgba(255, 255, 255, .44);
+  --home-panel-hover: rgba(255, 255, 255, .64);
+  --home-tint: rgba(255, 255, 255, .64);
+  --bg-raised: rgba(255, 255, 255, .86);
+  --material-surface-fill: rgba(255, 255, 255, .44);
+  --material-surface-fill-hover: rgba(255, 255, 255, .64);
+  --material-surface-fallback: rgba(255, 255, 255, .44);
+  --material-reading-fill: rgba(255, 255, 255, .86);
+  --material-control-fill: rgba(255, 255, 255, .7);
+  --glass-card-base: rgba(255, 255, 255, .44);
+  --glass-card-hover: rgba(255, 255, 255, .64);
+  --glass-reading: rgba(255, 255, 255, .86);
+  --glass-control: rgba(255, 255, 255, .7);
+  --glass-surface: rgba(255, 255, 255, .44);
+  --drawer-bg: rgba(255, 255, 255, .86);
+  --drawer-control: rgba(255, 255, 255, .64);
+  --drawer-attribute-bg: rgba(255, 255, 255, .64);
+  --surface-column: rgba(255, 255, 255, .34);
+  --board-count-bg: rgba(255, 255, 255, .64);
+
+  /* --color-text-muted 从参考页的 #676d8a 压到 #5a6079：
+     叠在 44% 白卡片 + 最深色团上仍 ≥ 4.5:1 */
+  --color-text: #171a30;
+  --color-text-secondary: #4d546f;
+  --color-text-muted: #5a6079;
+  --home-ink: #171a30;
+  --home-secondary: #4d546f;
+  --home-muted: #5a6079;
+
+  --color-border: rgba(24, 28, 66, .085);
+  --color-border-strong: rgba(24, 28, 66, .5);
+  --control-border: rgba(24, 28, 66, .12);
+  --control-border-hover: rgba(26, 95, 208, .45);
+  --home-edge: rgba(24, 28, 66, .085);
+
+  /* 行动色从参考页的 #2f7df6 压到 #1a5fd0：白字按钮与 soft 底标签都 ≥ 4.5:1。
+     装饰用的亮蓝保留在 --skin-accent。 */
+  --skin-accent: #2f7df6;
+  --color-accent: #1a5fd0;
+  --color-accent-hover: #1550b0;
+  --color-accent-soft: rgba(26, 95, 208, .1);
+  --color-link: #1a5fd0;
+  --color-focus: #1a5fd0;
+  --color-exploration: #8b5cf6;
+  --color-exploration-soft: rgba(139, 92, 246, .14);
+  --home-primary: #1a5fd0;
+  --home-primary-hover: #1550b0;
+  --home-primary-text: #ffffff;
+  --home-link: #1a5fd0;
+  --button-primary-text: #ffffff;
+  --button-semantic-text: #ffffff;
+  --focus-surface: rgba(26, 95, 208, .12);
+  --steep-peach: rgba(26, 95, 208, .12);
+  --steep-sienna: #1a5fd0;
+  --steep-fog: #f1f3fc;
+
+  --color-success: #096f56;
+  --color-success-soft: rgba(9, 111, 86, .13);
+  --color-warning: #88580b;
+  --color-warning-soft: rgba(136, 88, 11, .13);
+  --color-danger: #b92142;
+  --color-danger-soft: rgba(185, 33, 66, .13);
+
+  --studio-card-shadow: 0 1px 0 rgba(255, 255, 255, .92) inset, 0 24px 48px -28px rgba(30, 40, 100, .34);
+  --studio-card-shadow-hover: 0 0 0 1px rgba(255, 255, 255, .85), 0 34px 76px -26px rgba(30, 40, 100, .46);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, .85), 0 18px 44px -18px rgba(30, 40, 100, .4);
+  --shadow-modal: 0 0 0 1px rgba(255, 255, 255, .9), 0 30px 70px -22px rgba(30, 40, 100, .5);
+  --task-overlay: rgba(30, 40, 100, .34);
+  --home-reflection: rgba(47, 125, 246, .22);
+  --home-sheen: transparent;
+
+  --home-bar: color-mix(in srgb, #f1f3fc 76%, transparent);
+  --home-bar-filter: blur(28px) saturate(190%);
+  --home-nav-active: rgba(255, 255, 255, .86);
+  --home-nav-active-text: #171a30;
+  --home-nav-active-shadow: 0 1px 2px rgba(30, 40, 100, .12);
+  --home-surface-edge-focus: #1a5fd0;
+
+  --skin-ambient: radial-gradient(1500px 760px at 50% -24%, rgba(124, 196, 255, .11), transparent 72%),
+                  radial-gradient(1500px 760px at 50% 124%, rgba(255, 122, 184, .08), transparent 72%);
+  --skin-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .11 0 0 0 0 .2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  --skin-grid-size: 220px 220px;
+  --skin-grid-alpha: .06;
+}
+:root[data-skin='aurora'] .app-shell--home {
+  --material-mist-fill: rgba(255, 255, 255, .44);
+  --material-mist-fill-hover: rgba(255, 255, 255, .64);
+  --material-mist-edge: rgba(24, 28, 66, .085);
+  --material-mist-edge-hover: rgba(26, 95, 208, .45);
+  --material-mist-edge-focus: #1a5fd0;
+  --material-mist-shadow: 0 1px 0 rgba(255, 255, 255, .92) inset, 0 24px 48px -28px rgba(30, 40, 100, .34);
+  --material-mist-shadow-hover: 0 0 0 1px rgba(255, 255, 255, .85), 0 34px 76px -26px rgba(30, 40, 100, .46);
+  --material-mist-filter: var(--skin-glass);
+  --material-mist-fallback: rgba(255, 255, 255, .44);
+  --home-card-bg: rgba(255, 255, 255, .44);
+  --home-card-border: rgba(24, 28, 66, .085);
+  --home-card-shadow: 0 1px 0 rgba(255, 255, 255, .92) inset, 0 24px 48px -28px rgba(30, 40, 100, .34);
+  --home-card-shadow-hover: 0 0 0 1px rgba(255, 255, 255, .85), 0 34px 76px -26px rgba(30, 40, 100, .46);
+  --home-label-color: #4d546f;
+  --home-control-fill: rgba(255, 255, 255, .7);
+  --home-control-hover: rgba(255, 255, 255, .86);
+  --home-control-edge: rgba(24, 28, 66, .12);
+  --home-control-edge-hover: rgba(26, 95, 208, .45);
+  --home-control-shadow: none;
+  --home-control-filter: var(--skin-glass);
+  --home-control-selected: rgba(255, 255, 255, .92);
+  --home-control-selected-text: #171a30;
+}
+
+/* ---------- 4. 自定义色系叠在皮肤之上 ----------
+   home-appearance 写的是 :root[data-home-accent='custom']（0,2,0），
+   与 :root[data-skin] 同特异性且更早，会被皮肤压掉；这里补一层
+   (0,3,0) 把行动色交还给用户预设。 */
+:root[data-skin]:root[data-home-accent='custom'] {
+  --color-accent: var(--home-user-accent);
+  --color-accent-hover: var(--home-user-accent);
+  --color-accent-soft: color-mix(in srgb, var(--home-user-accent) 14%, transparent);
+  --color-link: var(--home-user-accent);
+  --color-focus: var(--home-user-accent);
+  --home-primary: var(--home-user-accent);
+  --home-primary-hover: var(--home-user-accent);
+  --home-primary-text: var(--home-user-foreground);
+  --button-primary-text: var(--home-user-foreground);
+  --control-border-hover: color-mix(in srgb, var(--home-user-accent) 50%, transparent);
+  --home-surface-edge-focus: var(--home-user-accent);
+}
+:root[data-skin]:root[data-home-accent='custom'] .app-shell--home {
+  --home-nav-active: color-mix(in srgb, var(--home-user-accent) 14%, transparent);
+  --home-nav-active-text: var(--home-user-accent);
+  --home-control-edge-hover: color-mix(in srgb, var(--home-user-accent) 50%, transparent);
+  --home-control-selected: color-mix(in srgb, var(--home-user-accent) 14%, transparent);
+  --home-control-selected-text: var(--home-user-accent);
+}
+
+/* ============================================================
+   5. 背景层（.bgfx）
+   ------------------------------------------------------------
+   fixed 全视口合成层，z-index:0；.app-shell 用 position:relative;z-index:1
+   压在它上面。每套只保留一层动画：霓虹=电流脉冲 / HUD=扫描带 / 玻璃=色团漂移。
+   ============================================================ */
+.bgfx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.bgfx__ambient, .bgfx__grid, .bgfx__svg, .bgfx__vol, .bgfx__scan, .bgfx__blob { position: absolute; }
+.bgfx__ambient { inset: 0; background: var(--skin-ambient); }
+.bgfx__grid {
+  inset: 0;
+  background-image: var(--skin-grid), var(--skin-grid-major, none);
+  background-size: var(--skin-grid-size), var(--skin-grid-major-size, auto);
+  opacity: var(--skin-grid-alpha);
+}
+.bgfx__svg { inset: 0; width: 100%; height: 100%; }
+.bgfx__g { display: none; }
+[data-skin='neon'] .bgfx__circuit,
+[data-skin='holo'] .bgfx__hud { display: block; }
+
+/* 霓虹电路：走线 + 焊盘 + 电流脉冲 */
+.bgfx__trace { fill: none; stroke: #3ef0e0; stroke-width: 1; opacity: .17; }
+.bgfx__trace--2 { stroke: #ff3d81; opacity: .16; }
+.bgfx__live { fill: none; stroke: #ff3d81; stroke-width: 1.5; opacity: .62; stroke-dasharray: 9 16; animation: bgfx-live 3.4s linear infinite; }
+.bgfx__live--b { stroke: #3ef0e0; opacity: .5; animation-duration: 4.4s; }
+.bgfx__live--c { stroke: #3ef0e0; opacity: .42; animation-duration: 5.2s; }
+.bgfx__via { fill: none; stroke: #3ef0e0; stroke-width: 1; opacity: .36; }
+.bgfx__pad { fill: #3ef0e0; opacity: .3; }
+@keyframes bgfx-live { to { stroke-dashoffset: -50; } }
+
+/* 全息 HUD：准星弧 + 轴线刻度 + 体积光 + 扫描带 */
+.bgfx__arc { fill: none; stroke: #39ffb4; stroke-width: 1; }
+.bgfx__arc--1 { opacity: .13; stroke-dasharray: 3 9; }
+.bgfx__arc--2 { opacity: .085; stroke-dasharray: 22 14; }
+.bgfx__axis { fill: none; stroke: #39ffb4; stroke-width: 1; opacity: .12; }
+.bgfx__tick { fill: none; stroke: #39ffb4; stroke-width: 1; opacity: .2; }
+.bgfx__vol {
+  left: 50%; top: 50%;
+  width: min(1100px, 92vw); height: min(1100px, 92vw);
+  transform: translate(-50%, -50%);
+  display: none;
+  background: radial-gradient(closest-side, rgba(57, 255, 180, .085), rgba(57, 255, 180, .028) 46%, transparent 74%);
+}
+.bgfx__scan {
+  left: 0; right: 0; top: 0; height: 130px;
+  display: none;
+  background: linear-gradient(180deg, transparent, rgba(57, 255, 180, .03) 70%, rgba(57, 255, 180, .085) 100%);
+  border-bottom: 1px solid rgba(57, 255, 180, .13);
+}
+[data-skin='holo'] .bgfx__vol { display: block; }
+[data-skin='holo'] .bgfx__scan { display: block; animation: bgfx-scan 9s cubic-bezier(.2, .8, .2, 1) infinite; }
+@keyframes bgfx-scan { 0% { transform: translate3d(0, -140px, 0); } 100% { transform: translate3d(0, 100vh, 0); } }
+
+/* 流体玻璃：漂移色团 —— 椭圆 + 四色标缓出 + 大量重叠，连成连续色场而非独立圆盘 */
+.bgfx__blob { border-radius: 50%; display: none; will-change: transform; }
+[data-skin='aurora'] .bgfx__blob { display: block; }
+.bgfx__blob--1 { width: clamp(420px, 64vw, 920px); height: clamp(360px, 54vw, 780px); left: -18%; top: -24%;
+  background: radial-gradient(closest-side, rgba(18,179,161,.34) 0%, rgba(18,179,161,.197) 24%, rgba(18,179,161,.075) 52%, rgba(18,179,161,0) 82%);
+  animation: bgfx-blobA 26s cubic-bezier(.2, .8, .2, 1) infinite alternate; }
+.bgfx__blob--2 { width: clamp(440px, 66vw, 950px); height: clamp(380px, 58vw, 840px); left: 26%; top: -30%;
+  background: radial-gradient(closest-side, rgba(47,125,246,.3) 0%, rgba(47,125,246,.174) 24%, rgba(47,125,246,.066) 52%, rgba(47,125,246,0) 82%);
+  animation: bgfx-blobB 32s cubic-bezier(.2, .8, .2, 1) infinite alternate; }
+.bgfx__blob--3 { width: clamp(380px, 56vw, 810px); height: clamp(420px, 62vw, 900px); right: -20%; top: 2%;
+  background: radial-gradient(closest-side, rgba(139,92,246,.3) 0%, rgba(139,92,246,.174) 24%, rgba(139,92,246,.066) 52%, rgba(139,92,246,0) 82%);
+  animation: bgfx-blobC 29s cubic-bezier(.2, .8, .2, 1) infinite alternate; }
+.bgfx__blob--4 { width: clamp(460px, 70vw, 1010px); height: clamp(380px, 58vw, 830px); left: 14%; bottom: -30%;
+  background: radial-gradient(closest-side, rgba(232,69,154,.26) 0%, rgba(232,69,154,.151) 24%, rgba(232,69,154,.057) 52%, rgba(232,69,154,0) 82%);
+  animation: bgfx-blobD 36s cubic-bezier(.2, .8, .2, 1) infinite alternate; }
+.bgfx__blob--5 { width: clamp(360px, 52vw, 750px); height: clamp(340px, 50vw, 720px); left: -14%; bottom: -18%;
+  background: radial-gradient(closest-side, rgba(18,179,161,.26) 0%, rgba(18,179,161,.151) 24%, rgba(18,179,161,.057) 52%, rgba(18,179,161,0) 82%);
+  animation: bgfx-blobE 24s cubic-bezier(.2, .8, .2, 1) infinite alternate; }
+.bgfx__blob--6 { width: clamp(400px, 60vw, 860px); height: clamp(380px, 56vw, 810px); left: 24%; top: 22%;
+  background: radial-gradient(closest-side, rgba(139,92,246,.15) 0%, rgba(139,92,246,.087) 24%, rgba(139,92,246,.033) 52%, rgba(139,92,246,0) 82%);
+  animation: bgfx-blobF 40s cubic-bezier(.2, .8, .2, 1) infinite alternate; }
+@keyframes bgfx-blobA { from { transform: rotate(-9deg) translate3d(0,0,0) scale(1); } to { transform: rotate(-3deg) translate3d(9%,7%,0) scale(1.14); } }
+@keyframes bgfx-blobB { from { transform: rotate(6deg) translate3d(0,0,0) scale(1); } to { transform: rotate(-2deg) translate3d(-8%,10%,0) scale(.9); } }
+@keyframes bgfx-blobC { from { transform: rotate(-4deg) translate3d(0,0,0) scale(1); } to { transform: rotate(5deg) translate3d(-10%,-6%,0) scale(1.12); } }
+@keyframes bgfx-blobD { from { transform: rotate(4deg) translate3d(0,0,0) scale(1); } to { transform: rotate(-5deg) translate3d(7%,-9%,0) scale(.92); } }
+@keyframes bgfx-blobE { from { transform: rotate(-6deg) translate3d(0,0,0) scale(1); } to { transform: rotate(3deg) translate3d(-6%,-7%,0) scale(1.18); } }
+@keyframes bgfx-blobF { from { transform: rotate(0deg) translate3d(0,0,0) scale(1); } to { transform: rotate(8deg) translate3d(5%,-4%,0) scale(1.1); } }
+
+/* 背景层是常驻合成层：用户要求减少动效时整层静态化。 */
+@media (prefers-reduced-motion: reduce) {
+  .bgfx__live, .bgfx__scan, .bgfx__blob { animation: none !important; }
+}

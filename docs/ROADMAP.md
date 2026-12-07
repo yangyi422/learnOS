@@ -1,5 +1,19 @@
 # LearnOS Roadmap
 
+## 三套皮肤落地：颜色层（2026-12-04）
+
+- [x] **皮肤轴取代明暗轴**：`web/src/theme.ts` 从 `light / dark / system` 偏好改为 `holo / neon / aurora` 皮肤，每套锁定自己的 `data-theme`（holo / neon 深、aurora 浅）；`data-skin` 与 `data-theme` 同时写入 `<html>`，localStorage 键由 `learnos-theme` 改为 `learnos-skin`；`web/index.html` 内联启动脚本同步，首帧前落皮肤避免闪烁。
+- [x] **旧版偏好迁移**：没有 `learnos-skin` 时读旧键 `learnos-theme`，`light` → `aurora`、`dark` → `holo`、`system` → 按 `prefers-color-scheme` 落 `holo` 或 `aurora`；旧键不删除，用户显式选皮肤后新键优先。
+- [x] **皮肤层 `web/src/skin-theme.css`**：三套完整颜色 / 材质 token（画布、表面、文字、描边、行动色、语义色、阴影、顶栏、导航选中态、首页材质），在 `main.ts` 里 `App.vue` **之后**引入以覆盖 SFC scoped 样式；画布底色改画在 `<html>`，壳层与登录页全部透明，背景层才能透出；浮层统一用近实色 `--skin-float`。
+- [x] **背景层 `.bgfx`**：新增 `components/ambient/SkinBackdrop.vue`，霓虹电路走线 + 焊盘点阵 + 电流脉冲、HUD 准星弧 + 轴线刻度 + 体积光 + 扫描带、玻璃六个椭圆色团 + 颗粒层；每套只保留一层动画，`prefers-reduced-motion` 下整层静态化；旧 `HomeAmbient` / `HomeLightField` 宿主在皮肤下 `display: none`。
+- [x] **对比度修正**：参考页 token 有四处不满足 AA，落地时调整（holo muted `#4d6f62` → `#64907e`、neon muted `#5b6270` → `#858d9c`、aurora muted `#676d8a` → `#5a6079`、aurora accent `#2f7df6` → `#1a5fd0`），装饰亮蓝保留在 `--skin-accent`。
+- [x] **E2E 复查后的第二轮对比度修正**：`ui-foundation.spec.ts` 按「半透明表面先合成到画布、描边再合成到表面」判定，首版落地值有 6 处不达标——neon 描边 1.84:1、aurora 描边 1.41:1（需 ≥ 3:1；它们同时喂 `--el-border-color`、卡片 focus-within 边框与标签边框），aurora 的 success / warning / danger 实心白字 3.55 / 3.68 / 4.23 与 plain 2.78 / 2.89 / 3.23（需 ≥ 4.5:1），以及 aurora plain 主按钮 4.46:1。已压暗 aurora 语义色到 `#096f56` / `#88580b` / `#b92142`（`-soft` 同步换 RGB）、把 `--color-accent-soft` 降到 `.1`、把 neon / aurora 描边提到 `rgba(255,255,255,.38)` / `rgba(24,28,66,.5)`。断言与阈值一律未放宽。
+- [x] **修复滤镜导致的浮层定位缺陷**：`backdrop-filter` 会为 `position: fixed` 后代创建包含块。页面级阅读容器（`.inbox-list` / `.finance-content` / `.library-reader` / `.life-note-editor`）挂上 `--skin-glass` 后，渲染在其内的 `el-dialog` 被关进容器而不是视口——实测 `.el-overlay` 高度从 950px 掉到 802px、「新增物品」对话框底边落到 1005px（视口 950px），`value-items` 的 neon / aurora 六个视口用例失败（holo 因 `--skin-glass: none` 不受影响）。已移除这四个容器的滤镜：它们的底色本来就是 `rgba(13,16,22,.92)` / 实色 / `rgba(255,255,255,.86)` 的近实色，视觉差异可忽略。滤镜现在只加在叶子卡片、顶栏、首页控件与浮层自身，约束写进 [design.md](../design.md) 3.3。
+- [x] **外观设置**：`HomeAppearanceDialog` 的「明暗主题」换成三套皮肤选择器（带识别色板与明暗标注）；界面色系与自定义颜色保留，由皮肤层 `:root[data-skin]:root[data-home-accent='custom']`（0,3,0）叠加，只覆盖行动色。`SettingsView` 的三档主题按钮同步改为皮肤。
+- [x] **验证**：`typecheck` 通过；单元测试 22 文件 / 75 用例通过；浏览器实测三套皮肤 × 1440 / 390 × 首页 / 项目 / 资料库 / 设置 / 登录，0 页面错误、0 控制台错误、0 横向溢出；15 项语义对比度（正文 / 次级 / 辅助 × 四种表面 + 描边 + 按钮 + 焦点）在三套皮肤下全部达标（按「表面合成到画布」计算）。生产包（`npm run build:check` 产物）用 `vite preview` 复核同一组页面与对比度，结果一致；`skin-theme.css` 在构建产物中位于全部 74 个 scoped 选择器之后，HTML 里 `index-*.css` 排在 Element Plus 之后。
+- [ ] 未做（后续阶段）：圆角阶 token 化与霓虹倒角、霓虹 / HUD 的等宽大写标签排版、HUD 左侧刻度脊壳层（属结构差异而非 token 差异）。
+- [ ] 未验证：Safari / Firefox 与真实触屏设备；低端设备上 `backdrop-filter` + 常驻合成层的滚动帧率；E2E 规格迁移后的全量回归。
+
 ## 媒体中心：Steam 游戏成就增强与独立详情页（2026-12-03）
 
 - [x] **中文名、真实封面与自定义兜底**：同步时自动从 Steam 商店接口（`appdetails` 与 `IStoreBrowseService/GetItems/v1`）拉取中文名、竖版封面和横版头图，请求失败优雅回退 `GetSchemaForGame` 与默认路径；新增 `PATCH /api/v1/library/steam-games/:appID` 与 `DELETE /api/v1/library/steam-games/:appID`，支持自定义名称/封面 URL（同步时保留，留空恢复官方值）及事务删除游戏与成就。

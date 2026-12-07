@@ -2,9 +2,16 @@
   <el-drawer append-to-body v-model="open" title="外观设置" size="min(400px, calc(100vw - 28px))" direction="rtl" :modal="false" :lock-scroll="false" class="home-appearance-dialog">
     <p class="appearance-hint">全站即时生效，只保存在当前浏览器。</p>
     <fieldset class="appearance-section">
-      <legend>明暗主题</legend>
-      <div class="appearance-modes">
-        <button v-for="mode in modes" :key="mode.value" type="button" :aria-pressed="preference === mode.value" @click="setThemePreference(mode.value)">{{ mode.label }}</button>
+      <legend>界面风格</legend>
+      <div class="appearance-skins">
+        <button v-for="item in SKINS" :key="item.id" type="button" :aria-pressed="skin === item.id" @click="setSkin(item.id)">
+          <span class="appearance-skin__head">
+            <span class="appearance-swatch" :style="{ '--swatch': item.swatch }" aria-hidden="true" />
+            <strong>{{ item.label }}</strong>
+            <small>{{ item.mode === 'dark' ? '深色' : '浅色' }}</small>
+          </span>
+          <span class="appearance-skin__desc">{{ item.description }}</span>
+        </button>
       </div>
     </fieldset>
     <fieldset class="appearance-section">
@@ -32,13 +39,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { homeColorPresets, setHomeAccent, useHomeAppearance } from '@/home-appearance'
-import { setThemePreference, useTheme, type ThemePreference } from '@/theme'
+import { SKINS, setSkin, useTheme } from '@/theme'
 const props = defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 const open = computed({ get: () => props.modelValue, set: value => emit('update:modelValue', value) })
 const { accent, canPersist } = useHomeAppearance()
-const { preference } = useTheme()
-const modes: { value: ThemePreference; label: string }[] = [{ value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }, { value: 'system', label: '跟随系统' }]
+const { skin } = useTheme()
 function chooseColor(event: Event) { setHomeAccent((event.target as HTMLInputElement).value) }
 </script>
 
@@ -46,12 +52,16 @@ function chooseColor(event: Event) { setHomeAccent((event.target as HTMLInputEle
 .appearance-hint { margin: 0 0 26px; color: var(--text-secondary); font-size: 14px; }
 .appearance-section { min-width: 0; padding: 0; margin: 0 0 24px; border: 0; }
 .appearance-section legend { padding: 0; margin-bottom: 12px; font-size: 14px; font-weight: 600; color: var(--text-primary); }
-.appearance-modes { display: flex; gap: 8px; }
-.appearance-modes button, .appearance-palettes button { min-height: 44px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: 13px; cursor: pointer; }
-.appearance-modes button { flex: 1; padding: 8px; }
+.appearance-skins { display: grid; gap: 8px; }
+.appearance-skins button, .appearance-palettes button { min-height: 44px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.appearance-skins button { display: grid; gap: 6px; padding: 12px 14px; text-align: left; }
+.appearance-skin__head { display: flex; align-items: center; gap: 9px; }
+.appearance-skin__head strong { font-size: 13px; font-weight: 600; }
+.appearance-skin__head small { margin-left: auto; color: var(--text-secondary); font-size: 12px; }
+.appearance-skin__desc { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
 .appearance-palettes { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; }
 .appearance-palettes button { display: grid; justify-items: center; gap: 8px; padding: 12px 2px; }
-.appearance-swatch { width: 26px; height: 26px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.appearance-swatch { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 22%, transparent); }
 button[aria-pressed='true'] { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 3px; }
 .appearance-custom { display: flex; align-items: center; gap: 12px; padding-block: 16px; border-top: 1px solid var(--border-default); color: var(--text-primary); }

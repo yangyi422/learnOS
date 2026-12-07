@@ -13,19 +13,19 @@
         <div>
           <span class="appearance-settings__eyebrow">WORKSPACE APPEARANCE</span>
           <h2 id="appearance-settings-title">外观主题</h2>
-          <p>主题偏好只保存在当前浏览器，不会写入学习数据。</p>
+          <p>风格偏好只保存在当前浏览器，不会写入学习数据。</p>
           <el-button @click="appearanceOpen = true">调整界面色系</el-button>
         </div>
         <fieldset class="appearance-settings__options">
-          <legend class="sr-only">选择外观主题</legend>
+          <legend class="sr-only">选择界面风格</legend>
           <button
-            v-for="option in themeOptions"
+            v-for="option in skinOptions"
             :key="option.value"
             type="button"
             :aria-label="option.label"
-            :aria-pressed="preference === option.value"
-            :class="{ 'is-active': preference === option.value }"
-            @click="setThemePreference(option.value)"
+            :aria-pressed="skin === option.value"
+            :class="{ 'is-active': skin === option.value }"
+            @click="setSkin(option.value)"
           >
             <WorkspaceIcon :name="option.icon" />
             <span><strong>{{ option.label }}</strong><small>{{ option.description }}</small></span>
@@ -219,7 +219,7 @@ import StatusTag from '@/components/StatusTag.vue'
 import WorkspaceIcon from '@/components/WorkspaceIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { setThemePreference, useTheme, type ThemePreference } from '@/theme'
+import { SKINS, setSkin, useTheme, type SkinId } from '@/theme'
 import HomeAppearanceDialog from '@/components/HomeAppearanceDialog.vue'
 import {
   createBackup, exportLearningData, getAIConfiguration, getConsistency, getDiagnostics, listBackups,
@@ -256,13 +256,14 @@ const createdToken = ref('')
 const error = ref('')
 const liveMessage = ref('')
 const knownModels = ['deepseek-chat', 'deepseek-reasoner']
-const { preference } = useTheme()
+const { skin } = useTheme()
 const appearanceOpen = ref(false)
-const themeOptions: { value: ThemePreference; label: string; description: string; icon: 'system' | 'sun' | 'moon' }[] = [
-  { value: 'system', label: '跟随系统', description: '随操作系统明暗设置变化', icon: 'system' },
-  { value: 'light', label: '浅色主题', description: '暖白纸面与单一暖桃焦点', icon: 'sun' },
-  { value: 'dark', label: '深色主题', description: '暖炭黑纸面与低饱和对比', icon: 'moon' },
-]
+const skinOptions: { value: SkinId; label: string; description: string; icon: 'sun' | 'moon' }[] = SKINS.map(item => ({
+  value: item.id,
+  label: item.label,
+  description: item.description,
+  icon: item.mode === 'dark' ? 'moon' : 'sun',
+}))
 const descriptionColumns = computed(() => window.matchMedia('(max-width: 700px)').matches ? 1 : 2)
 const providerChanged = computed(() => Boolean(aiConfig.value && aiForm.value.provider !== aiConfig.value.provider))
 const consistencyGroups = computed(() => {
