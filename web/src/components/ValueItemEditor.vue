@@ -14,7 +14,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { localAssetDate, parseAssetYuan } from '@/api/assets'
+import { parseAssetYuan } from '@/api/assets'
+import { localCalendarDate } from '@/utils/projectTasks'
 import { saveValueItem, type ValueItem } from '@/api/valueItems'
 const visible = defineModel<boolean>({ required: true })
 const props = defineProps<{ item?: ValueItem; categories?: string[] }>()
@@ -22,11 +23,11 @@ const emit = defineEmits<{ saved: [item: ValueItem] }>()
 const defaults = ['未分类', '电子产品', '交通工具', '家用电器', '生活用品', '其他']
 const allCategories = computed(() => [...new Set([...defaults, ...(props.categories ?? []), ...(props.item ? [props.item.category] : [])])])
 const icons = ['📦', '📱', '💻', '🎧', '📷', '🚲', '🚗', '🧊', '🧹', '🪑', '⌚', '🎒']
-const today = ref(localAssetDate()), saving = ref(false), error = ref('')
+const today = ref(localCalendarDate()), saving = ref(false), error = ref('')
 const form = reactive({ name: '', price: '', purchase_date: '', category: '', icon: '', note: '', lifetime: '' })
 watch(visible, open => {
   if (!open) return
-  today.value = localAssetDate(); error.value = ''
+  today.value = localCalendarDate(); error.value = ''
   const item = props.item, minor = BigInt(item?.purchase_price_minor ?? '0')
   Object.assign(form, { name: item?.name ?? '', price: item ? `${minor/100n}.${String(minor%100n).padStart(2,'0')}` : '', purchase_date: item?.purchase_date ?? today.value, category: item?.category ?? '未分类', icon: item?.icon ?? '📦', note: item?.note ?? '', lifetime: item?.expected_lifetime?.toString() ?? '' })
 })
@@ -35,7 +36,7 @@ async function save() {
   error.value = ''
   try {
     const price = parseAssetYuan(form.price), lifetime = form.lifetime.trim() === '' ? null : Number(form.lifetime)
-    if (!form.name.trim() || !form.purchase_date || form.purchase_date < '1900-01-01' || form.purchase_date > localAssetDate() || price === null || [...form.category.trim()].length > 40 || [...form.icon.trim()].length > 16 || (lifetime !== null && (!/^\d+$/.test(form.lifetime.trim()) || !Number.isInteger(lifetime) || lifetime < 1 || lifetime > 100))) throw new Error('请填写名称、有效金额和不晚于今天的购买日期；预计年限为 1–100 整数年或留空。')
+    if (!form.name.trim() || !form.purchase_date || form.purchase_date < '1900-01-01' || form.purchase_date > localCalendarDate() || price === null || [...form.category.trim()].length > 40 || [...form.icon.trim()].length > 16 || (lifetime !== null && (!/^\d+$/.test(form.lifetime.trim()) || !Number.isInteger(lifetime) || lifetime < 1 || lifetime > 100))) throw new Error('请填写名称、有效金额和不晚于今天的购买日期；预计年限为 1–100 整数年或留空。')
     saving.value = true
     const item = await saveValueItem(props.item?.id, { name: form.name.trim(), purchase_price_minor: price.toString(), purchase_date: form.purchase_date, category: form.category.trim(), icon: form.icon.trim(), note: form.note, expected_lifetime: lifetime, version: props.item?.version })
     visible.value = false; ElMessage.success('物品已保存'); emit('saved', item)

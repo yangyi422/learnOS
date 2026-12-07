@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { archiveRecord, convertToRecord, listRecords, saveRecord } from './records'
 afterEach(() => vi.unstubAllGlobals())
 it('filters archived project records and uses existing Inbox conversion identity', async () => {
-  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [] }) })
+  const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
   vi.stubGlobal('fetch', fetch)
   await listRecords(12, true)
   expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/records?status=archived&project_id=12')
@@ -12,7 +12,7 @@ it('filters archived project records and uses existing Inbox conversion identity
   expect(fetch.mock.calls[1]?.[1].method).toBe('POST')
 })
 it('saves without inventing a title, carries create key, and clears optional project', async () => {
-  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: {} }) })
+  const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ data: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
   vi.stubGlobal('fetch', fetch)
   const input = { content: 'context', creation_key: 'request-key', project_id: null, external_url: '', link_name: '' }
   await saveRecord(input)

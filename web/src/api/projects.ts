@@ -66,8 +66,8 @@ export interface TaskInput {
   due_date?: string | null
 }
 
-export async function listProjects(): Promise<Project[]> {
-  return (await request<{ data: Project[] }>('/api/v1/projects')).data
+export async function listProjects(signal?: AbortSignal): Promise<Project[]> {
+  return (await request<{ data: Project[] }>('/api/v1/projects', { signal })).data
 }
 
 export async function createProject(input: ProjectInput): Promise<Project> {
@@ -101,10 +101,10 @@ export async function getTask(id: number): Promise<ProjectTask> {
   return (await request<{ data: ProjectTask }>(`/api/v1/tasks/${id}`)).data
 }
 
-export async function getTodayView(date: string, projectId?: number): Promise<TodayView> {
+export async function getTodayView(date: string, projectId?: number, signal?: AbortSignal): Promise<TodayView> {
   const params = new URLSearchParams({ date })
   if (projectId) params.set('project_id', String(projectId))
-  return (await request<{ data: TodayView }>(`/api/v1/projects/today?${params}`)).data
+  return (await request<{ data: TodayView }>(`/api/v1/projects/today?${params}`, { signal })).data
 }
 
 export async function createTask(input: TaskInput): Promise<ProjectTask> {

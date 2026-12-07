@@ -41,7 +41,13 @@
       <section class="media-results" aria-live="polite">
         <el-alert v-if="error" type="error" :title="error" :closable="false" />
         <p v-if="loading" class="media-muted" role="status">正在读取媒体…</p>
-        <el-empty v-else-if="!error && !items.length" description="暂无媒体" />
+        <EmptyState
+          v-else-if="!error && !items.length"
+          title="暂无媒体"
+          :description="query ? '没有符合搜索条件的媒体。' : '这个分类还没有同步内容。'"
+          :action-label="query ? '清除搜索' : undefined"
+          @action="clearSearch"
+        />
         <div v-else-if="view === 'gallery'" class="media-grid">
           <div v-for="item in sortedItems" :key="item.id" class="media-card-wrap" :class="{ 'is-selected': selectedIDs.includes(item.id) }">
             <el-checkbox v-if="batchMode" class="media-choice" :aria-label="`勾选《${item.Title}》`" :model-value="selectedIDs.includes(item.id)" :disabled="batchBusy" @change="setItemSelected(item.id, Boolean($event))" />
@@ -134,6 +140,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
+import EmptyState from "../components/EmptyState.vue";
 import PageHeader from "../components/PageHeader.vue";
 import PageShell from "../components/PageShell.vue";
 import { deleteMedia, listMedia, mediaCoverURL, mediaPlayerURL, type MediaItem } from "@/api/media";
@@ -331,11 +338,16 @@ async function load(next: number) {
     items.value = result.items;
     mediaTotal.value = result.total;
     page.value = next;
-  } catch {
-    if (current === request) error.value = "媒体读取失败，请重试。";
+  } catch (cause) {
+    if (current === request) error.value = cause instanceof Error ? cause.message : "媒体读取失败，请重试。";
   } finally {
     if (current === request) loading.value = false;
   }
+}
+
+function clearSearch() {
+  query.value = "";
+  void load(1);
 }
 
 watch(() => route.params.kind, () => {

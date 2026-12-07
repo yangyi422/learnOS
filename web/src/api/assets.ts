@@ -16,7 +16,6 @@ export const listAssets = () => data<AssetSnapshot[]>('')
 export const getAsset = (id: number) => data<AssetSnapshot>(`/${id}`)
 export const saveAsset = (id: number | undefined, input: AssetInput) => data<AssetSnapshot>(id ? `/${id}` : '', { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) })
 export const deleteAsset = (row: AssetSnapshot) => data<{ deleted: boolean }>(`/${row.id}?version=${row.version}`, { method: 'DELETE' })
-export function localAssetDate(now = new Date()) { return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}` }
 export function parseAssetYuan(value: string): bigint | null {
   const s = value.trim()
   if (!s) return null

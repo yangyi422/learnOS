@@ -76,7 +76,7 @@ bash deploy/deploy.sh --no-verify && curl -fsS http://127.0.0.1:8888/health
 1. 校验 Docker、compose 插件与 `.env`；
 2. 可选 `--pull`（要求工作区干净）；
 3. `docker compose up -d --build app`，等待容器 health 通过（最长 90 秒，超时会打印日志并失败）；
-4. 验证首页资源版本、bundle 是否包含「今日焦点」标记、未登录接口返回 401；
+4. 验证首页资源版本、bundle 引用的 `assets/index-*.js` 与实际产物一致、未登录接口返回 401；
 5. 宿主机有 `sqlite3` 时输出 `schema_version / app_version / daily_focuses` 行数，并列出最近备份；
 6. 输出 `docker compose ps` 与访问地址。
 
@@ -106,7 +106,7 @@ bash deploy/deploy.sh --no-verify && curl -fsS http://127.0.0.1:8888/health
 ```
 
 - Go 测试在 Windows 上会出现 `TempDir RemoveAll cleanup` 失败（SQLite 文件句柄未释放），脚本将其识别为环境告警而非失败；其他断言失败会让脚本返回 1。
-- `-E2E` 会跑 `daily-focus / workspace / planning / regression / ui-foundation` 五个 spec；已知既有环境失败（移动端抽屉 overlay 点击）可用 `-AllowEnvFailures` 标记为告警。
+- `-E2E` 会跑 `workspace / planning / regression / ui-foundation` 四个 spec（`daily-focus` 已随前端下线移除）；已知既有环境失败（移动端抽屉 overlay 点击）可用 `-AllowEnvFailures` 标记为告警。
 
 ## 6. 回滚
 

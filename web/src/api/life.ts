@@ -40,13 +40,16 @@ export interface LifeEntry extends LifeEntryInput { id: number; goal_id: number;
 export interface GoalDetail { goal: LifeGoal; entries: LifeEntry[]; events: LifeEvent[] }
 export interface LifeSource { type: 'project' | 'course'; id: number; title: string; status: string; eligible: boolean; can_graduate: boolean; event_id: number | null }
 const api = '/api/v1'
-async function data<T>(path: string, method?: string, input?: unknown): Promise<T> { return (await request<{ data: T }>(`${api}${path}`, method ? { method, body: input === undefined ? undefined : JSON.stringify(input) } : undefined)).data }
-export const listLifeEvents = (domain = '', milestones = false) => data<LifeEvent[]>(`/life/events?${new URLSearchParams({ domain, milestones: String(milestones) })}`)
-export const getLifeEvent = (id: number) => data<LifeEvent>(`/life/events/${id}`)
+async function data<T>(path: string, method?: string, input?: unknown, init?: RequestInit): Promise<T> {
+  const base = method ? { method, body: input === undefined ? undefined : JSON.stringify(input) } : undefined
+  return (await request<{ data: T }>(`${api}${path}`, init ? { ...base, ...init } : base)).data
+}
+export const listLifeEvents = (domain = '', milestones = false, init?: RequestInit) => data<LifeEvent[]>(`/life/events?${new URLSearchParams({ domain, milestones: String(milestones) })}`, undefined, undefined, init)
+export const getLifeEvent = (id: number, init?: RequestInit) => data<LifeEvent>(`/life/events/${id}`, undefined, undefined, init)
 export const saveLifeEvent = (input: LifeEventInput, id?: number, inboxID?: number) => data<LifeEvent>(inboxID ? `/inbox/${inboxID}/convert-to-life-event` : `/life/events${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', input)
 export const deleteLifeEvent = (id: number) => data(`/life/events/${id}`, 'DELETE')
-export const listLifeGoals = () => data<LifeGoal[]>('/life/goals')
-export const getLifeGoal = (id: number) => data<GoalDetail>(`/life/goals/${id}`)
+export const listLifeGoals = (init?: RequestInit) => data<LifeGoal[]>('/life/goals', undefined, undefined, init)
+export const getLifeGoal = (id: number, init?: RequestInit) => data<GoalDetail>(`/life/goals/${id}`, undefined, undefined, init)
 export const saveLifeGoal = (input: LifeGoalInput, id?: number) => data<LifeGoal>(`/life/goals${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', input)
 export const addLifeEntry = (id: number, input: LifeEntryInput) => data<LifeEntry>(`/life/goals/${id}/entries`, 'POST', input)
 export const getLifeSource = (type: string, id: number) => data<LifeSource>(`/life/sources/${type}/${id}`)

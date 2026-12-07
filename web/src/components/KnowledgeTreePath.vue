@@ -71,6 +71,7 @@ const props = defineProps<{
   currentLessonId: number
   cognitiveStates: Map<number, CognitiveStateSummary>
   selectedNodeId?: string | null
+  highlightedNodeId?: string | null
   selectedUnitKey?: string
   showBlueprint: boolean
   expandingUnitId: number
@@ -80,6 +81,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [node: KnowledgeGraphNode]
+  highlight: [node: KnowledgeGraphNode]
   expand: [unitID: number]
   generate: [payload: { id: number; scope: 'missing_core' | 'missing_recommended' | '' }]
   'toggle-unit': [unitKey: string]
@@ -88,12 +90,21 @@ const emit = defineEmits<{
 const pathContent = ref<HTMLElement | null>(null)
 const pathUnits = ref<KnowledgePathUnit[]>([])
 const nodeElements = new Map<string, HTMLElement>()
+const nodeIDsByElement = new WeakMap<Element, string>()
 const unitElements = new Map<string, HTMLElement>()
 const connections = ref<Array<{ id: string; path: string }>>([])
 const svgSize = ref({ width: 1, height: 1 })
 let observer: IntersectionObserver | null = null
 let resizeObserver: ResizeObserver | null = null
 const intersections = new Map<string, IntersectionObserverEntry>()
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function scrollBehavior(smooth: boolean): ScrollBehavior {
+  return smooth && !prefersReducedMotion() ? 'smooth' : 'auto'
+}
 
 function rebuild() {
   pathUnits.value = buildKnowledgePathUnits(props.units, props.nodes, props.edges, props.showBlueprint)
@@ -105,8 +116,12 @@ function rebuild() {
 
 function registerNode(nodeID: string, element: Element | ComponentPublicInstance | null) {
   const htmlElement = element instanceof HTMLElement ? element : null
-  if (htmlElement) nodeElements.set(nodeID, htmlElement)
-  else nodeElements.delete(nodeID)
+  if (htmlElement) {
+    nodeElements.set(nodeID, htmlElement)
+    nodeIDsByElement.set(htmlElement, nodeID)
+  } else {
+    nodeElements.delete(nodeID)
+  }
   if (htmlElement && observer) observer.observe(htmlElement)
 }
 
@@ -124,22 +139,25 @@ function connectObserver() {
 
 function handleIntersections(entries: IntersectionObserverEntry[]) {
   entries.forEach((entry) => {
-    const nodeID = [...nodeElements.entries()].find(([, element]) => element === entry.target)?.[0]
+    const nodeID = nodeIDsByElement.get(entry.target)
     if (nodeID) intersections.set(nodeID, entry)
+  })
+  intersections.forEach((_, nodeID) => {
+    if (!nodeElements.has(nodeID)) intersections.delete(nodeID)
   })
   const viewportCenter = window.innerHeight / 2
   const candidate = [...intersections.entries()]
     .filter(([, entry]) => entry.isIntersecting)
     .sort(([, left], [, right]) => Math.abs((left.boundingClientRect.top + left.boundingClientRect.bottom) / 2 - viewportCenter) - Math.abs((right.boundingClientRect.top + right.boundingClientRect.bottom) / 2 - viewportCenter))[0]
-  if (!candidate || candidate[0] === props.selectedNodeId) return
+  if (!candidate || candidate[0] === props.highlightedNodeId) return
   const node = props.nodes.find((item) => item.node_id === candidate[0])
-  if (node) emit('select', node)
+  if (node) emit('highlight', node)
 }
 
 function selectNode(node: KnowledgeGraphNode) {
   emit('select', node)
   const element = nodeElements.get(node.node_id)
-  if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  if (element) element.scrollIntoView({ behavior: scrollBehavior(true), block: 'center' })
 }
 
 function scrollToNode(nodeID: string, smooth = true) {
@@ -150,15 +168,15 @@ function scrollToNode(nodeID: string, smooth = true) {
     void nextTick(() => scrollToNode(nodeID, smooth))
     return false
   }
-  element.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' })
+  element.scrollIntoView({ behavior: scrollBehavior(smooth), block: 'center' })
   const node = props.nodes.find((item) => item.node_id === nodeID)
-  if (node && node.node_id !== props.selectedNodeId) emit('select', node)
+  if (node && node.node_id !== props.highlightedNodeId) emit('highlight', node)
   return true
 }
 
 function scrollToUnit(unitKey: string, smooth = true) {
   const element = unitElements.get(unitKey)
-  if (element) element.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  if (element) element.scrollIntoView({ behavior: scrollBehavior(smooth), block: 'start' })
   else if (props.units.some((unit) => unit.key === unitKey)) void nextTick(() => scrollToUnit(unitKey, smooth))
 }
 
@@ -166,17 +184,27 @@ function drawConnections() {
   const root = pathContent.value
   if (!root) return
   const rootRect = root.getBoundingClientRect()
-  svgSize.value = { width: Math.max(root.clientWidth, 1), height: Math.max(root.scrollHeight, 1) }
-  connections.value = props.edges.filter((edge) => edge.relation_type === 'prerequisite' && nodeElements.has(edge.source) && nodeElements.has(edge.target)).map((edge) => {
-    const source = nodeElements.get(edge.source)!.getBoundingClientRect()
-    const target = nodeElements.get(edge.target)!.getBoundingClientRect()
+  const width = Math.max(root.clientWidth, 1)
+  const height = Math.max(root.scrollHeight, 1)
+  const rects = new Map<string, DOMRect>()
+  nodeElements.forEach((element, nodeID) => {
+    rects.set(nodeID, element.getBoundingClientRect())
+  })
+  const next: Array<{ id: string; path: string }> = []
+  props.edges.forEach((edge) => {
+    if (edge.relation_type !== 'prerequisite') return
+    const source = rects.get(edge.source)
+    const target = rects.get(edge.target)
+    if (!source || !target) return
     const x1 = source.left + source.width / 2 - rootRect.left
     const y1 = source.bottom - rootRect.top
     const x2 = target.left + target.width / 2 - rootRect.left
     const y2 = target.top - rootRect.top
     const midY = y1 + Math.max((y2 - y1) / 2, 18)
-    return { id: edge.edge_id, path: `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}` }
+    next.push({ id: edge.edge_id, path: `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}` })
   })
+  svgSize.value = { width, height }
+  connections.value = next
 }
 
 function nodeState(node: KnowledgeGraphNode) {
@@ -195,6 +223,7 @@ function nodeClasses(node: KnowledgeGraphNode) {
   const state = nodeState(node)
   return {
     'is-selected': props.selectedNodeId === node.node_id,
+    'is-highlighted': props.highlightedNodeId === node.node_id,
     'is-current': node.is_current,
     'is-blueprint': node.node_type === 'blueprint',
     'is-learned': node.node_type === 'lesson' && state?.current_level && state.current_level !== 'unseen',
@@ -208,7 +237,8 @@ function roleText(node: KnowledgeGraphNode) {
 function isExpanded(unitKey: string) { return props.expandedUnitKeys.includes(unitKey) }
 function generationCount(unit: KnowledgeGraphUnit) { return Math.min(5, Math.max(0, unit.blueprint_lesson_count - unit.applied_lesson_count)) }
 
-watch(() => [props.units, props.nodes, props.edges, props.showBlueprint], rebuild, { deep: true })
+// 浅比较：只有数据真正换了引用才重建布局，避免父组件改写节点标记时反复重算。
+watch([() => props.units, () => props.nodes, () => props.edges, () => props.showBlueprint], rebuild)
 watch(() => props.nodes.length, () => void nextTick(drawConnections))
 
 onMounted(() => {
@@ -226,3 +256,14 @@ onBeforeUnmount(() => {
 
 defineExpose({ scrollToNode, scrollToUnit })
 </script>
+
+<style scoped>
+/* 滚动高亮：只提示当前视口位置，不等同于选中。 */
+.knowledge-tree-node.is-highlighted {
+  border-color: var(--control-border-hover);
+  box-shadow: var(--studio-card-shadow-hover);
+}
+.knowledge-tree-node.is-selected.is-highlighted {
+  border-color: var(--steep-sienna);
+}
+</style>

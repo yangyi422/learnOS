@@ -26,7 +26,6 @@
 
     <template v-else>
       <p v-if="error" class="steam-error" role="alert">{{ error }}</p>
-      <p v-if="statusMessage" class="steam-muted" role="status">{{ statusMessage }}</p>
 
       <section :class="['steam-hero', { 'is-perfect': isPerfect }]" aria-label="游戏概览">
         <div
@@ -69,35 +68,50 @@
           </div>
 
           <div class="steam-hero__info">
-            <div class="steam-hero__title-row">
-              <h2>{{ displayTitle }}</h2>
-              <SteamPerfectSeal v-if="isPerfect" variant="inline" />
-            </div>
-            <p v-if="hasCustomTitle" class="steam-hero__official">官方名称：{{ detail.title }}</p>
-            <p class="steam-hero__synced">上次同步 {{ syncedAt }}</p>
-
-            <div v-if="detail.achievement_count > 0" class="steam-hero__progress">
-              <div class="steam-hero__progress-head" role="status">
-                <p class="steam-hero__progress-numbers">
-                  <strong>{{ detail.unlocked_count }} / {{ detail.achievement_count }}</strong> 已解锁
-                  <span class="steam-muted">· 还差 {{ detail.achievement_count - detail.unlocked_count }} 项</span>
-                </p>
-                <span class="steam-hero__progress-pct">{{ progressPercent }}%</span>
+            <!-- 身份区：自定义名称与官方名 -->
+            <div class="steam-hero__identity">
+              <div class="steam-hero__title-row">
+                <h2>{{ displayTitle }}</h2>
+                <SteamPerfectSeal v-if="isPerfect" variant="inline" />
               </div>
-              <div class="steam-progress-track" aria-hidden="true">
-                <div
-                  class="steam-progress-fill"
-                  :class="{ 'is-perfect': isPerfect }"
-                  :style="{ width: `${progressPercent}%` }"
-                />
-              </div>
+              <p v-if="hasCustomTitle" class="steam-hero__official">官方名称：{{ detail.title }}</p>
             </div>
-            <p v-else class="steam-muted" role="status">这款游戏暂无 Steam 成就。</p>
 
+            <!-- 状态区：进度、同步时间与同步进度 -->
+            <div class="steam-hero__status">
+              <div v-if="detail.achievement_count > 0" class="steam-hero__progress">
+                <div class="steam-hero__progress-head" role="status">
+                  <p class="steam-hero__progress-numbers">
+                    <strong>{{ detail.unlocked_count }} / {{ detail.achievement_count }}</strong> 已解锁
+                    <span class="steam-muted">· 还差 {{ detail.achievement_count - detail.unlocked_count }} 项</span>
+                  </p>
+                  <span class="steam-hero__progress-pct">{{ progressPercent }}%</span>
+                </div>
+                <div class="steam-progress-track" aria-hidden="true">
+                  <div
+                    class="steam-progress-fill"
+                    :class="{ 'is-perfect': isPerfect }"
+                    :style="{ width: `${progressPercent}%` }"
+                  />
+                </div>
+              </div>
+              <p v-else class="steam-muted" role="status">这款游戏暂无 Steam 成就。</p>
+              <p class="steam-hero__synced">上次同步 {{ syncedAt }}</p>
+              <p v-if="syncProgress" class="steam-muted" role="status">{{ syncProgress }}</p>
+            </div>
+
+            <!-- 操作区：同步与编辑是主操作，删除收进次级菜单 -->
             <div class="steam-hero__actions">
               <el-button type="primary" :loading="syncing" :disabled="busy" @click="syncGame">同步成就</el-button>
               <el-button :disabled="busy" @click="openEditDialog">编辑名称 / 封面</el-button>
-              <el-button :loading="deleting" :disabled="busy" @click="confirmDelete">删除游戏</el-button>
+              <el-dropdown :disabled="busy" popper-class="steam-hero-menu" @command="handleHeroCommand">
+                <el-button text>更多操作</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="delete" class="is-danger">删除游戏</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </div>
           </div>
         </div>
@@ -269,11 +283,11 @@
               <p v-else-if="achievement.description" class="steam-achievement-desc">{{ achievement.description }}</p>
 
               <div v-if="hasMetaRow(achievement)" class="steam-achievement-meta">
-                <span v-if="achievement.global_percent != null">
-                  全球 {{ formatGlobalPercent(achievement.global_percent) }}% 玩家达成
-                </span>
-                <span v-if="achievement.unlocked && achievement.unlocked_at">
+                <time v-if="achievement.unlocked && achievement.unlocked_at" :datetime="achievement.unlocked_at">
                   解锁于 {{ formatDateTime(achievement.unlocked_at) }}
+                </time>
+                <span v-if="achievement.global_percent != null" class="steam-achievement-meta__pct">
+                  全球 {{ formatGlobalPercent(achievement.global_percent) }}% 玩家达成
                 </span>
               </div>
             </div>
@@ -345,7 +359,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHeader from '@/components/PageHeader.vue'
 import PageShell from '@/components/PageShell.vue'
 import SteamPerfectSeal from '@/components/media/SteamPerfectSeal.vue'
@@ -377,6 +391,9 @@ const route = useRoute()
 const router = useRouter()
 let activeRequest: AbortController | undefined
 const lifetime = new AbortController()
+// 同步有自己的控制器：离开页面不打断同步，用户也不再看到「点了没反应」。
+let syncController: AbortController | undefined
+let disposed = false
 
 const detail = ref<SteamGameDetail | null>(null)
 const loading = ref(true)
@@ -386,7 +403,7 @@ const savingMeta = ref(false)
 const savingReview = ref(false)
 const deleting = ref(false)
 const error = ref('')
-const statusMessage = ref('')
+const syncProgress = ref('')
 const filter = ref<Filter>('remaining')
 const sortMode = ref<SortMode>('default')
 const visibleCount = ref(50)
@@ -546,7 +563,7 @@ async function loadDetail() {
   activeRequest = req
   loading.value = true
   error.value = ''
-  statusMessage.value = ''
+  syncProgress.value = ''
   coverAttempt.value = 0
   failedIcons.clear()
   revealedKeys.clear()
@@ -573,20 +590,30 @@ async function loadDetail() {
 }
 
 async function syncGame() {
-  if (busy.value || !detail.value) return
+  if (busy.value || syncing.value || !detail.value) return
   syncing.value = true
   error.value = ''
-  statusMessage.value = ''
+  syncProgress.value = '正在同步 Steam 成就…'
+  syncController?.abort()
+  const controller = new AbortController()
+  syncController = controller
   try {
-    detail.value = await syncSteamGame(detail.value.app_id, lifetime.signal)
+    detail.value = await syncSteamGame(detail.value.app_id, controller.signal)
     coverAttempt.value = 0
     failedIcons.clear()
-    statusMessage.value = '成就数据已同步。'
+    syncProgress.value = ''
+    if (!disposed) ElMessage.success('成就数据已同步。')
   } catch (cause) {
-    error.value = message(cause)
+    syncProgress.value = ''
+    if (!disposed) error.value = message(cause)
   } finally {
+    if (syncController === controller) syncController = undefined
     syncing.value = false
   }
+}
+
+function handleHeroCommand(command: string | number | object) {
+  if (command === 'delete') void confirmDelete()
 }
 
 async function togglePin(achievement: SteamAchievement) {
@@ -625,7 +652,7 @@ async function saveMetadata() {
     detail.value = { ...detail.value, ...updated }
     coverAttempt.value = 0
     editOpen.value = false
-    statusMessage.value = '游戏信息已更新。'
+    ElMessage.success('游戏信息已更新。')
   } catch (cause) {
     editError.value = message(cause)
   } finally {
@@ -656,7 +683,6 @@ async function persistReview(rating: number | null, notes: string, doneMessage: 
   if (!detail.value || savingReview.value) return
   savingReview.value = true
   reviewError.value = ''
-  statusMessage.value = ''
   try {
     const updated = await updateSteamGameReview(
       detail.value.app_id,
@@ -671,7 +697,7 @@ async function persistReview(rating: number | null, notes: string, doneMessage: 
       notes_updated_at: updated.notes_updated_at ?? null,
     }
     reviewEditing.value = false
-    statusMessage.value = doneMessage
+    ElMessage.success(doneMessage)
   } catch (cause) {
     reviewError.value = message(cause)
   } finally {
@@ -723,6 +749,7 @@ async function confirmDelete() {
 watch(appId, () => { loadDetail() })
 onMounted(loadDetail)
 onBeforeUnmount(() => {
+  disposed = true
   activeRequest?.abort()
   lifetime.abort()
 })
@@ -845,7 +872,17 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   min-width: 0;
   display: grid;
-  gap: 10px;
+  gap: 14px;
+}
+.steam-hero__identity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.steam-hero__status {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 .steam-hero__title-row {
   display: flex;
@@ -908,7 +945,7 @@ onBeforeUnmount(() => {
   height: 100%;
   border-radius: var(--radius-pill);
   background: var(--color-link);
-  transition: width 240ms ease;
+  transition: width var(--motion-base) var(--motion-ease-standard);
 }
 .steam-progress-fill.is-perfect {
   background: linear-gradient(90deg, #b87d1e, #e2af4f);
@@ -922,6 +959,10 @@ onBeforeUnmount(() => {
 .steam-hero__actions .el-button {
   min-height: 40px;
   margin-left: 0;
+}
+/* 删除是破坏性操作：次级菜单里的条目也要能一眼看出危险。 */
+:global(.steam-hero-menu .el-dropdown-menu__item.is-danger) {
+  color: var(--color-danger);
 }
 
 /* Personal Review & Notes */
@@ -1256,15 +1297,25 @@ onBeforeUnmount(() => {
   font-size: 13px;
   line-height: 1.55;
   color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .steam-achievement-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
   margin-top: 2px;
   font-size: 12px;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
+}
+.steam-achievement-meta__pct {
+  margin-left: auto;
+  text-align: right;
 }
 
 .steam-achievement-actions {
@@ -1317,6 +1368,12 @@ onBeforeUnmount(() => {
 .steam-filters button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steam-progress-fill {
+    transition: none;
+  }
 }
 
 @media (max-width: 700px) {

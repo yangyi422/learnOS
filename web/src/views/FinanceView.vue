@@ -24,7 +24,7 @@
         <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期" aria-label="自定义时间范围" />
         <template v-if="tab === 'transactions'">
           <el-select v-model="filters.category" clearable filterable placeholder="全部一级分类" aria-label="一级分类"><el-option v-for="c in summary?.all_categories ?? []" :key="c" :label="c || '未分类'" :value="c || noCategory" /></el-select>
-          <el-input v-model="filters.subcategory" clearable placeholder="二级分类" aria-label="二级分类" />
+          <el-input v-model="subcategoryInput" clearable placeholder="二级分类" aria-label="二级分类" @input="queueSubcategory" @clear="submitSubcategory" @keyup.enter="submitSubcategory" @blur="submitSubcategory" />
           <el-checkbox v-model="emptySubcategory">仅无二级分类</el-checkbox>
           <el-select v-model="filters.tag" clearable filterable placeholder="全部标签" aria-label="标签"><el-option v-for="t in summary?.all_tags ?? []" :key="t" :label="'#' + t" :value="t" /></el-select>
         </template>
@@ -99,13 +99,14 @@ const noCategory = '\u0000'
 const tabs = [['overview', '财务概览'], ['analysis', '分类与标签'], ['transactions', '账目明细'], ['assets', '资产档案'], ['imports', '数据导入'], ['value-items', '物品价值']] as const
 const tab = ref<typeof tabs[number][0]>('overview'), ledgers = ref<Ledger[]>([]), ledgerID = ref<number>(), summary = ref<Summary>(), pageData = ref<TransactionPage>(), batches = ref<Batch[]>([]), error = ref(''), loading = ref(false), busy = ref(false)
 const isIndependentTab = computed(() => tab.value === 'assets' || tab.value === 'value-items')
-const year = ref(''), month = ref(''), currency = ref(''), dateRange = ref<string[] | null>(null), page = ref(1), keywordInput = ref('')
+const year = ref(''), month = ref(''), currency = ref(''), dateRange = ref<string[] | null>(null), page = ref(1), keywordInput = ref(''), subcategoryInput = ref('')
 const filters = reactive({ kind: '', category: '', subcategory: '', tag: '', keyword: '', category_empty: '', subcategory_empty: '' })
 const file = ref<File>(), fileInput = ref<HTMLInputElement>(), ledgerName = ref('钱迹个人账本'), complete = ref(false), scope = ref<string[] | null>(null), previewData = ref<Preview>(), removeMissing = ref(false)
 const detail = ref<Transaction>(), detailOpen = ref(false)
 const advancedOpen = ref(false), expanded = ref<string[]>([])
 const drillReturn = ref<{ tab: string; query: LocationQueryRaw; scroll: number }>()
-let sequence = 0, detailSequence = 0, restoring = false, ready = false
+let sequence = 0, detailSequence = 0, restoring = false, ready = false, syncToken = 0
+let subcategoryTimer: ReturnType<typeof setTimeout> | undefined
 const message = (e: unknown) => e instanceof Error ? e.message : '操作失败，请重试。'
 const localTime = (s: string) => new Date(s).toLocaleString('zh-CN')
 const batchLabel = (s: string) => ({ preview: '待确认', imported: '已导入', undone: '已撤销' })[s as 'preview'] ?? s
@@ -121,7 +122,7 @@ const completenessLabel = computed(() => {
 const selectedLedger = computed(() => ledgers.value.find(l => l.id === ledgerID.value)?.name ?? '')
 const activeFilters = computed(() => [filters.kind && kindLabel(filters.kind), filters.category_empty && '仅未分类账目', filters.category && filters.category !== noCategory && `分类：${filters.category}`, filters.subcategory_empty && '仅无二级分类账目', filters.subcategory && `二级：${filters.subcategory}`, filters.tag && `标签：#${filters.tag}`, filters.keyword && `备注：${filters.keyword}`].filter(Boolean) as string[])
 const hasFilters = computed(() => !!(year.value || dateRange.value?.length || activeFilters.value.length))
-const emptySubcategory = computed({ get: () => filters.subcategory_empty === 'true', set: value => { filters.subcategory_empty = value ? 'true' : ''; if (value) filters.subcategory = '' } })
+const emptySubcategory = computed({ get: () => filters.subcategory_empty === 'true', set: value => { filters.subcategory_empty = value ? 'true' : ''; if (value) { filters.subcategory = ''; subcategoryInput.value = '' } } })
 const shareWidth = (value: string) => { const t = BigInt(summary.value?.expense_minor ?? '0'), v = BigInt(value); return `${t > 0n && v > 0n ? Number((v > t ? t : v) * 10000n / t) / 100 : 0}%` }
 const monthDifference = (m: Summary['months'][number]) => (BigInt(m.income_minor) - BigInt(m.expense_minor)).toString()
 function toggleCategory(name: string) { expanded.value = expanded.value.includes(name) ? expanded.value.filter(n => n !== name) : [...expanded.value, name] }
@@ -135,10 +136,13 @@ watch([ledgerName, complete, scope], () => { previewData.value = undefined; remo
 async function preview() { if (busy.value || !file.value) return; busy.value = true; error.value = ''; previewData.value = undefined; removeMissing.value = false; const form = new FormData(); form.set('file', file.value); form.set('ledger_name', ledgerName.value.trim()); form.set('complete_scope', String(complete.value)); if (complete.value && scope.value?.length === 2) { form.set('scope_from', scope.value[0]!); form.set('scope_to', scope.value[1]!) }; try { previewData.value = await previewFinance(form); await loadLedgers(); const l = ledgers.value.find(l => l.name === ledgerName.value.trim()); if (l) ledgerID.value = l.id; await refresh() } catch (e) { error.value = message(e) } finally { busy.value = false } }
 async function commit() { const b = previewData.value?.batch; if (!b || busy.value) return; if (removeMissing.value) { try { await ElMessageBox.confirm(`移除 ${b.missing} 条缺失交易？请确认这份文件是 ${b.scope_from} 至 ${b.scope_to} 的完整导出，且钱迹交易 ID 未变化。`, '确认移除缺失账目', { confirmButtonText: '确认完整并移除', cancelButtonText: '取消', type: 'warning' }) } catch { return } }; busy.value = true; error.value = ''; try { await importFinance(b.id, removeMissing.value); previewData.value = undefined; ElMessage.success('账本已保存'); await loadLedgers(); await refresh() } catch (e) { error.value = message(e) } finally { busy.value = false } }
 async function undo(b: Batch) { if (busy.value) return; try { await ElMessageBox.confirm(`撤销「${b.filename}」并恢复本批次影响的交易？`, '撤销导入', { confirmButtonText: '撤销批次', cancelButtonText: '取消' }) } catch { return }; busy.value = true; try { await undoFinance(b.id); previewData.value = undefined; ElMessage.success('已撤销'); await refresh() } catch (e) { error.value = message(e) } finally { busy.value = false } }
-function clearDetail() { Object.assign(filters, { kind: '', category: '', subcategory: '', tag: '', keyword: '', category_empty: '', subcategory_empty: '' }); keywordInput.value = ''; page.value = 1 }
-function drill(f: Partial<typeof filters>) { restoring = true; drillReturn.value = { tab: tab.value, query: currentQuery(), scroll: document.querySelector('.main-content')?.scrollTop ?? 0 }; clearDetail(); Object.assign(filters, f); tab.value = 'transactions'; void navigate(currentQuery()) }
-function openMonth(m: string) { restoring = true; drillReturn.value = { tab: tab.value, query: currentQuery(), scroll: document.querySelector('.main-content')?.scrollTop ?? 0 }; dateRange.value = null; year.value = m.slice(0, 4); month.value = m.slice(5); clearDetail(); tab.value = 'transactions'; void navigate(currentQuery()) }
+function clearDetail() { Object.assign(filters, { kind: '', category: '', subcategory: '', tag: '', keyword: '', category_empty: '', subcategory_empty: '' }); keywordInput.value = ''; subcategoryInput.value = ''; page.value = 1 }
+function drill(f: Partial<typeof filters>) { restoring = true; drillReturn.value = { tab: tab.value, query: currentQuery(), scroll: window.scrollY }; clearDetail(); Object.assign(filters, f); tab.value = 'transactions'; void navigate(currentQuery()) }
+function openMonth(m: string) { restoring = true; drillReturn.value = { tab: tab.value, query: currentQuery(), scroll: window.scrollY }; dateRange.value = null; year.value = m.slice(0, 4); month.value = m.slice(5); clearDetail(); tab.value = 'transactions'; void navigate(currentQuery()) }
 function search() { filters.keyword = keywordInput.value.trim(); page.value = 1 }
+// 二级分类输入框只写入本地状态：回车、失焦或 300ms 防抖后才提交查询。
+function queueSubcategory() { if (subcategoryTimer) clearTimeout(subcategoryTimer); subcategoryTimer = setTimeout(() => { subcategoryTimer = undefined; submitSubcategory() }, 300) }
+function submitSubcategory() { if (subcategoryTimer) { clearTimeout(subcategoryTimer); subcategoryTimer = undefined }; const next = subcategoryInput.value.trim(); if (next === filters.subcategory) return; filters.subcategory = next }
 async function openTransaction(a: Transaction) { const id = ledgerID.value, token = ++detailSequence; if (!id) return; try { const d = await getTransaction(id, a.id); if (token === detailSequence && ledgerID.value === id) { detail.value = d; detailOpen.value = true } } catch (e) { error.value = message(e) } }
 function clearAll() { clearDetail(); year.value = ''; month.value = ''; dateRange.value = null }
 function currentQuery(): LocationQueryRaw {
@@ -155,22 +159,41 @@ function readQuery() {
   currency.value = str('currency'); dateRange.value = str('from') && str('to') ? [str('from'), str('to')] : null
   for (const key of Object.keys(filters) as (keyof typeof filters)[]) filters[key] = str(key)
   if (filters.category_empty === 'true') filters.category = noCategory
-  keywordInput.value = filters.keyword; page.value = Math.max(1, Math.floor(Number(str('page')) || 1))
+  keywordInput.value = filters.keyword; subcategoryInput.value = filters.subcategory; page.value = Math.max(1, Math.floor(Number(str('page')) || 1))
   void nextTick(() => { restoring = false })
 }
-async function navigate(query: LocationQueryRaw) { restoring = true; try { await router.push({ query }) } finally { await nextTick(); restoring = false } }
+// 本地跳转自行恢复查询与刷新，fullPath watcher 只处理外部导航。
+async function navigate(query: LocationQueryRaw) {
+  restoring = true
+  try {
+    await router.push({ query })
+    readQuery()
+    if (ready) await refresh()
+  } finally {
+    await nextTick()
+    restoring = false
+  }
+}
+// 自身写入的路由不再回读，避免一次筛选触发两轮请求；并发写入以最后一次为准。
+async function syncRoute() {
+  const token = ++syncToken
+  const query = currentQuery()
+  restoring = true
+  try { await router.replace({ query }); if (token === syncToken) await refresh() }
+  finally { if (token === syncToken) { await nextTick(); restoring = false } }
+}
 function switchTab(value: typeof tab.value) { restoring = true; tab.value = value; void navigate(currentQuery()) }
-async function returnToAnalysis() { const target = drillReturn.value; if (!target) return; await navigate(target.query); await nextTick(); document.querySelector('.main-content')?.scrollTo({ top: target.scroll }) }
+async function returnToAnalysis() { const target = drillReturn.value; if (!target) return; await navigate(target.query); await nextTick(); window.scrollTo({ top: target.scroll, behavior: 'instant' }) }
 readQuery()
 watch(ledgerID, () => { ++detailSequence; detailOpen.value = false; summary.value = undefined; pageData.value = undefined; batches.value = []; if (!restoring && ready) { currency.value = ''; year.value = ''; month.value = ''; dateRange.value = null; clearDetail() } }, { flush: 'sync' })
-watch(() => filters.category, value => { filters.category_empty = value === noCategory ? 'true' : ''; if (!restoring) { filters.subcategory = ''; filters.subcategory_empty = '' } }, { flush: 'sync' })
+watch(() => filters.category, value => { filters.category_empty = value === noCategory ? 'true' : ''; if (!restoring) { filters.subcategory = ''; filters.subcategory_empty = ''; subcategoryInput.value = '' } }, { flush: 'sync' })
 watch(() => filters.subcategory, value => { if (value) filters.subcategory_empty = '' }, { flush: 'sync' })
 watch(year, () => { if (!year.value) month.value = '' })
-watch([ledgerID, year, month, currency, dateRange, filters], () => { if (restoring || !ready) return; page.value = 1; void router.replace({ query: currentQuery() }); void refresh() }, { deep: true, flush: 'post' })
-watch(page, () => { if (restoring || !ready) return; void router.replace({ query: currentQuery() }); void refresh() }, { flush: 'post' })
-watch(() => route.fullPath, () => { readQuery(); if (ready) void refresh() })
-onMounted(async () => { try { if (!isIndependentTab.value) { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { await router.replace({ query: currentQuery() }); await refresh() } } else { ready = true } } catch (e) { ready = true; error.value = message(e) } })
-onBeforeUnmount(() => { ++sequence; ++detailSequence })
+watch([ledgerID, year, month, currency, dateRange, filters], () => { if (restoring || !ready) return; page.value = 1; void syncRoute() }, { deep: true, flush: 'post' })
+watch(page, () => { if (restoring || !ready) return; void syncRoute() }, { flush: 'post' })
+watch(() => route.fullPath, () => { if (restoring) return; readQuery(); if (ready) void refresh() })
+onMounted(async () => { try { if (!isIndependentTab.value) { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { restoring = true; try { await router.replace({ query: currentQuery() }); readQuery() } finally { await nextTick(); restoring = false } } } else { ready = true } } catch (e) { ready = true; error.value = message(e) } })
+onBeforeUnmount(() => { ++sequence; ++detailSequence; if (subcategoryTimer) clearTimeout(subcategoryTimer) })
 </script>
 
 <style scoped>

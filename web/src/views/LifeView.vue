@@ -7,7 +7,8 @@
     <div v-loading="loading && tab !== 'calendar'">
       <template v-if="tab === 'timeline'">
         <EmptyState v-if="!loading && !error && !events.length" :title="domain || milestones ? '这里还没有相关经历' : '从一件值得记住的事开始'" description="可以记录今天，也可以补录过去。普通任务不会自动出现在这里。" action-label="记录生活事件" @action="create" />
-        <div class="life-timeline"><section v-for="group in months" :key="group.month"><h2 class="life-month">{{ group.month.replace('-', ' 年 ') }} 月</h2><article v-for="event in group.events" :key="event.id" class="life-event-row"><time class="life-event-date" :datetime="event.occurred_on">{{ event.occurred_on.slice(5).replace('-', ' / ') }}</time><button class="life-event-card" :class="{ 'is-milestone': event.milestone }" type="button" @click="openEvent(event.id)"><h3>{{ event.title }}</h3><p v-if="event.description">{{ event.description }}</p><div class="life-metadata"><span v-if="event.milestone">◇ 里程碑</span><span v-if="event.primary_domain">{{ domainLabel(event.primary_domain) }}</span><span v-if="event.secondary_domain">{{ domainLabel(event.secondary_domain) }}</span><span v-if="event.goal_id">目标 · {{ goals.find(g => g.id === event.goal_id)?.title || '关联长期目标' }}</span><span v-if="lifeSourceText(event)">{{ lifeSourceText(event) }}</span><span v-if="event.external_url">{{ event.external_url.startsWith('obsidian:') ? 'Obsidian 资料' : (event.link_name || '外部资料') }}</span></div></button></article></section></div>
+        <div class="life-timeline"><section v-for="group in visibleMonths" :key="group.month"><h2 class="life-month">{{ group.month.replace('-', ' 年 ') }} 月</h2><article v-for="event in group.events" :key="event.id" class="life-event-row"><time class="life-event-date" :datetime="event.occurred_on">{{ event.occurred_on.slice(5).replace('-', ' / ') }}</time><button class="life-event-card" :class="{ 'is-milestone': event.milestone }" type="button" @click="openEvent(event.id)"><h3>{{ event.title }}</h3><p v-if="event.description">{{ event.description }}</p><div class="life-metadata"><span v-if="event.milestone">◇ 里程碑</span><span v-if="event.primary_domain">{{ domainLabel(event.primary_domain) }}</span><span v-if="event.secondary_domain">{{ domainLabel(event.secondary_domain) }}</span><span v-if="event.goal_id">目标 · {{ goals.find(g => g.id === event.goal_id)?.title || '关联长期目标' }}</span><span v-if="lifeSourceText(event)">{{ lifeSourceText(event) }}</span><span v-if="event.external_url">{{ event.external_url.startsWith('obsidian:') ? 'Obsidian 资料' : (event.link_name || '外部资料') }}</span></div></button></article></section></div>
+        <el-button v-if="months.length > monthLimit" text @click="monthLimit += 6">加载更早的月份</el-button>
       </template>
       <template v-else-if="tab === 'calendar'"><LifeCalendarPanel ref="calendarRef" /></template>
       <template v-else-if="tab === 'notes'"><LifeNotesPanel ref="notesRef" /></template>
@@ -34,10 +35,24 @@ const route = useRoute(), router = useRouter()
 const restoreScroll = useArchiveScroll()
 const tab = ref<'timeline' | 'calendar' | 'notes' | 'goals'>(route.query.view === 'goals' ? 'goals' : route.query.view === 'notes' ? 'notes' : route.query.view === 'calendar' ? 'calendar' : 'timeline'), domain = ref(typeof route.query.domain === 'string' ? route.query.domain : ''), milestones = ref(route.query.milestones === 'true'), loading = ref(false), error = ref(''), events = ref<LifeEvent[]>([]), goals = ref<LifeGoal[]>([]), eventOpen = ref(false), goalOpen = ref(false), selectedEvent = ref<LifeEvent | null>(null), selectedGoal = ref<GoalDetail | null>(null)
 let sequence = 0, detailSequence = 0
-const months = computed(() => { const grouped = new Map<string, LifeEvent[]>(); for (const event of events.value) { const key = event.occurred_on.slice(0, 7); grouped.set(key, [...(grouped.get(key) ?? []), event]) }; return [...grouped].map(([month, events]) => ({ month, events })) })
+let loadController: AbortController | undefined
+const months = computed(() => { const grouped = new Map<string, LifeEvent[]>(); for (const event of events.value) { const key = event.occurred_on.slice(0, 7); const group = grouped.get(key); if (group) group.push(event); else grouped.set(key, [event]) }; return [...grouped].map(([month, events]) => ({ month, events })) })
+// C5：只渲染前几个月分组，全量数据仍保留在内存中。
+const monthLimit = ref(6)
+const visibleMonths = computed(() => months.value.slice(0, monthLimit.value))
 const shownGoals = computed(() => goals.value.filter(g => !domain.value || g.domain === domain.value))
 const message = (reason: unknown) => reason instanceof Error ? reason.message : '生活档案读取失败，请重试。'
-async function load() { const token = ++sequence; loading.value = true; error.value = ''; try { const [e, g] = await Promise.all([listLifeEvents(domain.value, milestones.value), listLifeGoals()]); if (token === sequence) { events.value = e; goals.value = g; void restoreScroll() } } catch (reason) { if (token === sequence) error.value = message(reason) } finally { if (token === sequence) loading.value = false } }
+async function load() {
+  const token = ++sequence
+  loadController?.abort()
+  const controller = loadController = new AbortController()
+  loading.value = true; error.value = ''
+  try {
+    const [e, g] = await Promise.all([listLifeEvents(domain.value, milestones.value, { signal: controller.signal }), listLifeGoals({ signal: controller.signal })])
+    if (token === sequence) { events.value = e; goals.value = g; void restoreScroll() }
+  } catch (reason) { if (token === sequence && !controller.signal.aborted) error.value = message(reason) }
+  finally { if (token === sequence) loading.value = false }
+}
 function goalDetailUpdated(detail: GoalDetail) { selectedGoal.value = detail; goals.value = goals.value.map(g => g.id === detail.goal.id ? detail.goal : g) }
 const notesRef = ref<InstanceType<typeof LifeNotesPanel> | null>(null)
 const calendarRef = ref<InstanceType<typeof LifeCalendarPanel> | null>(null)
@@ -48,12 +63,28 @@ async function eventSaved(event: LifeEvent) { events.value = [event, ...events.v
 async function goalSaved(goal: LifeGoal) { goals.value = [goal, ...goals.value.filter(g => g.id !== goal.id)]; if (selectedGoal.value) { selectedGoal.value = { ...selectedGoal.value, goal }; try { selectedGoal.value = await getLifeGoal(goal.id) } catch (reason) { error.value = message(reason) } }; await load() }
 function openRelatedAsset(id: number) { goalOpen.value = false; void router.push({ path: '/life/finance', query: { tab: 'assets', asset: id, life_view: 'goals', life_domain: domain.value || undefined, return_goal: selectedGoal.value?.goal.id } }) }
 function openRelatedEvent(id: number) { goalOpen.value = false; void openEvent(id) }
-async function queryDetail() { if (route.query.event && Number(route.query.event) > 0) { tab.value = 'timeline'; await openEvent(Number(route.query.event)) } else if (route.query.goal && Number(route.query.goal) > 0) { tab.value = 'goals'; await openGoal(Number(route.query.goal)) } }
-watch([domain, milestones], load)
-watch([tab, domain, milestones], () => { void router.replace({ query: { ...route.query, view: tab.value === 'goals' ? 'goals' : tab.value === 'notes' ? 'notes' : tab.value === 'calendar' ? 'calendar' : undefined, domain: domain.value || undefined, milestones: milestones.value ? 'true' : undefined } }) })
+async function queryDetail() {
+  const eventID = Number(route.query.event)
+  const goalID = Number(route.query.goal)
+  if (eventID > 0) { tab.value = 'timeline'; await openEvent(eventID) }
+  else if (goalID > 0) { tab.value = 'goals'; await openGoal(goalID) }
+  else return
+  // 打开后立刻从地址栏移除定位参数，之后改筛选也不会把弹窗重新顶开。
+  const query = { ...route.query }
+  delete query.event
+  delete query.goal
+  await router.replace({ query })
+}
+watch([domain, milestones], () => { monthLimit.value = 6; void load() })
+watch([tab, domain, milestones], () => {
+  const query = { ...route.query }
+  delete query.event
+  delete query.goal
+  void router.replace({ query: { ...query, view: tab.value === 'goals' ? 'goals' : tab.value === 'notes' ? 'notes' : tab.value === 'calendar' ? 'calendar' : undefined, domain: domain.value || undefined, milestones: milestones.value ? 'true' : undefined } })
+})
 watch(() => route.fullPath, queryDetail)
 onMounted(async () => { await load(); await queryDetail() })
-onBeforeUnmount(() => { ++sequence; ++detailSequence })
+onBeforeUnmount(() => { ++sequence; ++detailSequence; loadController?.abort() })
 </script>
 
 <style scoped>

@@ -47,7 +47,7 @@ import { computed } from 'vue'
 import RelationGroup from '@/components/RelationGroup.vue'
 import type { CognitiveLevel, CognitiveStateDetail, CognitiveStatus } from '@/types/cognitive'
 import type { KnowledgeGraphNode, LessonRelationLesson, LessonRelations } from '@/types/knowledgeGraph'
-import { knowledgeDepthText, knowledgeNodeTypeText } from '@/utils/knowledgeNodeType'
+import { cognitiveLevelText, knowledgeDepthText, knowledgeNodeTypeText } from '@/utils/knowledgeNodeType'
 
 const props = withDefaults(defineProps<{
   node: KnowledgeGraphNode | null
@@ -75,7 +75,7 @@ const roleText = computed(() => knowledgeNodeTypeText(props.node?.content_role ?
 const generationScope = computed(() => props.node?.generation_scope || 'missing_core')
 
 function levelText(level: CognitiveLevel | string): string {
-  return { unseen: '未接触', exposed: '已接触', recognize: '识别', understand: '理解', apply: '应用', transfer: '迁移' }[level] ?? '未知'
+  return cognitiveLevelText(level)
 }
 
 function statusText(status: CognitiveStatus | string): string {

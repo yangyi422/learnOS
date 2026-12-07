@@ -14,6 +14,21 @@
 - [ ] 未做（后续阶段）：圆角阶 token 化与霓虹倒角、霓虹 / HUD 的等宽大写标签排版、HUD 左侧刻度脊壳层（属结构差异而非 token 差异）。
 - [ ] 未验证：Safari / Firefox 与真实触屏设备；低端设备上 `backdrop-filter` + 常驻合成层的滚动帧率；E2E 规格迁移后的全量回归。
 
+
+## 前端全面评审问题修复（2026-12-04）
+
+- [x] **死代码与下线功能残留清理**：删除 23 个零引用前端文件（今日焦点卡与选择器、探索空间视图与发现卡、资料库专题视图与封面/阅读器/编辑器、知识流节点注册表等）、`api/{dailyFocus,exploration,library}.ts`、`types/exploration.ts` 与 3 份对应单测，移除 `workspace.ts` / `DailyPlanPanel` / `PlanningTaskRow` / `curriculum.ts` / `domainInitialization.ts` / `libraryMarkdown.ts` 的死导出与死 prop，并从 `package.json` 移除 `@vue-flow/{core,background,controls}`、`dagre`、`@types/dagre`。后端接口与数据表完整保留，路由重定向不变，可从 git 历史恢复。
+- [x] **打包体积与首屏**：13 个路由视图改为懒加载；新增 `web/vite.chunks.ts` 用 `output.codeSplitting.groups` 拆出 `framework` / `element-plus` / `markdown` / `drag` 四块。入口 `index-*.js` 由 406.64 kB（gzip 123.40 kB）降到 26.10 kB（gzip 9.55 kB）。
+- [x] **修 embed 排除下划线文件导致线上起不来**：`internal/webassets/assets.go` 用的是 `//go:embed dist/*`，而 Go 的 embed 默认排除文件名以 `_` / `.` 开头的文件，拆包产出的 `_plugin-vue_export-helper-*.js` 正好命中——服务端找不到就回退到 index.html，浏览器按模块脚本严格 MIME 校验直接拒绝执行，整个应用起不来。开发态与 E2E 都走 dev server，不暴露这个问题，只有部署到内嵌资源才复现。已改为 `//go:embed all:dist`，部署后该 chunk 正常返回 `text/javascript`。
+- [x] **请求层与共享逻辑**：`api/http.ts` 修复 204 空响应体与非 JSON 响应（原实现无条件 `response.json()`，导致登出与启停用户抛 `SyntaxError`、列表不刷新）；`api/media.ts` 全部改走统一 `request()`；新增 `useAsyncResource` / `usePagedResource` 两个 composable。
+- [x] **边界状态与竞态**：首页区分首次加载与后台刷新（修复后台重查让「完成」按钮静默失效）；课程档案拆三态；学习、资料库、媒体、项目、生活、收集箱各页补 AbortController 与序号防竞态；生活时间线、收集箱、资产快照改为渲染侧窗口化。
+- [x] **交互与无障碍**：首页搜索改为 ARIA combobox（`aria-activedescendant` + 方向键 + `role="listbox"` / `option`）；知识图谱视图切换改 `role="tab"` + roving tabindex；误区纠正由 `window.prompt` 改为 `el-dialog`；拒绝课程草案加二次确认；Steam 详情页删除移入「更多操作」菜单；根滚动条恢复可见；路由补 `scrollBehavior` 与页面标题；`App.vue` 增加 `onErrorCaptured` 兜底面板与 `app.config.errorHandler`。
+- [x] **视觉与响应式**：首页移动端补 `order`（日历提醒曾排到「今日计划」之前）；23 处硬编码 transition 改用 motion token；断点 760/800 统一到 820；`library.css` 删约 110 条死选择器（792 → 356 行）；`styles.css` / `workspace-theme.css` / `glass-system.css` 按「所有顶层选择器分支均死才整条删」清理 215 条死规则（约 23.8 KB）。
+- [x] **E2E 与 CI**：删除 `daily-focus.spec.ts` / `library-images.spec.ts`，按实现变更更新 `workspace` / `regression` / `steam-games` / `ui-foundation` / `visual-audit` 等断言，不为变绿降低仍有效的断言；新增独立 `.github/workflows/e2e.yml`（不阻塞 `deploy.yml`）。
+- [x] **E2E 回归修复**：首次懒加载保留浏览器历史，移动导航在新页面就绪后交接焦点，财务下钻恢复原标签与查询条件，学习草稿恢复后保留提示及原保存时间。学习页用例等待顶栏挂载再测布局，项目用例补全设置接口数据并按 820px 断点验证抽屉。手帐上传与任务保存中的断言使用确定的初始数据和请求时序。
+- [x] 同步更新 [design.md](../design.md)、[HOME_DESIGN.md](HOME_DESIGN.md)、[DAILY_FOCUS.md](DAILY_FOCUS.md)、[PROJECTS.md](PROJECTS.md)、[DEPLOYMENT.md](DEPLOYMENT.md)、[LOCAL_DEV_NOTES.md](LOCAL_DEV_NOTES.md)、[DESIGN_REVIEW_CHECKLIST.md](DESIGN_REVIEW_CHECKLIST.md)、[TEST_BASELINE.md](TEST_BASELINE.md)、[ENGINEERING_ACCEPTANCE.md](ENGINEERING_ACCEPTANCE.md)、[OPERABLE_LEARNING_TOOLS.md](OPERABLE_LEARNING_TOOLS.md)。
+- [ ] 未做：Element Plus 按需引入（需新增两个 devDependency，34 个视图存在组件样式缺失风险，需全站视觉回归）、ESLint / Prettier / stylelint（引入即产生数百条噪音告警，全量清理属独立一轮）、135 个未被引用的 CSS token（存在多声明同行，行级删除会误伤邻居）、`listLifeEvents` / `listInbox` / `listAssets` 服务端分页（后端不支持分页参数）。
+
 ## 媒体中心：Steam 游戏成就增强与独立详情页（2026-12-03）
 
 - [x] **中文名、真实封面与自定义兜底**：同步时自动从 Steam 商店接口（`appdetails` 与 `IStoreBrowseService/GetItems/v1`）拉取中文名、竖版封面和横版头图，请求失败优雅回退 `GetSchemaForGame` 与默认路径；新增 `PATCH /api/v1/library/steam-games/:appID` 与 `DELETE /api/v1/library/steam-games/:appID`，支持自定义名称/封面 URL（同步时保留，留空恢复官方值）及事务删除游戏与成就。

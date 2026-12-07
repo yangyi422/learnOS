@@ -22,7 +22,7 @@
           </div>
           <p v-if="change" class="finance-muted">{{ change.previous.snapshot_date }} → {{ change.latest.snapshot_date }} · 净资产变化 <strong>{{ money(change.amount) }} CNY</strong>。这是两次记录之差，不等于投资收益或当期收支结余。</p>
         </section>
-        <section class="finance-section"><h3>历史快照</h3><div class="finance-table-wrap"><el-table :data="rows" @row-click="open" row-class-name="finance-clickable"><el-table-column prop="snapshot_date" label="记录日期" width="125" /><el-table-column label="资产合计 / CNY" min-width="160" align="right"><template #default="{ row }">{{ money(row.asset_total_minor) }}</template></el-table-column><el-table-column label="负债 / CNY" min-width="155" align="right"><template #default="{ row }">{{ money(row.debt_minor) }}</template></el-table-column><el-table-column label="净资产 / 范围差额" min-width="170" align="right"><template #default="{ row }">{{ money(row.net_asset_minor) }}</template></el-table-column><el-table-column label="统计范围" width="115"><template #default="{ row }">{{ row.complete ? '完整范围' : '不完整范围' }}</template></el-table-column><el-table-column prop="note" label="备注" min-width="200" show-overflow-tooltip /><el-table-column width="80"><template #default="{ row }"><el-button text @click.stop="open(row)">详情</el-button></template></el-table-column></el-table></div><p class="finance-muted">空白金额显示“未记录”；不完整快照的合计和差额仅属于已填范围。</p></section>
+        <section class="finance-section"><h3>历史快照</h3><div class="finance-table-wrap"><el-table :data="visibleRows" @row-click="open" row-class-name="finance-clickable"><el-table-column prop="snapshot_date" label="记录日期" width="125" /><el-table-column label="资产合计 / CNY" min-width="160" align="right"><template #default="{ row }">{{ money(row.asset_total_minor) }}</template></el-table-column><el-table-column label="负债 / CNY" min-width="155" align="right"><template #default="{ row }">{{ money(row.debt_minor) }}</template></el-table-column><el-table-column label="净资产 / 范围差额" min-width="170" align="right"><template #default="{ row }">{{ money(row.net_asset_minor) }}</template></el-table-column><el-table-column label="统计范围" width="115"><template #default="{ row }">{{ row.complete ? '完整范围' : '不完整范围' }}</template></el-table-column><el-table-column prop="note" label="备注" min-width="200" show-overflow-tooltip /><el-table-column width="80"><template #default="{ row }"><el-button text @click.stop="open(row)">详情</el-button></template></el-table-column></el-table></div><el-button v-if="rows.length > rowLimit" text @click="rowLimit += 30">加载更多历史快照</el-button><p class="finance-muted">空白金额显示“未记录”；不完整快照的合计和差额仅属于已填范围。</p></section>
       </template>
     </div>
     <el-dialog append-to-body v-model="dialogOpen" :title="mode === 'read' ? '资产快照' : mode === 'edit' ? '编辑资产快照' : '新增资产快照'" width="680px" align-center class="finance-dialog asset-dialog" :before-close="beforeClose" :close-on-click-modal="false" :close-on-press-escape="!busy">
@@ -60,14 +60,18 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import EmptyState from '@/components/EmptyState.vue'
 import { APIRequestError } from '@/api/http'
 import { financeMoney } from '@/api/finance'
-import { assetFields, assetFormFrom, assetTotals, assetChange, comparableAssets, deleteAsset, getAsset, listAssets, localAssetDate, saveAsset, type AssetForm, type AssetInput, type AssetSnapshot } from '@/api/assets'
+import { localCalendarDate } from '@/utils/projectTasks'
+import { assetFields, assetFormFrom, assetTotals, assetChange, comparableAssets, deleteAsset, getAsset, listAssets, saveAsset, type AssetForm, type AssetInput, type AssetSnapshot } from '@/api/assets'
 import '@/assets.css'
 const route = useRoute(), router = useRouter()
 const relatedGoals = ref<LifeGoal[]>([]), relatedError = ref(''), relatedLoading = ref(false)
 const rows = ref<AssetSnapshot[]>([]), loading = ref(false), busy = ref(false), error = ref(''), formError = ref(''), dialogOpen = ref(false), selected = ref<AssetSnapshot>(), mode = ref<'read' | 'edit' | 'create'>('read'), templateUsed = ref(false), duplicate = ref(false)
-const blank = (): AssetForm => ({ snapshot_date: localAssetDate(), bank: '', platform: '', investment: '', other: '', debt: '', note: '' })
+const blank = (): AssetForm => ({ snapshot_date: localCalendarDate(), bank: '', platform: '', investment: '', other: '', debt: '', note: '' })
 const form = reactive<AssetForm>(blank())
 let sequence = 0, detailSequence = 0, initial = '', disposed = false
+// C5：历史快照表格只渲染前若干行，全量数据仍保留在内存中。
+const rowLimit = ref(30)
+const visibleRows = computed(() => rows.value.slice(0, rowLimit.value))
 const latest = computed(() => rows.value[0]), comparable = computed(() => comparableAssets(rows.value)), partialCount = computed(() => rows.value.filter(r => !r.complete).length), change = computed(() => assetChange(rows.value))
 const money = (value: string | null) => value === null ? '未记录' : financeMoney(value)
 const localTime = (value: string) => new Date(value).toLocaleString('zh-CN')

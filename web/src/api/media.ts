@@ -1,3 +1,29 @@
+import { APIRequestError, request } from './http'
+
+const root = '/api/v1/library/media'
+
+// 统一走 http.ts 的 request()：401 跳转登录、错误码与连接失败提示都复用既有语义。
+function mediaFailure(cause: unknown, fallback: string): Error {
+  if (cause instanceof APIRequestError) {
+    // 连接失败保留 http.ts 的提示；后端给了语义化错误码时透出后端文案。
+    if (cause.code === 'NETWORK_ERROR') return cause
+    if (!cause.code.startsWith('HTTP_') && !cause.message.startsWith('请求失败：HTTP')) return cause
+    return new APIRequestError({ code: cause.code, message: fallback, retryable: cause.retryable }, cause.status)
+  }
+  return cause instanceof Error ? cause : new Error(fallback)
+}
+
+// 删除是写操作：401 与 404 各有处置文案，不能退化成通用失败提示。
+function deleteFailure(cause: unknown): Error {
+  if (cause instanceof APIRequestError && cause.status === 401) {
+    return new APIRequestError({ code: cause.code, message: '登录已失效，请重新登录后再删除。', retryable: cause.retryable }, cause.status)
+  }
+  if (cause instanceof APIRequestError && cause.status === 404) {
+    return new APIRequestError({ code: cause.code, message: '部分媒体记录已不存在或不可删除，请刷新后重选。', retryable: cause.retryable }, cause.status)
+  }
+  return mediaFailure(cause, '媒体删除失败，请重试。')
+}
+
 export interface MediaItem {
   external_id?: string
   file_path?: string
@@ -44,27 +70,31 @@ export async function listMedia(query: { q?: string; type?: string; source?: str
     page: String(query.page ?? 1),
     show_r18: String(query.showR18 ?? false),
   })
-  const response = await fetch('/api/v1/library/media?' + params)
-  if (!response.ok) throw new Error('媒体读取失败，请重试。')
-  const payload = await response.json()
-  const data = payload?.data ?? {}
-  return { items: Array.isArray(data.items) ? data.items : [], total: Number(data.total ?? 0) }
+  try {
+    const payload = await request<{ data?: { items?: MediaItem[]; total?: number } }>(root + '?' + params)
+    const data = payload?.data ?? {}
+    return { items: Array.isArray(data.items) ? data.items : [], total: Number(data.total ?? 0) }
+  } catch (cause) {
+    throw mediaFailure(cause, '媒体读取失败，请重试。')
+  }
 }
 
 export type MediaDeleteKind = 'movie' | 'series'
 
 export async function deleteMedia(ids: number[], type: MediaDeleteKind = 'movie'): Promise<number> {
-  const response = await fetch('/api/v1/library/media/batch-delete', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids, type }),
-  })
-  if (response.status === 401) throw new Error('登录已失效，请重新登录后再删除。')
-  if (response.status === 404) throw new Error('部分媒体记录已不存在或不可删除，请刷新后重选。')
-  if (!response.ok) throw new Error('媒体删除失败，请重试。')
-  const payload = await response.json()
-  if (payload?.data?.deleted !== ids.length) throw new Error('删除响应异常，请刷新列表确认结果。')
-  return payload.data.deleted
+  let deleted: number
+  try {
+    const payload = await request<{ data?: { deleted?: number } }>(root + '/batch-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids, type }),
+    })
+    deleted = Number(payload?.data?.deleted ?? Number.NaN)
+  } catch (cause) {
+    throw deleteFailure(cause)
+  }
+  if (!Number.isFinite(deleted) || deleted !== ids.length) throw new Error('删除响应异常，请刷新列表确认结果。')
+  return deleted
 }
 
 export interface MediaOverview {
@@ -120,28 +150,36 @@ export interface SeriesDetail {
 // 剧集详情与分集列表都只读，沿用现有认证与媒体错误文案。
 export async function loadSeriesDetail(externalId: string, showR18 = false): Promise<SeriesDetail> {
   const params = new URLSearchParams({ show_r18: String(showR18) })
-  const response = await fetch(`/api/v1/library/media/series/${encodeURIComponent(externalId)}?` + params)
-  if (response.status === 404) throw new MediaNotFoundError('这部剧集不在资料库中')
-  if (!response.ok) throw new Error('剧集读取失败，请重试。')
-  const payload = await response.json()
-  const data = payload?.data ?? {}
-  if (!data.series) throw new Error('剧集数据不完整。')
-  return {
-    series: data.series as MediaItem,
-    seasons: Array.isArray(data.seasons) ? (data.seasons as MediaSeason[]) : [],
-    episode_count: Number(data.episode_count ?? 0),
+  try {
+    const payload = await request<{ data?: { series?: MediaItem; seasons?: MediaSeason[]; episode_count?: number } }>(
+      `${root}/series/${encodeURIComponent(externalId)}?` + params,
+    )
+    const data = payload?.data ?? {}
+    if (!data.series) throw new Error('剧集数据不完整。')
+    return {
+      series: data.series,
+      seasons: Array.isArray(data.seasons) ? data.seasons : [],
+      episode_count: Number(data.episode_count ?? 0),
+    }
+  } catch (cause) {
+    if (cause instanceof APIRequestError && cause.status === 404) throw new MediaNotFoundError('这部剧集不在资料库中')
+    throw mediaFailure(cause, '剧集读取失败，请重试。')
   }
 }
 
 export async function loadSeriesEpisodes(externalId: string, season?: number, showR18 = false): Promise<MediaItem[]> {
   const params = new URLSearchParams({ show_r18: String(showR18) })
   if (typeof season === 'number') params.set('season', String(season))
-  const response = await fetch(`/api/v1/library/media/series/${encodeURIComponent(externalId)}/episodes?` + params)
-  if (response.status === 404) throw new MediaNotFoundError('这部剧集不在资料库中')
-  if (!response.ok) throw new Error('分集读取失败，请重试。')
-  const payload = await response.json()
-  const items = payload?.data?.items
-  return Array.isArray(items) ? (items as MediaItem[]) : []
+  try {
+    const payload = await request<{ data?: { items?: MediaItem[] } }>(
+      `${root}/series/${encodeURIComponent(externalId)}/episodes?` + params,
+    )
+    const items = payload?.data?.items
+    return Array.isArray(items) ? items : []
+  } catch (cause) {
+    if (cause instanceof APIRequestError && cause.status === 404) throw new MediaNotFoundError('这部剧集不在资料库中')
+    throw mediaFailure(cause, '分集读取失败，请重试。')
+  }
 }
 
 export class MediaNotFoundError extends Error {}

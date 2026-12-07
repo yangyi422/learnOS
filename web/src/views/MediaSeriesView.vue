@@ -44,7 +44,8 @@
 
       <section class="media-episodes" aria-live="polite">
         <p v-if="episodesLoading" class="media-muted" role="status">正在读取分集…</p>
-        <el-empty v-else-if="!episodes.length" description="这一季还没有同步分集" />
+        <el-alert v-else-if="episodesError" type="error" :title="episodesError" :closable="false" />
+        <EmptyState v-else-if="!episodes.length" title="这一季还没有同步分集" description="切换到其他季，或等待 Jellyfin 重新同步分集信息。" />
         <ul v-else class="media-episode-list">
           <li v-for="episode in episodes" :key="episode.id" class="media-episode">
             <div class="media-episode__thumb">
@@ -80,6 +81,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
+import EmptyState from "../components/EmptyState.vue";
 import PageHeader from "../components/PageHeader.vue";
 import PageShell from "../components/PageShell.vue";
 import { loadSeriesDetail, loadSeriesEpisodes, MediaNotFoundError, mediaCoverURL, mediaPlayerURL, type MediaItem, type MediaSeason } from "@/api/media";
@@ -90,6 +92,7 @@ const route = useRoute();
 const externalId = computed(() => String(route.params.externalID ?? ""));
 const loading = ref(true);
 const episodesLoading = ref(false);
+const episodesError = ref("");
 const error = ref("");
 const series = ref<MediaItem | null>(null);
 const seasons = ref<MediaSeason[]>([]);
@@ -98,6 +101,7 @@ const selectedSeason = ref<number | null>(null);
 const desktop = ref(true);
 const playState = ref("");
 let playItem: MediaItem | null = null;
+let episodesRequest = 0;
 
 const title = computed(() => series.value?.Title ?? "剧集");
 const facts = computed(() => {
@@ -114,19 +118,28 @@ const facts = computed(() => {
 });
 const subtitle = computed(() => facts.value.join(" · ") || "从 Jellyfin 同步的剧集信息");
 
+// 连续切换季时用序号丢弃过期响应，避免旧一季的分集覆盖新一季。
 async function loadEpisodes() {
+  const current = ++episodesRequest;
   if (selectedSeason.value === null) {
     episodes.value = [];
+    episodesError.value = "";
     return;
   }
   episodesLoading.value = true;
+  episodesError.value = "";
   try {
-    episodes.value = await loadSeriesEpisodes(externalId.value, selectedSeason.value);
+    const items = await loadSeriesEpisodes(externalId.value, selectedSeason.value);
+    if (current !== episodesRequest) return;
+    episodes.value = items;
   } catch (e) {
+    if (current !== episodesRequest) return;
     episodes.value = [];
-    error.value = (e as Error).message;
+    episodesError.value = e instanceof MediaNotFoundError
+      ? "这部剧集不在资料库中，可能已从 Jellyfin 移除。"
+      : (e as Error).message;
   } finally {
-    episodesLoading.value = false;
+    if (current === episodesRequest) episodesLoading.value = false;
   }
 }
 
@@ -186,5 +199,8 @@ onMounted(() => {
   window.addEventListener("resize", syncViewport);
   void reload();
 });
-onBeforeUnmount(() => window.removeEventListener("resize", syncViewport));
+onBeforeUnmount(() => {
+  episodesRequest += 1;
+  window.removeEventListener("resize", syncViewport);
+});
 </script>

@@ -354,6 +354,7 @@ import {
   type SpecialDate,
 } from '@/api/lifeCalendar'
 import { createAPIToken, listAPITokens, revokeAPIToken, type APITokenView } from '@/api/apiTokens'
+import { localCalendarDate } from '@/utils/projectTasks'
 
 const PRIVACY_KEY = 'learnos:calendar-privacy-mask'
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
@@ -375,10 +376,7 @@ const protectionOptions = [
   { value: 'other', label: '其他' },
 ] as const
 
-function formatLocalToday(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
+function formatLocalToday(): string { return localCalendarDate(new Date()) }
 
 const todayStr = ref(formatLocalToday())
 const todayMonth = computed(() => todayStr.value.slice(0, 7))
@@ -868,7 +866,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard);
 }
 .cal-pill-btn:hover {
   border-color: var(--control-border-hover);
@@ -963,8 +961,9 @@ onBeforeUnmount(() => {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard), border-color var(--motion-fast) var(--motion-ease-standard);
 }
+.cal-cell:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .cal-cell:hover {
   background: var(--bg-subtle);
 }
@@ -1243,6 +1242,9 @@ onBeforeUnmount(() => {
 @media (max-width: 960px) {
   .life-calendar__kpis { grid-template-columns: minmax(0, 1fr); }
   .life-calendar__workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-cell, .cal-pill-btn { transition: none; }
 }
 @media (max-width: 640px) {
   .cal-board { padding: 12px 10px; }

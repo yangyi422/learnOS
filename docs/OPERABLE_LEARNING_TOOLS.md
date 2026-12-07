@@ -13,6 +13,8 @@
 
 ## 探索空间
 
+> 前端已于 2026-12-04 下线：`ExplorationView.vue`、`DiscoveryCard.vue`、`api/exploration.ts` 与 `types/exploration.ts` 已删除，`/exploration/questions` 与 `/explore` 重定向回 `/learn`。下述后端契约与数据表仍然保留。
+
 - 卡片来源使用候选节点的真实 source domain/course/lesson DTO，并展示推荐类型、理由和与当前知识的关系。
 - “保存到问题池”将问题创建与方向 `saved` 状态置换放在同一事务；“撤销”归档该方向未归档的问题并恢复方向为 `active`。
 - 问题状态为 `open / exploring / later / resolved / archived`，优先级为 `low / normal / high`。列表支持目标领域、状态和优先级的服务端筛选。

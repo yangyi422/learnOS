@@ -17,4 +17,14 @@ import './skin-theme.css'
 initializeShell()
 initializeTheme()
 initializeHomeAppearance()
-createApp(App).use(router).use(ElementPlus).mount('#app')
+
+const app = createApp(App)
+// 组件内异常由 App.vue 的 onErrorCaptured 兜底；这里只保证不静默丢失。
+app.config.errorHandler = (error, _instance, info) => {
+  console.error('[learnos] unhandled error', info, error)
+}
+app.use(router).use(ElementPlus)
+// Resolve the initial lazy route before showing links that can replace it.
+void router.isReady()
+  .catch(error => console.error('[learnos] initial navigation failed', error))
+  .then(() => app.mount('#app'))

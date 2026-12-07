@@ -31,13 +31,14 @@ npm run test:e2e
 
 | 功能 | 前端路由 / 源码 | 主要 API |
 | --- | --- | --- |
-| 学习首页 | `/`，`DashboardView.vue` | `GET /courses`、`GET /courses/:id/current-lesson`、`GET /courses/:id/cognitive-states`、探索雷达 |
-| 课程档案入口 | `/courses`，`CoursesView.vue` | `GET /courses`、`DELETE /courses/:id` |
-| 单课程档案 | `/courses/:id/archive`，`CourseArchiveView.vue` | curriculum coverage、draft list/apply/reject、grounding coverage |
+| 工作台首页 | `/`，`WorkspaceHomeView.vue` | `GET /api/v1/workspace/home`、`GET /api/v1/workspace/recent`、`GET /api/v1/life/calendar/reminders` |
+| 学习首页 | `/learn`，`DashboardView.vue` | `GET /courses`、`GET /courses/:id/current-lesson`、`GET /courses/:id/cognitive-states` |
+| 课程档案入口 | `/courses` → 重定向 `/learn?view=list` | `GET /courses`、`DELETE /courses/:id` |
+| 单课程档案 | `/courses/:id/archive` → 重定向 `/courses/:id/map?tab=archive` | curriculum coverage、draft list/apply/reject、grounding coverage |
 | 当前 Lesson 学习页 | `/courses/:id/learn`，`LearningView.vue` | current/指定 Lesson、answers、turns、cognitive state、relations、misconceptions、challenges、next lesson |
 | 知识路径/列表 | `/courses/:id/map`，`KnowledgeGraphView.vue`；`KnowledgeTreePath.vue` / `KnowledgePath.vue` | `GET /courses/:id/knowledge-graph`、cognitive states、lesson relations；显式开始学习才 POST current-lesson |
-| 误区网络 | `/courses/:id/misconceptions`，`MisconceptionNetworkView.vue` | `GET /courses/:id/misconception-network` |
-| 探索空间 | `/exploration/questions`，`ExplorationView.vue` | radar、unfamiliar、directions、questions、history |
+| 误区记录 | `/courses/:id/misconceptions` → 重定向 `/courses/:id/map?tab=misconceptions` | `GET /courses/:id/misconception-network` |
+| 探索空间（前端已下线） | `/exploration/questions` → 重定向 `/learn` | 后端 radar / unfamiliar / directions / questions / history 接口保留，前端视图与 `api/exploration.ts` 已删除 |
 | 新建学习领域 | `/domains/new`，`DomainInitializationView.vue` | domain draft 的 create/get/regenerate/expand/generate/apply |
 | 系统设置 | `/settings`，`SettingsView.vue` | diagnostics、consistency、backup、export、AI config |
 

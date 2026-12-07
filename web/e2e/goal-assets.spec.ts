@@ -53,6 +53,8 @@ test('目标选择单份快照，失败保留说明、重试持久展示且不�
   await expect(financial(page).locator('article')).toContainText('已填范围差额')
   await expect(financial(page).locator('article')).not.toContainText('净资产')
   await page.reload()
+  // 生活页打开目标后会移除地址栏里的定位参数，刷新后需要重新点开目标。
+  await page.getByRole('button', { name: /买房/ }).click()
   await expect(financial(page).getByText('暂不急于购入', { exact: true })).toBeVisible()
   await expect(page.getByText('目标会随生活变化', { exact: false })).toBeVisible()
 })
@@ -87,7 +89,7 @@ test('目标到快照与反向目标入口复用详情，引用阻止删除并�
   await expect(detail.getByText('此快照已关联长期目标，请先解除关联')).toBeVisible()
   state.asset.asset_total_minor = '200000'; state.asset.net_asset_minor = '200000'; state.asset.bank_minor = '200000'; state.asset.updated_at = '2026-10-11T02:00:00Z'
   await detail.getByRole('button', { name: '买房', exact: true }).click()
-  await expect(page).toHaveURL(/goal=1/)
+  await expect(page).toHaveURL(/\/life\?view=goals/)
   await expect(page.getByRole('dialog')).toHaveCount(1)
   await expect(financial(page).locator('article')).toContainText('2,000.00')
   await expect(financial(page).getByText('仍在评估', { exact: true })).toBeVisible()

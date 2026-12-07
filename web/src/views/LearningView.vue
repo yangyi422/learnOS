@@ -132,7 +132,6 @@ import { getLessonRelations } from '@/api/knowledgeGraph'
 import { getLessonCognitiveState } from '@/api/cognitive'
 import { answerChallenge, createChallenge } from '@/api/challenges'
 import { listLessonMisconceptions } from '@/api/misconceptions'
-import { invalidateExplorationRadar } from '@/api/exploration'
 import { APIRequestError, isRequestAborted } from '@/api/http'
 import AIRequestError from '@/components/AIRequestError.vue'
 import KnowledgeRail from '@/components/KnowledgeRail.vue'
@@ -141,12 +140,13 @@ import type { AssessmentChallenge, ChallengeAnswerResult } from '@/types/challen
 import type { MisconceptionView } from '@/types/misconception'
 import type { LessonRelations } from '@/types/knowledgeGraph'
 import type { CognitiveLevel, CognitiveStateDetail, CognitiveStatus } from '@/types/cognitive'
+import { cognitiveLevelText } from '@/utils/knowledgeNodeType'
 
 const route = useRoute()
 const router = useRouter()
-const courseID = Number(String(route.params.id))
-const branchLessonID = Number(String(route.query.lesson_id ?? 0))
-const isExploration = branchLessonID > 0
+const courseID = computed(() => Number(String(route.params.id)))
+const branchLessonID = computed(() => Number(String(route.query.lesson_id ?? 0)))
+const isExploration = computed(() => branchLessonID.value > 0)
 const current = ref<CurrentLessonData | null>(null)
 const lessonRelations = ref<LessonRelations | null>(null)
 const cognitiveDetail = ref<CognitiveStateDetail | null>(null)
@@ -160,7 +160,7 @@ const answerInput = ref<{ focus: () => void } | null>(null)
 const draftStatus = ref('')
 const answerSubmissionKey = ref('')
 const answerSubmissionMessage = ref('')
-const loading = ref(false)
+const loading = ref(true)
 const submitting = ref(false)
 const error = ref('')
 const requestError = ref<APIRequestError | null>(null)
@@ -176,23 +176,24 @@ const challengeAnswerKey = ref('')
 const lastChallengeType = ref<'transfer' | 'misconception_recheck'>('transfer')
 const nextActionLoading = ref(false)
 let draftTimer: number | undefined
+let storedDraft: { storageKey: string; answer: string; submissionKey: string } | undefined
 let readController: AbortController | null = null
 
 const canTransfer = computed(() => cognitiveRank(cognitiveDetail.value?.state.current_level ?? 'unseen') >= cognitiveRank('understand'))
 const transferUnlockText = computed(() => `核心问题达到“初步理解”。当前状态为“${learningStageText(cognitiveDetail.value?.state.current_level ?? 'unseen')}”。`)
-const draftKey = computed(() => current.value ? `learnos:answer-draft:${courseID}:${current.value.lesson.id}` : '')
+const draftKey = computed(() => current.value ? `learnos:answer-draft:${courseID.value}:${current.value.lesson.id}` : '')
 const hasUnsubmittedContent = computed(() => Boolean(answer.value.trim() || challengeAnswer.value.trim()))
 const activeMisconceptions = computed(() => misconceptions.value.filter((item) => item.status === 'active'))
 
 async function loadCurrent() {
   const signal = readController?.signal
-  current.value = isExploration ? await getLessonForLearning(courseID, branchLessonID, signal) : await getCurrentLesson(courseID, signal)
+  current.value = isExploration.value ? await getLessonForLearning(courseID.value, branchLessonID.value, signal) : await getCurrentLesson(courseID.value, signal)
   const lessonID = current.value.lesson.id
-  conversation.value = await getConversation(courseID, lessonID, signal)
+  conversation.value = await getConversation(courseID.value, lessonID, signal)
   const [relationResult, cognitiveResult, misconceptionResult] = await Promise.allSettled([
-    getLessonRelations(courseID, lessonID, signal),
-    getLessonCognitiveState(courseID, lessonID, signal),
-    listLessonMisconceptions(courseID, lessonID, signal),
+    getLessonRelations(courseID.value, lessonID, signal),
+    getLessonCognitiveState(courseID.value, lessonID, signal),
+    listLessonMisconceptions(courseID.value, lessonID, signal),
   ])
   if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
   lessonRelations.value = relationResult.status === 'fulfilled' ? relationResult.value : null
@@ -231,7 +232,7 @@ async function handleSubmit() {
   answerSubmissionMessage.value = message
   saveAnswerDraft()
   try {
-    conversation.value = await sendConversation(courseID, lessonID, message, answerSubmissionKey.value)
+    conversation.value = await sendConversation(courseID.value, lessonID, message, answerSubmissionKey.value)
     answer.value = ''
     answerSubmissionKey.value = ''
     clearAnswerDraft()
@@ -246,7 +247,7 @@ async function handleSubmit() {
     } else {
       error.value = reason instanceof Error ? reason.message : '回复失败，可重试'
     }
-    try { conversation.value = await getConversation(courseID, lessonID) } catch { /* retain loaded history */ }
+    try { conversation.value = await getConversation(courseID.value, lessonID) } catch { /* retain loaded history */ }
   } finally {
     submitting.value = false
   }
@@ -258,7 +259,7 @@ async function retrySavedTurn(turn: ConversationTurn) {
   error.value = ''
   requestError.value = null
   try {
-    conversation.value = await retryConversation(courseID, current.value.lesson.id, turn.id)
+    conversation.value = await retryConversation(courseID.value, current.value.lesson.id, turn.id)
     if (answer.value.trim() === turn.user_answer) { answer.value = ''; answerSubmissionKey.value = ''; clearAnswerDraft() }
     await scrollConversation()
   } catch (reason) {
@@ -274,12 +275,11 @@ async function advanceLesson() {
   error.value = ''
   saveAnswerDraft()
   try {
-    await advanceConversation(courseID, current.value.lesson.id, terminalLesson.value ? 'continue' : conversation.value?.completion_suggested ? 'complete' : 'skip')
+    await advanceConversation(courseID.value, current.value.lesson.id, terminalLesson.value ? 'continue' : conversation.value?.completion_suggested ? 'complete' : 'skip')
     challenge.value = null
     challengeResult.value = null
     notesCollapsed.value = false
     await loadPage()
-    invalidateExplorationRadar(courseID)
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : '推进失败，可重试'
   } finally {
@@ -290,7 +290,7 @@ async function advanceLesson() {
 async function loadCognitiveState() {
   if (!current.value) return
   try {
-    cognitiveDetail.value = await getLessonCognitiveState(courseID, current.value.lesson.id, readController?.signal)
+    cognitiveDetail.value = await getLessonCognitiveState(courseID.value, current.value.lesson.id, readController?.signal)
   } catch (reason) {
     if (isRequestAborted(reason)) return
     error.value = reason instanceof Error ? reason.message : '认知状态读取失败'
@@ -300,7 +300,7 @@ async function loadCognitiveState() {
 async function loadMisconceptions() {
   if (!current.value) return
   try {
-    misconceptions.value = await listLessonMisconceptions(courseID, current.value.lesson.id, readController?.signal)
+    misconceptions.value = await listLessonMisconceptions(courseID.value, current.value.lesson.id, readController?.signal)
   } catch (reason) {
     if (isRequestAborted(reason)) return
     error.value = reason instanceof Error ? reason.message : '误区读取失败'
@@ -315,7 +315,7 @@ async function startTransfer() {
   challengeResult.value = null
   try {
     if (!challengeGenerationKey.value) challengeGenerationKey.value = newIdempotencyKey('challenge')
-    challenge.value = await createChallenge(courseID, current.value.lesson.id, 'transfer', challengeGenerationKey.value)
+    challenge.value = await createChallenge(courseID.value, current.value.lesson.id, 'transfer', challengeGenerationKey.value)
     challengeGenerationKey.value = ''
     challengeAnswerKey.value = ''
     lastChallengeType.value = 'transfer'
@@ -336,7 +336,7 @@ async function startRecheck(misconceptionID: number) {
   challengeResult.value = null
   try {
     if (!challengeGenerationKey.value) challengeGenerationKey.value = newIdempotencyKey('challenge')
-    challenge.value = await createChallenge(courseID, current.value.lesson.id, 'misconception_recheck', challengeGenerationKey.value, misconceptionID)
+    challenge.value = await createChallenge(courseID.value, current.value.lesson.id, 'misconception_recheck', challengeGenerationKey.value, misconceptionID)
     challengeGenerationKey.value = ''
     challengeAnswerKey.value = ''
     lastChallengeType.value = 'misconception_recheck'
@@ -360,8 +360,7 @@ async function submitChallenge() {
   requestError.value = null
   try {
     if (!challengeAnswerKey.value) challengeAnswerKey.value = newIdempotencyKey('challenge-answer')
-    challengeResult.value = await answerChallenge(courseID, challenge.value.id, challengeAnswer.value.trim(), challengeAnswerKey.value)
-    invalidateExplorationRadar(courseID)
+    challengeResult.value = await answerChallenge(courseID.value, challenge.value.id, challengeAnswer.value.trim(), challengeAnswerKey.value)
     challengeAnswerKey.value = ''
     challenge.value = null
     challengeAnswer.value = ''
@@ -379,9 +378,7 @@ function cognitiveRank(level: string): number {
 }
 
 function levelText(level: CognitiveLevel | string): string {
-  return {
-    unseen: '未接触', exposed: '已接触', recognize: '识别', understand: '理解', apply: '应用', transfer: '迁移',
-  }[level] ?? '未知'
+  return cognitiveLevelText(level)
 }
 
 function learningStageText(level: CognitiveLevel | string): string {
@@ -417,8 +414,9 @@ function newIdempotencyKey(prefix: string): string {
 }
 
 function restoreAnswerDraft() {
-  if (!draftKey.value) return
-  const raw = window.localStorage.getItem(draftKey.value)
+  const storageKey = draftKey.value
+  if (!storageKey) return
+  const raw = window.localStorage.getItem(storageKey)
   if (!raw) return
   try {
     const draft = JSON.parse(raw) as { answer?: string; updated_at?: string; key?: string }
@@ -426,6 +424,7 @@ function restoreAnswerDraft() {
       answer.value = draft.answer
       answerSubmissionKey.value = draft.key ?? ''
       answerSubmissionMessage.value = draft.answer.trim()
+      storedDraft = { storageKey, answer: draft.answer, submissionKey: answerSubmissionKey.value }
       draftStatus.value = `已恢复 ${draft.updated_at ? formatDate(draft.updated_at) : ''} 的本机草稿`
     }
   } catch {
@@ -434,18 +433,23 @@ function restoreAnswerDraft() {
 }
 
 function saveAnswerDraft() {
-  if (!draftKey.value) return
+  const storageKey = draftKey.value
+  if (!storageKey) return
   if (!answer.value.trim()) {
     clearAnswerDraft()
     return
   }
+  const submissionKey = answer.value.trim() === answerSubmissionMessage.value ? answerSubmissionKey.value : ''
+  if (storedDraft?.storageKey === storageKey && storedDraft.answer === answer.value && storedDraft.submissionKey === submissionKey) return
   const updatedAt = new Date().toISOString()
-  window.localStorage.setItem(draftKey.value, JSON.stringify({ answer: answer.value, key: answer.value.trim() === answerSubmissionMessage.value ? answerSubmissionKey.value : '', updated_at: updatedAt }))
+  window.localStorage.setItem(storageKey, JSON.stringify({ answer: answer.value, key: submissionKey, updated_at: updatedAt }))
+  storedDraft = { storageKey, answer: answer.value, submissionKey }
   draftStatus.value = `草稿已自动保存于 ${formatDate(updatedAt)}`
 }
 
 function clearAnswerDraft() {
   if (draftKey.value) window.localStorage.removeItem(draftKey.value)
+  storedDraft = undefined
   draftStatus.value = ''
 }
 
@@ -470,6 +474,11 @@ watch(() => current.value?.lesson.id, (lessonID, previousLessonID) => {
   draftStatus.value = ''
   answerSubmissionKey.value = ''
   restoreAnswerDraft()
+})
+
+// 路由参数变化时重新读取，避免复用同一路由实例后停留在旧课程。
+watch([courseID, branchLessonID], () => {
+  void loadPage()
 })
 
 onBeforeRouteLeave(() => {
@@ -523,11 +532,11 @@ onBeforeUnmount(() => {
 }
 
 .learning-page { position: relative; padding-bottom: 180px; }
-.learning-page .editorial-layout { display: block; max-width: var(--page-reading-width); margin-inline: auto; }
+.learning-page .editorial-layout { display: block; min-height: 320px; max-width: var(--page-reading-width); margin-inline: auto; }
 .learning-context-header h1 { font-family: var(--font-ui); font-size: var(--font-page-title); font-weight: 600; letter-spacing: -.025em; }
 .learning-context-header h1 small { font-family: var(--font-ui); font-size: 14px; font-weight: 400; margin-left: 12px; color: var(--text-secondary); }
 .lesson-notes { padding: 20px 0; border-bottom: 1px solid var(--border-default); }
-.notes-toggle { display: inline-flex; align-items: center; margin-bottom: 14px; padding: 4px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); cursor: pointer; font: inherit; font-size: 12px; font-weight: 500; transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease; }
+.notes-toggle { display: inline-flex; align-items: center; margin-bottom: 14px; padding: 4px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); cursor: pointer; font: inherit; font-size: 12px; font-weight: 500; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
 .notes-toggle:hover { border-color: var(--color-border-strong); background: var(--color-surface-subtle); color: var(--text-primary); }
 .lesson-copy, .guiding-question { font-size: var(--font-reading); white-space: pre-wrap; line-height: 1.85; max-width: 78ch; }
 .guiding-question {
@@ -560,7 +569,7 @@ onBeforeUnmount(() => {
 .conversation-assistant { padding: 8px 12px; }
 .learning-details { width: 100%; margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); }
 .supplemental-rail { width: 100%; max-width: var(--page-reading-width); margin: 12px auto; padding: 4px 18px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); color: var(--text-secondary); }
-.learning-details summary, .supplemental-rail summary { cursor: pointer; padding: 10px 0; font-size: 13.5px; font-weight: 500; transition: color 150ms ease; }
+.learning-details summary, .supplemental-rail summary { cursor: pointer; padding: 10px 0; font-size: 13.5px; font-weight: 500; transition: color var(--motion-fast) var(--motion-ease-standard); }
 .learning-details summary:hover, .supplemental-rail summary:hover { color: var(--text-primary); }
 .learning-composer { position: fixed; z-index: 20; bottom: 16px; left: calc(var(--sidebar-width) + var(--page-gutter)); right: var(--page-gutter); max-width: var(--width-lesson); margin-inline: auto; padding: 16px 20px; background: var(--bg-surface); border: 1px solid var(--control-border); border-radius: 20px; box-shadow: var(--shadow-popover); }
 .learning-composer form { max-width: 940px; margin: auto; }

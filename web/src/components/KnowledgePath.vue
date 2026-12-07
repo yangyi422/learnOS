@@ -28,7 +28,7 @@
 <script setup lang="ts">
 import type { CognitiveStateSummary } from '@/types/cognitive'
 import type { KnowledgeGraphNode, KnowledgeGraphUnit } from '@/types/knowledgeGraph'
-import { knowledgeDepthText, knowledgeNodeTypeText } from '@/utils/knowledgeNodeType'
+import { cognitiveLevelText, knowledgeDepthText, knowledgeNodeTypeText } from '@/utils/knowledgeNodeType'
 
 const props = defineProps<{ units: KnowledgeGraphUnit[]; nodes: KnowledgeGraphNode[]; currentLessonId: number; cognitiveStates: Map<number, CognitiveStateSummary>; selectedNodeId?: string | null; expandedUnitKeys: string[]; expandingUnitId: number; generatingUnitId: number }>()
 defineEmits<{ select: [node: KnowledgeGraphNode]; expand: [unitID: number]; generate: [payload: { id: number; scope: 'missing_core' | 'missing_recommended' | '' }]; 'toggle-unit': [unitKey: string] }>()
@@ -39,6 +39,6 @@ function generationCount(unit: KnowledgeGraphUnit) { return Math.min(5, Math.max
 function nodeState(node: KnowledgeGraphNode) { return node.lesson_id ? props.cognitiveStates.get(node.lesson_id) : undefined }
 function marker(node: KnowledgeGraphNode) { return node.node_type === 'blueprint' ? '◇' : nodeState(node)?.current_level === 'transfer' ? '✦' : nodeState(node)?.current_level && nodeState(node)?.current_level !== 'unseen' ? '●' : '○' }
 function markerClass(node: KnowledgeGraphNode) { return node.node_type === 'blueprint' ? 'is-blueprint' : nodeState(node)?.current_level && nodeState(node)?.current_level !== 'unseen' ? 'is-learned' : 'is-unseen' }
-function stateText(node: KnowledgeGraphNode) { if (node.node_type === 'blueprint') return '尚未生成'; const state = nodeState(node); return state ? ({ unseen: '未接触', exposed: '已接触', recognize: '识别', understand: '理解', apply: '应用', transfer: '迁移' }[state.current_level] ?? state.current_level) : '未接触' }
+function stateText(node: KnowledgeGraphNode) { if (node.node_type === 'blueprint') return '尚未生成'; const state = nodeState(node); return state ? cognitiveLevelText(state.current_level) : '未接触' }
 
 </script>

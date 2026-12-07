@@ -41,7 +41,13 @@
         <el-alert :title="listError" type="error" :closable="false" />
         <el-button @click="load(currentPage)">重试</el-button>
       </div>
-      <el-empty v-else-if="!books.length" :description="emptyText" />
+      <EmptyState
+        v-else-if="!books.length"
+        :title="emptyState.title"
+        :description="emptyState.description"
+        :action-label="emptyState.actionLabel"
+        @action="clearFilters"
+      />
       <template v-else>
         <MediaCatalogItems :items="catalogItems" :gallery="gallery" label="书籍" @open="openBook" />
         <el-pagination
@@ -88,6 +94,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import MediaCatalogItems from '@/components/MediaCatalogItems.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageShell from '@/components/PageShell.vue'
@@ -130,9 +137,18 @@ const catalogItems = computed(() => books.value.map(book => ({
   status: readingStatuses[book.reading_status],
 })))
 
-const emptyText = computed(() => {
-  if (search.value || status.value) return '没有符合条件的书籍'
-  return view.value === 'trash' ? '回收站为空' : '书架还没有书籍。可上传 EPUB 或 PDF，单个文件最多 32 MiB。'
+const emptyState = computed(() => {
+  if (search.value || status.value) {
+    return {
+      title: '没有符合条件的书籍',
+      description: '清除搜索词或阅读状态筛选后，可以重新浏览书架。',
+      actionLabel: '清除搜索与筛选',
+    }
+  }
+  if (view.value === 'trash') {
+    return { title: '回收站为空', description: '移除的书会先放到这里，可以恢复或永久删除。', actionLabel: '' }
+  }
+  return { title: '书架还没有书籍', description: '可上传 EPUB 或 PDF，单个文件最多 32 MiB。', actionLabel: '' }
 })
 
 async function load(page: number) {
@@ -170,6 +186,13 @@ function applySearch() {
 function clearSearch() {
   keyword.value = ''
   applySearch()
+}
+
+function clearFilters() {
+  keyword.value = ''
+  search.value = ''
+  status.value = ''
+  void load(1)
 }
 
 function switchView(next: 'shelf' | 'trash') {

@@ -10,7 +10,7 @@
     </nav>
     <RecordsPanel v-if="status === 'records'" ref="recordsPanel" />
     <div v-else v-loading="loading" class="inbox-list">
-      <section v-for="group in groupedItems" :key="group.key" class="inbox-day-group">
+      <section v-for="group in visibleGroups" :key="group.key" class="inbox-day-group">
       <h2>{{ group.label }}</h2>
       <article v-for="item in group.items" :key="item.id" class="inbox-item">
         <div class="inbox-item__main">
@@ -28,6 +28,7 @@
         </div>
       </article>
       </section>
+      <el-button v-if="items.length > itemLimit" text @click="itemLimit += 60">加载更多收集内容</el-button>
       <el-empty v-if="!loading && items.length === 0" :description="emptyLabel" />
     </div>
     <QuickCaptureDialog v-model="captureOpen" @created="captureCompleted" />
@@ -61,6 +62,7 @@ import ExternalLink from '@/components/ExternalLink.vue'
 import LinkedText from '@/components/LinkedText.vue'
 import ConvertInboxDialog from '@/components/ConvertInboxDialog.vue'
 import { archiveInboxItem, deleteInboxItem, listInbox, updateInboxItem, type InboxItem, type InboxStatus } from '@/api/inbox'
+import { localCalendarDate } from '@/utils/projectTasks'
 
 type Tab = InboxStatus | 'records'
 const tabs: { key: Tab; label: string }[] = [{ key: 'inbox', label: '待整理' }, { key: 'processed', label: '已处理' }, { key: 'archived', label: '已归档' }, { key: 'records', label: '记录' }]
@@ -79,18 +81,31 @@ const selectedItem = ref<InboxItem | null>(null); const editContent = ref('')
 const emptyLabel = computed(() => status.value === 'inbox' ? '收集箱是空的。想到什么，可以先记在这里。' : '这里还没有内容。')
 const groupedItems = computed(() => {
   const now = new Date()
-  const today = dateKey(now)
+  const today = localCalendarDate(now)
   const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
-  const yesterday = dateKey(yesterdayDate)
+  const yesterday = localCalendarDate(yesterdayDate)
   const groups = new Map<string, InboxItem[]>()
   for (const item of items.value) {
-    const key = dateKey(new Date(item.created_at))
+    const key = localCalendarDate(new Date(item.created_at))
     const group = key === today ? 'today' : key === yesterday ? 'yesterday' : 'older'
-    groups.set(group, [...(groups.get(group) ?? []), item])
+    const bucket = groups.get(group)
+    if (bucket) bucket.push(item); else groups.set(group, [item])
   }
   return (['today', 'yesterday', 'older'] as const).filter(key => groups.has(key)).map(key => ({ key, label: ({ today: '今天', yesterday: '昨天', older: '更早' })[key], items: groups.get(key) ?? [] }))
 })
-function dateKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
+// C5：只渲染前若干条，全量数据仍保留在内存中。
+const itemLimit = ref(60)
+const visibleGroups = computed(() => {
+  let budget = itemLimit.value
+  const groups: { key: string; label: string; items: InboxItem[] }[] = []
+  for (const group of groupedItems.value) {
+    if (budget <= 0) break
+    const items = group.items.slice(0, budget)
+    budget -= items.length
+    groups.push({ ...group, items })
+  }
+  return groups
+})
 function formatDate(value: string) { return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) }
 async function load() {
   const sequence = ++loadSequence
@@ -111,7 +126,7 @@ function openSaveRecord(item: InboxItem) { selectedItem.value = item; recordOpen
 function recordSaved() { if (selectedItem.value) items.value = items.value.filter(item => item.id !== selectedItem.value!.id); void load() }
 async function openRecord(item: InboxItem) { if (!item.processed_to_id) return; status.value = 'records'; await nextTick(); await recordsPanel.value?.openById(item.processed_to_id) }
 
-function select(next: Tab) { if (status.value !== next) status.value = next }
+function select(next: Tab) { if (status.value !== next) { status.value = next; itemLimit.value = 60 } }
 function openConvert(item: InboxItem) { selectedItem.value = item; convertOpen.value = true }
 function openEdit(item: InboxItem) { selectedItem.value = item; editContent.value = item.content; editOpen.value = true }
 async function saveEdit() {
@@ -143,6 +158,7 @@ onBeforeUnmount(() => { ++loadSequence })
 .inbox-tabs { display:flex; gap:18px; border-bottom:1px solid var(--border-subtle); }
 .inbox-tabs button { display:flex; align-items:center; gap:8px; position:relative; min-height:var(--control-height); padding:0 3px; border:0; background:transparent; color:var(--text-secondary); font-size:14px; cursor:pointer; }
 .inbox-tabs button.active { color:var(--color-primary); font-weight:650; }
+.inbox-tabs button:focus-visible, .inbox-item__content:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .inbox-tabs button.active::after { position:absolute; right:0; bottom:-1px; left:0; height:2px; background:var(--color-primary); content:''; }
 .inbox-tabs span { color:var(--text-tertiary); font-size:12px; }
 .inbox-list { min-height:180px; }

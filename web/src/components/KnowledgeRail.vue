@@ -29,11 +29,11 @@ import StatusTag from '@/components/StatusTag.vue'
 import type { CurrentLessonData } from '@/api/learning'
 import type { LessonRelations } from '@/types/knowledgeGraph'
 import type { CognitiveStateDetail } from '@/types/cognitive'
-import { knowledgeDepthText, knowledgeNodeTypeText } from '@/utils/knowledgeNodeType'
+import { cognitiveLevelText, knowledgeDepthText, knowledgeNodeTypeText } from '@/utils/knowledgeNodeType'
 
 defineProps<{ current: CurrentLessonData | null; cognitive: CognitiveStateDetail | null; relations: LessonRelations | null }>()
 
 function levelText(level: string): string {
-  return { unseen: '未接触', exposed: '已接触', recognize: '识别', understand: '理解', apply: '应用', transfer: '迁移' }[level] ?? level
+  return cognitiveLevelText(level)
 }
 </script>

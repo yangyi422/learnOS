@@ -36,7 +36,7 @@
         <div v-else class="value-grid" :class="{ 'value-grid--list': view === 'list' }">
           <el-card v-for="item in items" :key="item.id" shadow="never" class="value-card" :body-style="{ padding: '0' }">
             <button type="button" class="value-item" :aria-label="`查看 ${item.name}`" @click="open(item)">
-              <div class="value-item-heading"><span class="value-icon" aria-hidden="true">{{ item.icon }}</span><div><h3 :title="item.name">{{ item.name }}</h3><p :title="item.category">{{ item.category }}<span v-if="item.status !== 'active'"> · {{ statusLabel(item.status) }}</span></p></div></div>
+              <div class="value-item-heading"><span class="value-icon" aria-hidden="true">{{ item.icon }}</span><div><h3 :title="item.name">{{ item.name }}</h3><p :title="item.category">{{ item.category }}<span v-if="item.status !== 'active'"> · {{ valueStatusLabel(item.status) }}</span></p></div></div>
               <div class="value-item-cost"><div class="value-cost-label"><span>日均成本</span><span class="value-rank">{{ valueGrade(item.purchase_price_minor) }}</span></div><strong>¥ {{ financeMoney(item.daily_cost_minor) }}<small> / 天</small></strong></div>
               <div class="value-item-bottom"><span>已使用 <b>{{ item.used_days.toLocaleString('zh-CN') }}</b> 天</span><span>购入 ¥ {{ financeMoney(item.purchase_price_minor) }}</span></div>
             </button>
@@ -66,14 +66,14 @@ import ValueItemEditor from '@/components/ValueItemEditor.vue'
 import { ElMessage } from 'element-plus'
 import SectionHeader from '@/components/SectionHeader.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import { valueGrade } from '@/utils/valueItemsPresentation'
+import { valueGrade, valueStatusLabel } from '@/utils/valueItemsPresentation'
 import { financeMoney } from '@/api/finance'
-import { localAssetDate } from '@/api/assets'
+import { localCalendarDate } from '@/utils/projectTasks'
 import { deleteValueItem, getValueItem, listValueItems, valueStatistics, type ValueItem, type ValueStatistics } from '@/api/valueItems'
 
 const defaults = ['未分类', '电子产品', '交通工具', '家用电器', '生活用品', '其他']
 const router = useRouter()
-const today = ref(localAssetDate()), items = ref<ValueItem[]>([]), stats = ref<ValueStatistics>(), total = ref(0)
+const today = ref(localCalendarDate()), items = ref<ValueItem[]>([]), stats = ref<ValueStatistics>(), total = ref(0)
 const search = ref(''), category = ref(''), sort = ref('purchase_date'), order = ref('desc'), page = ref(1)
 function savedView(): 'grid' | 'list' { try { return localStorage.getItem('lifeos:value-items:view') === 'list' ? 'list' : 'grid' } catch { return 'grid' } }
 const view = ref(savedView())
@@ -83,7 +83,6 @@ const deleteOpen = ref(false), deleting = ref(false), deleteError = ref('')
 
 const categories = computed(() => [...new Set([...defaults, ...(stats.value?.categories.map(c => c.name) ?? [])])])
 const message = (e: unknown) => e instanceof Error ? e.message : '操作失败，请重试。'
-const statusLabel = (status: string) => ({ active: '在用', paused: '暂停', sold: '已售出', retired: '已报废' })[status as 'active'] ?? status
 let sequence = 0, timer: ReturnType<typeof setInterval> | undefined, debounce: ReturnType<typeof setTimeout> | undefined
 
 async function refresh() {
@@ -111,7 +110,7 @@ async function remove() {
   deleting.value = true; deleteError.value = ''
   try { await deleteValueItem(detail.value); deleteOpen.value = false; ElMessage.success('物品已删除'); await refresh() } catch (e) { deleteError.value = message(e) } finally { deleting.value = false }
 }
-function checkDate() { const next = localAssetDate(); if (today.value !== next) { today.value = next; void refresh() } }
+function checkDate() { const next = localCalendarDate(); if (today.value !== next) { today.value = next; void refresh() } }
 watch([category, sort, order], () => { if (page.value !== 1) page.value = 1; else void refresh() })
 watch(search, () => { clearTimeout(debounce); ++sequence; debounce = setTimeout(() => { if (page.value !== 1) page.value = 1; else void refresh() }, 250) })
 watch(page, () => void refresh())

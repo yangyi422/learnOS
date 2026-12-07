@@ -56,7 +56,8 @@ const failedCovers = reactive(new Set<string>())
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  /* 与 .media-cover、Steam 域保持同一套封面比例（2/3 + cover）。 */
+  object-fit: cover;
 }
 .media-list__cover img { object-fit: cover; }
 .media-list__cover span { font-size: 10px; }

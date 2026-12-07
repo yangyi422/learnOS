@@ -27,13 +27,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { listAssets, localAssetDate, type AssetSnapshot } from '@/api/assets'
+import { listAssets, type AssetSnapshot } from '@/api/assets'
+import { localCalendarDate } from '@/utils/projectTasks'
 import { financeMoney } from '@/api/finance'
 import { listGoalAssets, saveGoalAsset, unlinkGoalAsset, type GoalAssetReference } from '@/api/goalAssets'
 const props = defineProps<{ goalId: number; disabled?: boolean }>()
 const emit = defineEmits<{ asset: [number]; state: [boolean, boolean] }>()
 const rows = ref<GoalAssetReference[]>([]), snapshots = ref<AssetSnapshot[]>([]), loading = ref(false), busy = ref(false), choosing = ref(false), error = ref(''), editing = ref<GoalAssetReference>(), selectedID = ref<number>()
-const form = reactive({ note: '', judgment_date: localAssetDate() })
+const form = reactive({ note: '', judgment_date: localCalendarDate() })
 let sequence = 0, initial = '', disposed = false
 const options = computed(() => snapshots.value.filter(s => !rows.value.some(r => r.asset_snapshot_id === s.id)))
 const chosen = computed(() => editing.value?.snapshot ?? snapshots.value.find(r => r.id === selectedID.value))
@@ -47,7 +48,7 @@ async function load() { const token = ++sequence; loading.value = true; error.va
 watch(() => props.goalId, () => { rows.value = []; choosing.value = false; void load() }, { immediate: true })
 async function start(row?: GoalAssetReference) {
   if (busy.value || props.disabled) return
-  editing.value = row; selectedID.value = row?.asset_snapshot_id; Object.assign(form, { note: row?.note ?? '', judgment_date: row?.judgment_date ?? localAssetDate() }); choosing.value = true; error.value = ''
+  editing.value = row; selectedID.value = row?.asset_snapshot_id; Object.assign(form, { note: row?.note ?? '', judgment_date: row?.judgment_date ?? localCalendarDate() }); choosing.value = true; error.value = ''
   initial = JSON.stringify({ ...form, selectedID: selectedID.value })
   if (!row) { const token = ++sequence; loading.value = true; try { const data = await listAssets(); if (token !== sequence || disposed) return; snapshots.value = data; if (options.value.length === 1) selectedID.value = options.value[0]!.id; initial = JSON.stringify({ ...form, selectedID: selectedID.value }) } catch (e) { if (token === sequence) error.value = message(e) } finally { if (token === sequence) loading.value = false } }
 }

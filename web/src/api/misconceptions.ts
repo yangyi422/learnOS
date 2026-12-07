@@ -5,8 +5,8 @@ interface NetworkResponse { data: MisconceptionNetwork }
 interface LessonResponse { data: MisconceptionView[] }
 interface ReviewResponse { data: MisconceptionView }
 
-export async function getMisconceptionNetwork(courseID: number): Promise<MisconceptionNetwork> {
-  const response = await request<NetworkResponse>(`/api/v1/courses/${courseID}/misconception-network`)
+export async function getMisconceptionNetwork(courseID: number, signal?: AbortSignal): Promise<MisconceptionNetwork> {
+  const response = await request<NetworkResponse>(`/api/v1/courses/${courseID}/misconception-network`, { signal })
   return response.data
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupTodayTasks, localCalendarDate, taskDueDate } from './projectTasks'
+import { groupTodayTasks, localCalendarDate, taskDueDate, taskPriorityLabel } from './projectTasks'
 import type { ProjectTask } from '@/api/projects'
 
 const task = (id: number, status: ProjectTask['status'], due_date: string | null): ProjectTask => ({ id, project_id: id % 2 + 1, title: String(id), description: '', status, priority: 'normal', sort_order: id, due_date, created_at: '', updated_at: '', completed_at: null })
@@ -21,5 +21,10 @@ describe('Today calendar grouping', () => {
     expect(taskDueDate('0001-01-01')).toBeNull()
     expect(taskDueDate('1901-01-01')).toBeNull()
     expect(groupTodayTasks({ date: '', due: [task(1, 'next', '2026-10-08')], doing: [], next: [] }, '2026-10-08')[1]?.tasks).toHaveLength(1)
+  })
+  it('keeps one priority wording for the board, the drawer and the inbox conversion', () => {
+    expect(taskPriorityLabel('high')).toBe('P1')
+    expect(taskPriorityLabel('normal')).toBe('P2')
+    expect(taskPriorityLabel('low')).toBe('P3')
   })
 })

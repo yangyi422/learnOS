@@ -7,7 +7,7 @@
             <div class="kanban-column__title">
               <span class="kanban-column__dot" aria-hidden="true" />
               <h2>{{ column.label }}</h2>
-              <span class="kanban-column__count" :class="{ 'is-active': column.status === 'doing' && counts.doing > 0 }">{{ counts[column.status] }}</span>
+              <span class="kanban-column__count" :class="{ 'is-active': column.status === 'doing' && counts.doing > 0 }" :title="column.status === 'done' ? `已加载 ${lists.done.length} 条，共 ${counts.done} 条` : undefined" :aria-label="column.status === 'done' ? `已加载 ${lists.done.length} 条，共 ${counts.done} 条` : undefined">{{ column.status === 'done' && counts.done > lists.done.length ? `${lists.done.length} / ${counts.done}` : counts[column.status] }}</span>
             </div>
             <small v-if="column.status === 'doing' && counts.doing > 3">建议减少同时进行的任务</small>
           </div>
@@ -58,7 +58,7 @@
             </div>
             <div class="task-card__footer">
               <span v-if="selectedProjectId === null" class="task-card__project" :style="{ '--project-accent': projects[task.project_id]?.accent || '#94a3b8' }">{{ projects[task.project_id]?.title || '项目' }}</span>
-              <span class="task-card__priority" :class="`task-card__priority--${task.priority}`">{{ priorityLabel(task.priority) }}</span>
+              <span class="task-card__priority" :class="`task-card__priority--${task.priority}`">{{ taskPriorityLabel(task.priority) }}</span>
               <span v-if="task.due_date" class="task-card__due" :class="{ 'task-card__due--overdue': task.due_date < today && task.status !== 'done' }">{{ dueLabel(task.due_date, task.status) }}</span>
             </div>
           </div>
@@ -73,8 +73,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
-import { localCalendarDate, taskDueDate } from '@/utils/projectTasks'
-import type { Project, ProjectTask, TaskPriority, TaskStatus } from '@/api/projects'
+import { localCalendarDate, taskDueDate, taskPriorityLabel } from '@/utils/projectTasks'
+import type { Project, ProjectTask, TaskStatus } from '@/api/projects'
 
 const props = defineProps<{ tasks: ProjectTask[]; projects: Record<number, Project>; selectedProjectId: number | null; activeTaskId?: number | null; doneCount: number; busy: boolean; today?: string; selecting?: boolean; selectedIds?: number[] }>()
 const emit = defineEmits<{
@@ -160,7 +160,6 @@ function onDragEnd(event: { item: HTMLElement; to: HTMLElement; from?: HTMLEleme
   }
 }
 
-function priorityLabel(value: TaskPriority) { return { high: 'P1', normal: 'P2', low: 'P3' }[value] }
 function dueLabel(value: string, status: TaskStatus) {
   value = taskDueDate(value) ?? value
   if (value === today.value) return '今天'
@@ -179,7 +178,7 @@ function dueLabel(value: string, status: TaskStatus) {
 .archive-checkbox { width: 16px; height: 16px; margin: 3px 0 0; flex: none; accent-color: var(--color-primary); cursor: pointer; }
 .kanban-scroll { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 2px 6px 18px; margin: 0 -6px; scrollbar-color: var(--border-default) transparent; }
 .kanban-grid { display: grid; grid-template-columns: repeat(4, minmax(256px, 1fr)); gap: 22px; min-width: 1090px; align-items: start; }
-.kanban-column { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: 16px; background: transparent; transition: background-color 150ms ease, outline-color 150ms ease; }
+.kanban-column { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: 16px; background: transparent; transition: background-color var(--motion-fast) var(--motion-ease-standard), outline-color var(--motion-fast) var(--motion-ease-standard); }
 .kanban-column.is-drop-target { background: color-mix(in srgb, var(--steep-peach) 34%, transparent); outline: 1.5px dashed var(--steep-sienna); outline-offset: 8px; }
 .kanban-column__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; min-height: 36px; margin-bottom: 0; padding: 2px 2px 11px; border-bottom: 1px solid var(--color-border); }
 .kanban-column__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -191,11 +190,11 @@ function dueLabel(value: string, status: TaskStatus) {
 .kanban-column__header small { display: block; margin: 6px 0 0 16px; color: var(--color-warning); font-size: 11px; line-height: 1.4; }
 .kanban-column__count { display: inline-grid; min-width: 21px; height: 20px; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--color-surface-subtle); color: var(--text-tertiary); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .kanban-column__count.is-active { background: var(--steep-peach); color: var(--steep-sienna); }
-.kanban-column__quick-add { display: grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-tertiary); font-size: 16px; line-height: 1; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
+.kanban-column__quick-add { display: grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-tertiary); font-size: 16px; line-height: 1; cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard), border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .kanban-column__quick-add:hover, .kanban-column__quick-add:focus-visible { border-color: var(--color-border); background: var(--color-surface); color: var(--text-primary); box-shadow: var(--studio-card-shadow); }
-.kanban-column__cards { display: grid; align-content: start; gap: 10px; padding-top: 12px; min-height: 20px; transition: min-height 140ms ease; }
+.kanban-column__cards { display: grid; align-content: start; gap: 10px; padding-top: 12px; min-height: 20px; transition: min-height var(--motion-fast) var(--motion-ease-standard); }
 .kanban-column__cards.is-dragging-empty { min-height: 112px; }
-.task-card { position: relative; display: grid; min-width: 0; gap: 10px; padding: 15px 16px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); cursor: grab; transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease, transform 140ms ease, opacity 140ms ease; }
+.task-card { position: relative; display: grid; min-width: 0; gap: 10px; padding: 15px 16px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); cursor: grab; transition: border-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard), opacity var(--motion-fast) var(--motion-ease-standard); }
 .task-card:active { cursor: grabbing; }
 .task-card:hover { border-color: var(--control-border-hover); background: var(--color-surface); box-shadow: var(--studio-card-shadow-hover); transform: translateY(-1px); }
 .task-card:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--focus-ring), var(--shadow-card-hover); }
@@ -220,9 +219,9 @@ function dueLabel(value: string, status: TaskStatus) {
 .task-card__due--overdue { padding: 1px 6px; border-radius: 5px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 11px; font-weight: 500; }
 .task-card__priority--normal { color: var(--text-secondary); }
 .task-card__priority--low { color: var(--text-tertiary); }
-.kanban-column__add, .kanban-column__more { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text-tertiary); font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
+.kanban-column__add, .kanban-column__more { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text-tertiary); font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .kanban-column__add:hover, .kanban-column__add:focus-visible, .kanban-column__more:hover, .kanban-column__more:focus-visible { border-color: var(--color-border); background: var(--color-surface); color: var(--text-primary); box-shadow: var(--studio-card-shadow); }
-@media (max-width: 760px) { .kanban-grid { gap: 16px; min-width: 1020px; } }
+@media (max-width: 820px) { .kanban-grid { gap: 16px; min-width: 1020px; } }
 @media (prefers-reduced-motion: reduce) {
   .task-card { transition: none; }
   .task-card:hover { transform: none; }

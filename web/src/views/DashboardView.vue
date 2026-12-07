@@ -76,10 +76,10 @@ import type { CognitiveLevel, CognitiveStatus } from '@/types/cognitive'
 const courses = ref<Course[]>([])
 const loading = ref(true)
 const error = ref('')
-const focusCourse = ref<Course | null>(null)
 const focusLesson = ref<CurrentLessonData | null>(null)
 const focusCognitive = ref<{ current_level: CognitiveLevel; status: CognitiveStatus } | undefined>()
 const focusLoading = ref(false)
+let focusRequestID = 0
 const router = useRouter()
 const route = useRoute()
 
@@ -103,39 +103,51 @@ const pageTitle = computed(() => {
   return courses.value.some(course => course.current_lesson_id) ? '继续你的学习' : '让学习从这里展开'
 })
 
+const focusCourse = computed<Course | null>(() => [...courses.value].sort((left, right) => {
+  const lessonDifference = Number(Boolean(right.current_lesson_id)) - Number(Boolean(left.current_lesson_id))
+  if (lessonDifference) return lessonDifference
+  const leftTime = left.last_studied_at ? new Date(left.last_studied_at).getTime() : 0
+  const rightTime = right.last_studied_at ? new Date(right.last_studied_at).getTime() : 0
+  return rightTime - leftTime || right.coverage_progress - left.coverage_progress || right.mastery_progress - left.mastery_progress
+})[0] ?? null)
+
 async function loadCourses() {
   loading.value = true
   error.value = ''
   try {
     courses.value = await listCourses()
-    await loadFocus()
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : '课程读取失败'
+    return
   } finally {
     loading.value = false
   }
+  // 焦点卡单独加载：列表先出来，卡片内部用占位避免标题跳动。
+  void loadFocus()
 }
 
 async function loadFocus() {
-  focusCourse.value = [...courses.value].sort((left, right) => {
-    const lessonDifference = Number(Boolean(right.current_lesson_id)) - Number(Boolean(left.current_lesson_id))
-    if (lessonDifference) return lessonDifference
-    const leftTime = left.last_studied_at ? new Date(left.last_studied_at).getTime() : 0
-    const rightTime = right.last_studied_at ? new Date(right.last_studied_at).getTime() : 0
-    return rightTime - leftTime || right.coverage_progress - left.coverage_progress || right.mastery_progress - left.mastery_progress
-  })[0] ?? null
-  focusLesson.value = null
-  focusCognitive.value = undefined
-  if (!focusCourse.value || !focusCourse.value.current_lesson_id) return
+  const requestID = ++focusRequestID
+  const course = focusCourse.value
+  if (!course?.current_lesson_id) {
+    focusLesson.value = null
+    focusCognitive.value = undefined
+    focusLoading.value = false
+    return
+  }
   focusLoading.value = true
   try {
-    focusLesson.value = await getCurrentLesson(focusCourse.value.id)
-    const cognitive = await getLessonCognitiveState(focusCourse.value.id, focusLesson.value.lesson.id)
+    const lesson = await getCurrentLesson(course.id)
+    const cognitive = await getLessonCognitiveState(course.id, lesson.lesson.id)
+    if (requestID !== focusRequestID) return
+    focusLesson.value = lesson
     focusCognitive.value = { current_level: cognitive.state.current_level, status: cognitive.state.status }
   } catch {
+    if (requestID !== focusRequestID) return
     focusLesson.value = null
+    focusCognitive.value = undefined
   } finally {
-    focusLoading.value = false
+    if (requestID === focusRequestID) focusLoading.value = false
   }
 }
 
@@ -171,21 +183,21 @@ onMounted(loadCourses)
 .dashboard-view-switch { margin-right: 8px; }
 .course-list { display: grid; gap: 0; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--studio-card-shadow); overflow: hidden; }
 .course-list__head, .course-list__row { display: grid; grid-template-columns: minmax(0,1.6fr) 84px minmax(0,1.2fr) 88px 148px; align-items: center; gap: 16px; padding: 12px 18px; }
-.course-list__head { font-size: 12px; letter-spacing: .04em; color: var(--text-tertiary); background: var(--bg-subtle); border-bottom: 1px solid var(--border-default); }
+.course-list__head { font-size: var(--font-meta); letter-spacing: .04em; color: var(--text-tertiary); background: var(--bg-subtle); border-bottom: 1px solid var(--border-default); }
 .course-list__row { border-bottom: 1px solid var(--border-default); }
 .course-list__row:last-child { border-bottom: 0; }
 .course-list__row:hover { background: var(--bg-subtle); }
 .course-list__name { display: grid; gap: 3px; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: var(--text-primary); cursor: pointer; }
-.course-list__name b { font-weight: 500; font-size: 15px; }
-.course-list__name span { font-size: 12.5px; color: var(--text-tertiary); }
-.course-list__status { font-size: 12.5px; color: var(--text-secondary); }
+.course-list__name b { font-weight: 500; font-size: var(--font-card-title); }
+.course-list__name span { font-size: var(--font-meta); color: var(--text-tertiary); }
+.course-list__status { font-size: var(--font-meta); color: var(--text-secondary); }
 .course-list__bars { display: grid; gap: 4px; max-width: 340px; }
 .course-list__bars .bar { display: block; height: 4px; border-radius: 999px; background: var(--bg-subtle); overflow: hidden; }
 .course-list__bars .bar b { display: block; height: 100%; border-radius: 999px; }
 .course-list__bars .bar--coverage b { background: var(--color-primary); }
 .course-list__bars .bar--mastery b { background: var(--color-focus, var(--color-primary)); opacity: .55; }
-.course-list__nums { font-size: 11.5px; color: var(--text-tertiary); }
-.course-list__time { font-size: 12.5px; color: var(--text-tertiary); }
+.course-list__nums { font-size: var(--font-caption); color: var(--text-tertiary); }
+.course-list__time { font-size: var(--font-meta); color: var(--text-tertiary); }
 .course-list__actions { display: flex; gap: 4px; justify-content: flex-end; }
 @media (max-width: 900px) {
   .course-list__head { display: none; }

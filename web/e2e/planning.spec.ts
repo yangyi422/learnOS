@@ -29,7 +29,7 @@ async function installPlanning(context: BrowserContext) {
       }
       planning.summary = { planned: planning.items.length, due_today: planning.due_today.length, overdue: planning.overdue.length, previous_plan: planning.previous_plan.length, total: planning.items.length + planning.due_today.length + planning.overdue.length + planning.previous_plan.length }
       const focus = planning.items[0]
-      return reply({ date, context: scene, planning, today: { date, doing: [], due: [], next: [] }, focus: focus ? { kind: 'task', title: focus.title, task_id: focus.id, project_id: focus.project_id, project_title: focus.project_title, status: focus.status } : { kind: 'empty', title: '' }, daily_focus: focus ? { work: { id: 1, date, context: 'work', task_id: focus.id, revision: 1, state: 'ok', title: focus.title, task_status: focus.status, priority: focus.priority, plan_date: focus.plan_date ?? null, due_date: focus.due_date ?? null, completed_at: null, project_id: focus.project_id, project_title: focus.project_title, project_context: 'work', project_status: 'active', state_reason: '', updated_at: stamp, task_updated_at: stamp }, life: null } : { work: null, life: null }, projects: projects.filter(p => scene === 'all' || p.context === scene).map(p => ({ ...p, open_task_count: tasks.filter(t => t.project_id === p.id && t.status !== 'done').length, done_task_count: tasks.filter(t => t.project_id === p.id && t.status === 'done').length })), learning: [], inbox: { count: 0, items: [] }, errors: {} })
+      return reply({ date, context: scene, planning, today: { date, doing: [], due: [], next: [] }, focus: focus ? { kind: 'task', title: focus.title, task_id: focus.id, project_id: focus.project_id, project_title: focus.project_title, status: focus.status } : { kind: 'empty', title: '' }, projects: projects.filter(p => scene === 'all' || p.context === scene).map(p => ({ ...p, open_task_count: tasks.filter(t => t.project_id === p.id && t.status !== 'done').length, done_task_count: tasks.filter(t => t.project_id === p.id && t.status === 'done').length })), learning: [], inbox: { count: 0, items: [] }, errors: {} })
     }
     if (path === '/api/v1/tasks' && req.method() === 'GET') {
       if (state.failCandidates && url.searchParams.has('actionable')) return error()
@@ -61,7 +61,6 @@ async function installPlanning(context: BrowserContext) {
 }
 async function setup(page: import('@playwright/test').Page, context: BrowserContext) {
   await page.clock.install({ time: new Date('2026-10-20T12:00:00') })
-  await page.addInitScript(() => localStorage.setItem('learnos:workspace-context:1', 'work'))
   const mock = await installPlanning(context)
   await page.goto('/')
   await expect(page.locator('.daily-plan > .plan-task .plan-task__title')).toHaveText(['主动计划且到期'])
@@ -70,12 +69,14 @@ async function setup(page: import('@playwright/test').Page, context: BrowserCont
 
 test('已有任务加入、移出、改期、完成并同步原看板', async ({ page, context }) => {
   const mock = await setup(page, context)
-  await expect(page.locator('.plan-summary')).toHaveText('已安排 1 项')
+  await expect(page.locator('.plan-summary')).toHaveText('已安排 1 项（工作 1 项）')
   await expect(page.locator('.plan-reminders summary')).toContainText('3')
   await expect(page.locator('.daily-plan > .plan-task')).toHaveCount(1)
   await page.getByRole('button', { name: '加入今天', exact: true }).click()
   const picker = page.getByRole('dialog', { name: '选择已有任务加入今天' })
-  await expect(picker.locator('.plan-candidate')).not.toContainText(['生活事项'])
+  // 首页计划面板固定为「全部」上下文，工作与生活任务都会出现在候选里并标注所属场景。
+  await expect(picker.locator('.plan-candidate')).toHaveCount(6)
+  await expect(picker.locator('.plan-candidate').filter({ hasText: '生活事项' })).toContainText('个人项目 · 生活')
   await picker.locator('.plan-candidate').filter({ hasText: '准备提案' }).click()
   await expect(picker).toBeHidden()
   await expect(page.locator('.daily-plan > .plan-task')).toHaveCount(2)
@@ -113,7 +114,7 @@ test('读取与写入失败保留状态，可重试且不复制任务', async ({
   await expect(picker.getByRole('alert')).toBeVisible()
   mock.state.failCandidates = false
   await picker.getByRole('button', { name: '重试读取' }).click()
-  await expect(picker.locator('.plan-candidate')).toHaveCount(5)
+  await expect(picker.locator('.plan-candidate')).toHaveCount(6)
   mock.state.failWrite = true
   await picker.locator('.plan-candidate').filter({ hasText: '准备提案' }).click()
   await expect(picker.getByRole('alert')).toContainText('暂时无法保存')
@@ -151,17 +152,17 @@ for (const theme of ['light', 'dark']) {
 }
 
 for (const timezone of ['Asia/Shanghai', 'America/Los_Angeles']) {
-  test(`跨日重读计划且场景保持 ${timezone}`, async ({ browser }) => {
+  test(`跨日重读计划且日期跟随时区 ${timezone}`, async ({ browser }) => {
     const context = await browser.newContext({ timezoneId: timezone })
     const page = await context.newPage()
     await page.clock.install({ time: new Date(timezone === 'Asia/Shanghai' ? '2026-10-20T15:59:40Z' : '2026-10-21T06:59:40Z') })
-    await page.addInitScript(() => localStorage.setItem('learnos:workspace-context:1', 'work'))
+
     await installPlanning(context)
     await page.goto('/')
     await expect(page.locator('.daily-plan > .plan-task')).toHaveCount(1)
     await page.clock.runFor(21_000)
     await expect(page.locator('.daily-plan > .plan-task')).toHaveCount(0)
-    await expect(page.getByRole('radio', { name: '工作', exact: true })).toBeChecked()
+
     await expect(page.locator('.page-header__description')).toContainText('10月21日')
     await context.close()
   })

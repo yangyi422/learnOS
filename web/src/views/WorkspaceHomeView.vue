@@ -3,12 +3,37 @@
     <PageHeader title="今天，按自己的节奏" :description="dateLabel" />
 
     <Teleport to="#home-header-actions" defer>
-      <form class="home-search" role="search" @submit.prevent="openSearchResult(searchResults[0])" @focusout="leaveSearch" @keydown.esc.prevent="searchFocused = false">
+      <form class="home-search" role="search" @submit.prevent="openActiveSearchResult" @focusout="leaveSearch">
         <WorkspaceIcon name="search" />
-        <input v-model="homeSearch" type="search" aria-label="搜索当前工作区" placeholder="搜索工作区" aria-controls="home-search-results" :aria-expanded="searchFocused && !!homeSearch.trim()" autocomplete="off" @focus="searchFocused = true" @input="searchFocused = true">
-        <div v-if="searchFocused && homeSearch.trim()" id="home-search-results" class="home-search__results">
-          <ul v-if="searchResults.length" aria-label="工作区搜索结果">
-            <li v-for="item in searchResults" :key="item.key"><button type="button" @click="openSearchResult(item)"><span>{{ item.title }}</span><small>{{ item.group }}</small></button></li>
+        <input
+          v-model="homeSearch"
+          type="search"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-label="搜索当前工作区"
+          placeholder="搜索工作区"
+          aria-controls="home-search-results"
+          :aria-expanded="searchListOpen"
+          :aria-activedescendant="activeSearchId"
+          autocomplete="off"
+          @focus="searchFocused = true"
+          @input="searchFocused = true"
+          @keydown.down.prevent="moveSearch(1)"
+          @keydown.up.prevent="moveSearch(-1)"
+          @keydown.enter="onSearchEnter"
+          @keydown.esc.prevent="searchFocused = false"
+        >
+        <div v-if="searchListOpen" id="home-search-results" class="home-search__results">
+          <ul v-if="searchResults.length" role="listbox" aria-label="工作区搜索结果">
+            <li
+              v-for="(item, index) in searchResults"
+              :id="`home-search-option-${item.key}`"
+              :key="item.key"
+              role="option"
+              :aria-selected="index === activeSearchIndex"
+              :class="{ 'is-active': index === activeSearchIndex }"
+              @mousedown.prevent="openSearchResult(item)"
+            ><span>{{ item.title }}</span><small>{{ item.group }}</small></li>
           </ul>
           <p v-else role="status">当前工作区没有匹配内容</p>
         </div>
@@ -37,7 +62,7 @@
       <EmptyState title="工作区暂时无法加载" :description="loadError" action-label="重试" @action="load" />
     </div>
 
-    <div v-else-if="home" class="workspace-home__grid" :aria-busy="loading">
+    <div v-else-if="home" class="workspace-home__grid" :aria-busy="refreshing">
       <div class="home-left-lane">
         <section class="home-section today-section today-section--primary glass-tier" aria-labelledby="today-title">
           <DailyPlanPanel :planning="home.planning" :date="currentDate" context="all" :loading="loading" :error="home.errors.planning" @open="openTask" @refresh="load" />
@@ -228,7 +253,11 @@ const showMobileCapture = !isDesktopShell()
 const mobileCapture = ref<InstanceType<typeof MobileHomeCapture> | null>(null)
 const currentDate = ref(localDate())
 const home = ref<WorkspaceHome | null>(null)
+// `loading` 只表示「还没有任何数据可显示」；后台重查走 `refreshing`。
+// 否则 window focus / visibilitychange / task-changes 触发的重查会让 DailyPlanPanel
+// 把全部任务操作置为禁用，perform() 还会静默丢弃用户在这期间发起的写入。
 const loading = ref(true)
+const refreshing = ref(false)
 const slowLoad = ref(false)
 let slowTimer: ReturnType<typeof setTimeout> | undefined
 const HOME_LOAD_TIMEOUT_MS = 20_000
@@ -239,7 +268,8 @@ const inlineCaptureContent = ref('')
 const inlineCaptureSaving = ref(false)
 const inlineCaptureError = ref('')
 const inlineCaptureKey = ref('')
-const homeSearch = ref(''), searchFocused = ref(false)
+const homeSearch = ref(''), searchFocused = ref(false), activeSearchIndex = ref(-1)
+const searchListOpen = computed(() => searchFocused.value && !!homeSearch.value.trim())
 interface HomeSearchResult { key: string; title: string; group: string; open: () => void }
 const recent = ref<WorkspaceRecent | null>(null)
 const recentLoading = ref(true), recentError = ref('')
@@ -295,7 +325,29 @@ const searchResults = computed<HomeSearchResult[]>(() => {
   for (const item of recentItems.value) entries.push({ key: item.key, title: item.title, group: '最近记录', open: () => { void router.push(item.to) } })
   return entries.filter(item => item.title.toLocaleLowerCase().includes(query)).slice(0, 8)
 })
-function openSearchResult(item?: HomeSearchResult) { if (item) { searchFocused.value = false; item.open() } }
+const activeSearchId = computed(() => {
+  const item = searchResults.value[activeSearchIndex.value]
+  return item ? `home-search-option-${item.key}` : undefined
+})
+watch([homeSearch, searchResults], () => { activeSearchIndex.value = -1 })
+function openSearchResult(item?: HomeSearchResult) { if (item) { searchFocused.value = false; activeSearchIndex.value = -1; item.open() } }
+function moveSearch(delta: number) {
+  const total = searchResults.value.length
+  if (!total) return
+  searchFocused.value = true
+  const current = activeSearchIndex.value
+  // 还没有高亮项时：↓ 落到第一项，↑ 落到最后一项。
+  activeSearchIndex.value = current < 0
+    ? (delta > 0 ? 0 : total - 1)
+    : (current + delta + total) % total
+}
+function openActiveSearchResult() { openSearchResult(searchResults.value[activeSearchIndex.value] ?? searchResults.value[0]) }
+function onSearchEnter(event: KeyboardEvent) {
+  // 输入法组字期间的 Enter 属于输入法，不属于搜索。
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  openActiveSearchResult()
+}
 function leaveSearch(event: FocusEvent) {
   if (!(event.relatedTarget instanceof Node) || !(event.currentTarget as HTMLElement).contains(event.relatedTarget)) searchFocused.value = false
 }
@@ -325,7 +377,8 @@ watch(currentDate, () => {
 async function load() {
   homeRequest?.abort()
   const controller = homeRequest = new AbortController()
-  loading.value = true
+  loading.value = !home.value
+  refreshing.value = true
   loadError.value = ''
   slowLoad.value = false
   clearTimeout(slowTimer)
@@ -348,7 +401,7 @@ async function load() {
     clearTimeout(timeoutId)
     clearTimeout(slowTimer)
     slowLoad.value = false
-    if (!disposed && controller === homeRequest) loading.value = false
+    if (!disposed && controller === homeRequest) { loading.value = false; refreshing.value = false }
     if (import.meta.env.DEV) console.info(`[home] load ${Math.round(performance.now() - startedAt)}ms${timedOut ? ' (timeout)' : ''}`)
   }
 }
@@ -704,9 +757,9 @@ onBeforeUnmount(() => {
 .home-search:focus-within { outline: 2px solid var(--home-link); outline-offset: 2px; }
 .home-search__results { position: absolute; top: 42px; right: 0; width: 360px; max-width: calc(100vw - 32px); max-height: 420px; overflow-y: auto; padding: 8px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: var(--shadow-popover); color: var(--home-ink); }
 .home-search__results ul { list-style: none; padding: 0; margin: 0; }
-.home-search__results button { display: flex; gap: 12px; justify-content: space-between; align-items: start; width: 100%; min-height: 44px; padding: 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; color: var(--home-ink); font: inherit; font-size: 14px; cursor: pointer; }
-.home-search__results button:hover, .home-search__results button:focus-visible { background: var(--home-tint); }
-.home-search__results button > span { min-width: 0; overflow-wrap: anywhere; }
+.home-search__results li { display: flex; gap: 12px; justify-content: space-between; align-items: start; width: 100%; min-height: 44px; padding: 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; color: var(--home-ink); font-size: 14px; cursor: pointer; }
+.home-search__results li:hover, .home-search__results li.is-active { background: var(--home-tint); }
+.home-search__results li > span { min-width: 0; overflow-wrap: anywhere; }
 .home-search__results small { flex: none; font-size: 11px; color: var(--home-muted); }
 .home-search__results p { margin: 8px; font-size: 13px; }
 
@@ -718,7 +771,9 @@ onBeforeUnmount(() => {
   .capture-section { order: 2; }
   .projects-section { order: 3; }
   .learning-section { order: 4; }
-  .recent-section { order: 5; }
+  /* 缺 order 的 flex 项按 0 排序，会排到「今日计划」之前；必须显式给出。 */
+  .calendar-reminder-section { order: 5; }
+  .recent-section { order: 6; }
 }
 @media (max-width: 700px) {
   .workspace-home--mobile-capture { padding-block-end: calc(60px + env(safe-area-inset-bottom, 0px)); }

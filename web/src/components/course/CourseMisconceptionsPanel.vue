@@ -1,12 +1,12 @@
 <template>
   <section class="course-misconceptions-panel">
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
-    <div v-loading="loading" class="misconception-network">
+    <div v-loading="showLoading" class="misconception-network">
       <el-card shadow="never">
         <template #header>
           <div class="card-header-row">
             <span>底层思维模式</span>
-            <el-button text size="small" :loading="loading" @click="loadNetwork">刷新</el-button>
+            <el-button text size="small" :loading="loading" @click="reload">刷新</el-button>
           </div>
         </template>
         <el-empty v-if="network && network.patterns.length === 0" description="尚无经过重复证据或用户确认的稳定模式。一次 AI 评价只会记录为推测。">
@@ -30,7 +30,7 @@
           <div class="card-header-row">
             <strong>{{ item.lesson_title }}</strong>
             <div>
-              <el-tag :type="reviewTagType(item.review_status)">{{ reviewText(item.review_status, item.occurrence_count) }}</el-tag>
+              <el-tag :type="misconceptionReviewTagType(item.review_status)">{{ misconceptionReviewText(item.review_status, item.occurrence_count) }}</el-tag>
               <el-tag v-if="item.stable_pattern_evidence" type="warning" effect="plain">重复证据</el-tag>
               <el-tag v-if="item.status === 'resolved'" type="success">已修正</el-tag>
             </div>
@@ -42,78 +42,94 @@
           <p v-if="!item.stable_pattern_evidence" class="muted-text">当前证据不足以认定为稳定的底层思维模式。</p>
           <div class="event-list">
             <div v-for="event in item.events" :key="event.id" class="misconception-event">
-              <span>{{ eventText(event.event_type) }} · {{ formatTime(event.created_at) }}：{{ event.notes }}</span>
+              <span>{{ misconceptionEventText(event.event_type) }} · {{ formatTime(event.created_at) }}：{{ event.notes }}</span>
               <blockquote v-if="event.user_answer">依据回答：{{ event.user_answer }}</blockquote>
             </div>
           </div>
           <div v-if="item.review_status === 'ai_inferred'" class="exploration-actions">
             <el-button size="small" type="primary" plain @click="review(item.id, 'confirm')">确认推测</el-button>
-            <el-button size="small" @click="correct(item.id)">纠正推测</el-button>
+            <el-button size="small" @click="openCorrection(item.id)">纠正推测</el-button>
             <el-button size="small" text @click="review(item.id, 'ignore')">忽略</el-button>
           </div>
           <el-button v-if="item.status === 'active'" size="small" plain @click="router.push(`/courses/${courseId}/learn`)" title="回到当前课程节点进行针对性重新测试">去验证修正</el-button>
         </div>
       </el-card>
     </div>
+
+    <el-dialog v-model="correctionOpen" title="纠正推测" width="min(92vw, 480px)" :close-on-click-modal="false" @closed="resetCorrection">
+      <p class="muted-text">写下你认为更准确的理解或需要纠正之处。提交后这条推测会标记为「用户已纠正」，取消不会产生任何改动。</p>
+      <el-input v-model="correctionNote" type="textarea" :rows="5" maxlength="1000" show-word-limit :disabled="correctionSubmitting" placeholder="例如：结论只在小样本下成立，边界在于……" />
+      <template #footer>
+        <el-button :disabled="correctionSubmitting" @click="correctionOpen = false">取消</el-button>
+        <el-button type="primary" :loading="correctionSubmitting" :disabled="correctionSubmitting || !correctionNote.trim()" @click="submitCorrection">提交纠正</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMisconceptionNetwork, reviewMisconception } from '@/api/misconceptions'
-import type { MisconceptionNetwork } from '@/types/misconception'
+import { useAsyncResource } from '@/composables/useAsyncResource'
+import { misconceptionEventText, misconceptionReviewTagType, misconceptionReviewText } from '@/utils/knowledgeNodeType'
 
 const props = defineProps<{ courseId: number }>()
 const router = useRouter()
-const network = ref<MisconceptionNetwork | null>(null)
-const loading = ref(false)
-const error = ref('')
+const { data: network, loading, loaded, error: loadError, reload } = useAsyncResource((signal) => getMisconceptionNetwork(props.courseId, signal))
+const actionError = ref('')
+const error = computed(() => actionError.value || loadError.value)
+const showLoading = computed(() => loading.value || (!loaded.value && !loadError.value))
 
-async function loadNetwork() {
-  loading.value = true
-  error.value = ''
-  try {
-    network.value = await getMisconceptionNetwork(props.courseId)
-  } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : '误区记录读取失败'
-  } finally {
-    loading.value = false
-  }
-}
+const correctionOpen = ref(false)
+const correctionTargetID = ref(0)
+const correctionNote = ref('')
+const correctionSubmitting = ref(false)
 
-function eventText(type: string): string {
-  return { observed: 'AI 推测', resolved: '挑战验证已修正', reopened: '再次出现', user_confirmed: '用户确认', user_corrected: '用户纠正', ignored: '用户忽略' }[type] ?? type
-}
-
-function reviewText(status: string, occurrences: number): string {
-  if (status === 'user_confirmed') return '用户确认'
-  if (status === 'user_corrected') return '用户已纠正'
-  if (status === 'ignored') return '已忽略'
-  return occurrences >= 2 ? 'AI 推测 · 重复出现' : 'AI 推测'
-}
-
-function reviewTagType(status: string): 'success' | 'warning' | 'info' {
-  return status === 'user_confirmed' ? 'success' : status === 'ai_inferred' ? 'warning' : 'info'
-}
-
-async function review(id: number, action: 'confirm' | 'correct' | 'ignore', note = '') {
+async function review(id: number, action: 'confirm' | 'correct' | 'ignore', note = ''): Promise<boolean> {
+  actionError.value = ''
   try {
     await reviewMisconception(props.courseId, id, action, note)
-    await loadNetwork()
+    await reload()
+    return true
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : '误区审阅失败'
+    actionError.value = reason instanceof Error ? reason.message : '误区审阅失败'
+    return false
   }
 }
 
-function correct(id: number) {
-  const note = window.prompt('请写下你认为更准确的理解或需要纠正之处')?.trim()
-  if (note) void review(id, 'correct', note)
+function openCorrection(id: number) {
+  correctionTargetID.value = id
+  correctionNote.value = ''
+  correctionOpen.value = true
+}
+
+function resetCorrection() {
+  correctionTargetID.value = 0
+  correctionNote.value = ''
+}
+
+async function submitCorrection() {
+  const id = correctionTargetID.value
+  const note = correctionNote.value.trim()
+  if (!id || !note || correctionSubmitting.value) return
+  correctionSubmitting.value = true
+  try {
+    if (await review(id, 'correct', note)) correctionOpen.value = false
+  } finally {
+    correctionSubmitting.value = false
+  }
 }
 
 function formatTime(value: string): string {
   return new Date(value).toLocaleString('zh-CN')
 }
 
-onMounted(loadNetwork)
+onMounted(() => {
+  void reload()
+})
 </script>
+
+<style scoped>
+.misconception-network { min-height: 320px; }
+</style>

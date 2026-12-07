@@ -19,9 +19,13 @@ it('prefers custom title and orders cover candidates with CDN fallback', () => {
 })
 
 it('sends PUT review payload with nullable rating and notes', async () => {
+  // http.ts 现在按文本读取响应体再解析 JSON，mock 需要同时提供 text()。
+  const body = { data: { app_id: 620, rating: 9, notes: '神作' } }
   const fetch = vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ data: { app_id: 620, rating: 9, notes: '神作' } }),
+    status: 200,
+    text: async () => JSON.stringify(body),
+    json: async () => body,
   })
   vi.stubGlobal('fetch', fetch)
   const controller = new AbortController()

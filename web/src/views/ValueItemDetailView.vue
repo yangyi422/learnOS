@@ -8,7 +8,7 @@
         <div class="detail-overview">
           <el-card shadow="never" class="detail-panel">
             <div class="detail-identity"><span class="detail-icon" aria-hidden="true">{{ item.icon }}</span><div><h2>{{ item.name }}</h2><p>{{ item.category }} <span class="value-rank">{{ valueGrade(item.purchase_price_minor) }}</span></p></div></div>
-            <dl class="detail-facts"><dt>当前状态</dt><dd>{{ statusLabel(item.status) }}</dd><dt>购买价格</dt><dd>¥ {{ financeMoney(item.purchase_price_minor) }} <small>· CNY</small></dd><dt>购买日期</dt><dd>{{ item.purchase_date }}</dd><dt>已使用天数</dt><dd>{{ item.used_days.toLocaleString('zh-CN') }} 天 <small>· 有效使用</small></dd><dt>分类</dt><dd>{{ item.category }}</dd><dt>备注</dt><dd class="detail-note">{{ item.note || '暂无备注' }}</dd></dl>
+            <dl class="detail-facts"><dt>当前状态</dt><dd>{{ valueStatusLabel(item.status) }}</dd><dt>购买价格</dt><dd>¥ {{ financeMoney(item.purchase_price_minor) }} <small>· CNY</small></dd><dt>购买日期</dt><dd>{{ item.purchase_date }}</dd><dt>已使用天数</dt><dd>{{ item.used_days.toLocaleString('zh-CN') }} 天 <small>· 有效使用</small></dd><dt>分类</dt><dd>{{ item.category }}</dd><dt>备注</dt><dd class="detail-note">{{ item.note || '暂无备注' }}</dd></dl>
           </el-card>
           <el-card shadow="never" class="detail-panel detail-cost-panel">
             <SectionHeader title="成本分析" :description="`截至 ${today} · 购买价 ÷ 有效使用天数`" />
@@ -50,18 +50,17 @@ import { ElMessage } from 'element-plus'
 import PageShell from '@/components/PageShell.vue'
 import SectionHeader from '@/components/SectionHeader.vue'
 import ValueItemEditor from '@/components/ValueItemEditor.vue'
-import { localAssetDate } from '@/api/assets'
+import { localCalendarDate } from '@/utils/projectTasks'
 import { financeMoney } from '@/api/finance'
 import { deleteValueItem, getValueItem, transitionValueItem, type ValueItem, type ValueLifecycleType } from '@/api/valueItems'
-import { valueGrade } from '@/utils/valueItemsPresentation'
+import { valueGrade, valueStatusLabel } from '@/utils/valueItemsPresentation'
 import { valueTrend } from '@/utils/valueItemsTrend'
-const route = useRoute(), router = useRouter(), item = ref<ValueItem>(), today = ref(localAssetDate())
+const route = useRoute(), router = useRouter(), item = ref<ValueItem>(), today = ref(localCalendarDate())
 const loading = ref(false), error = ref(''), editorOpen = ref(false), busy = ref(false), confirmOpen = ref(false)
 type Operation = 'pause' | 'resume' | 'sold' | 'retired' | 'delete'
 const operation = ref<Operation>('pause'), operationNote = ref(''), operationError = ref('')
 const labels = { purchase: '购入物品', maintenance: '维修保养', accessory: '添置配件', pause: '暂停追踪', resume: '恢复追踪', sold: '标记出售', retired: '标记报废', delete: '删除物品' }
 const eventLabel = (type: ValueLifecycleType) => labels[type] ?? type
-const statusLabel = (status: ValueItem['status']) => ({ active: '在用', paused: '暂停', sold: '已售出', retired: '已报废' })[status]
 const operationLabel = computed(() => labels[operation.value])
 const operationCopy = computed(() => operation.value === 'delete' ? `确认删除「${item.value?.name}」及其生命周期记录？删除后无法恢复，已有账单不受影响。` : operation.value === 'pause' ? '从今天暂停追踪，使用天数将冻结，并从当前总日均成本中排除。' : operation.value === 'resume' ? '从今天恢复追踪，过去的暂停时间不会补计，并重新参与当前统计。' : '追踪将结束，保留物品及生命周期历史，不再参与当前统计。此状态不能恢复为在用。')
 const trend = computed(() => item.value ? valueTrend(item.value.purchase_price_minor, item.value.used_days, Math.max(item.value.expected_days ?? 0, item.value.projections.at(-1)?.used_days ?? item.value.used_days+1095)) : [])
@@ -81,21 +80,21 @@ async function load() {
     const id = Number(route.params.id)
     if (!Number.isSafeInteger(id) || id < 1) throw new Error('物品不存在。')
     const next = await getValueItem(id)
-    if (request === sequence) { item.value = next; today.value = localAssetDate() }
+    if (request === sequence) { item.value = next; today.value = localCalendarDate() }
   } catch (e) { if (request === sequence) { error.value = message(e); item.value = undefined } } finally { if (request === sequence) loading.value = false }
 }
-function saved(next: ValueItem) { item.value = next; today.value = localAssetDate() }
+function saved(next: ValueItem) { item.value = next; today.value = localCalendarDate() }
 function ask(next: Operation) { operation.value = next; operationNote.value = ''; operationError.value = ''; confirmOpen.value = true }
 async function commit() {
   if (!item.value || busy.value) return
   busy.value = true; operationError.value = ''
   try {
     if (operation.value === 'delete') { await deleteValueItem(item.value); confirmOpen.value = false; await router.push('/life/finance?tab=value-items') }
-    else { item.value = await transitionValueItem(item.value, operation.value, operationNote.value); confirmOpen.value = false; today.value = localAssetDate() }
+    else { item.value = await transitionValueItem(item.value, operation.value, operationNote.value); confirmOpen.value = false; today.value = localCalendarDate() }
     ElMessage.success(operation.value === 'delete' ? '物品已删除' : '生命周期已更新')
   } catch (e) { operationError.value = message(e) } finally { busy.value = false }
 }
-function checkDate() { if (today.value !== localAssetDate() && !busy.value && !editorOpen.value && !confirmOpen.value) void load() }
+function checkDate() { if (today.value !== localCalendarDate() && !busy.value && !editorOpen.value && !confirmOpen.value) void load() }
 watch(() => route.params.id, () => { item.value = undefined; confirmOpen.value = false; editorOpen.value = false; void load() })
 onMounted(() => { void load(); timer = setInterval(checkDate, 30000); window.addEventListener('focus', checkDate) })
 onBeforeUnmount(() => { ++sequence; clearInterval(timer); window.removeEventListener('focus', checkDate) })
@@ -150,6 +149,6 @@ td, th { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
 .detail-events small { display: block; margin-top: 6px; line-height: 1.6; }
 .operation-copy { line-height: 1.8; overflow-wrap: anywhere; }
 :global(.value-lifecycle-dialog.el-dialog) { max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px); overflow-y: auto; }
-@media (max-width: 800px) { .detail-overview { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 820px) { .detail-overview { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 500px) { .detail-panel :deep(.el-card__body) { padding: 20px 16px; } .detail-content { gap: 16px; } .detail-current strong { font-size: 34px; } .detail-projections { gap: 8px; } .detail-projections dd { font-size: 16px; } .detail-projections dd small { display: block; } .detail-events li { grid-template-columns: 82px minmax(0,1fr); gap: 12px; } .detail-trend svg { min-height: 160px; } }
 </style>

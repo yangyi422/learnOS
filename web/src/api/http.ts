@@ -51,7 +51,17 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new APIRequestError({ code: legacyCode, message: readableLegacyError(legacyCode, response.status), retryable: response.status >= 500 }, response.status)
   }
 
-  return response.json() as Promise<T>
+  // 204 / 空响应体是合法成功（例如 logout、设置用户状态），不能无条件 JSON.parse。
+  // 非 JSON 的 2xx 响应（例如反向代理返回的 HTML 错误页）必须翻译成 APIRequestError，
+  // 否则调用方会拿到原始 SyntaxError，界面无法显示中文错误。
+  if (response.status === 204) return undefined as T
+  const text = await response.text()
+  if (!text) return undefined as T
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new APIRequestError({ code: 'INVALID_RESPONSE', message: '服务返回了无法解析的内容，请刷新后重试。', retryable: true }, response.status)
+  }
 }
 
 function readableLegacyError(code: string, status: number): string {

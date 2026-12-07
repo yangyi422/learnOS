@@ -26,13 +26,13 @@
           <dl class="task-drawer__metadata">
             <div><dt>项目</dt><dd>{{ projects.find(project => project.id === task?.project_id)?.title || '项目' }}</dd></div>
             <div><dt>状态</dt><dd>{{ statusLabel(task.status) }}</dd></div>
-            <div><dt>优先级</dt><dd>{{ priorityLabel(task.priority) }}</dd></div>
+            <div><dt>优先级</dt><dd>{{ taskPriorityLabel(task.priority) }}</dd></div>
             <div><dt>计划执行日期</dt><dd>{{ task.plan_date || '未安排' }}</dd></div>
             <div><dt>截止日期</dt><dd>{{ task.due_date || '无截止日期' }}</dd></div>
           </dl>
           <p v-if="task.description" class="task-drawer__read-description">{{ task.description }}</p>
           <p v-else class="task-drawer__empty-description">暂无任务说明</p>
-          <el-alert v-if="saveError" :title="saveError" type="error" :closable="false" show-icon />
+          <el-alert v-if="saveError" :title="saveError" type="error" :closable="false" show-icon><el-button text :loading="reloading" @click="reloadLatest">重新载入最新版本</el-button></el-alert>
         </article>
       <el-form v-if="editing || !task" class="task-drawer__form" label-position="top" :disabled="busy" @submit.prevent="submit">
         <div class="task-drawer__title-field">
@@ -56,9 +56,9 @@
           </el-form-item>
           <el-form-item label="优先级">
             <el-select v-model="form.priority" popper-class="task-select-popper">
-              <el-option label="高" value="high" />
-              <el-option label="普通" value="normal" />
-              <el-option label="低" value="low" />
+              <el-option label="P1" value="high" />
+              <el-option label="P2" value="normal" />
+              <el-option label="P3" value="low" />
             </el-select>
           </el-form-item>
           <el-form-item label="计划执行日期" class="task-drawer__attribute--wide">
@@ -77,7 +77,7 @@
           <el-input v-model="form.description" type="textarea" :rows="6" maxlength="10000" show-word-limit placeholder="记录完成这项任务所需的上下文" @input="resizeDescription" />
         </el-form-item>
 
-        <el-alert v-if="saveError" :title="saveError" type="error" :closable="false" show-icon />
+        <el-alert v-if="saveError" :title="saveError" type="error" :closable="false" show-icon><el-button text :loading="reloading" @click="reloadLatest">重新载入最新版本</el-button></el-alert>
       </el-form>
       <details v-if="task" class="task-drawer__activity">
         <summary>记录</summary>
@@ -104,10 +104,11 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import type { Project, ProjectTask, TaskInput, TaskPriority, TaskStatus } from '@/api/projects'
-import { localCalendarDate, taskDueDate } from '@/utils/projectTasks'
+import { getTask } from '@/api/projects'
+import { localCalendarDate, taskDueDate, taskPriorityLabel } from '@/utils/projectTasks'
 
 const props = defineProps<{
   modelValue: boolean
@@ -124,21 +125,30 @@ const emit = defineEmits<{
   (e: 'delete', task: ProjectTask): void
   (e: 'archive', task: ProjectTask): void
   (e: 'status', task: ProjectTask, status: TaskStatus): void
+  (e: 'replace', task: ProjectTask): void
 }>()
 const width = ref(window.innerWidth)
 const editing = ref(false)
+const reloading = ref(false)
+const keepEditing = ref(false)
 const readingTitle = ref<HTMLElement | null>(null)
 const titleInput = ref<{ focus: () => void } | null>(null)
 const workspace = ref<HTMLElement | null>(null)
 let returnFocus: HTMLElement | null = null
-const drawerSize = computed(() => width.value <= 760 ? '100%' : '520px')
-const form = reactive<{ title: string; project_id: number | null; status: TaskStatus; priority: TaskPriority; due_date: string; plan_date: string | null; description: string }>({
+const drawerSize = computed(() => width.value <= 820 ? '100%' : '520px')
+type TaskFormState = { title: string; project_id: number | null; status: TaskStatus; priority: TaskPriority; due_date: string; plan_date: string | null; description: string }
+const form = reactive<TaskFormState>({
   title: '', project_id: null, status: 'inbox', priority: 'normal', due_date: '', plan_date: null, description: '',
 })
 const availableProjects = computed(() => props.projects.filter(project => project.status !== 'archived' || project.id === props.task?.project_id))
-const initialSnapshot = ref('')
-function snapshot() { return JSON.stringify([form.title, form.project_id, form.status, form.priority, form.due_date, form.plan_date, form.description]) }
-const dirty = computed(() => props.modelValue && (editing.value || !props.task) && initialSnapshot.value !== snapshot())
+// 逐字段比较，避免每次重算都序列化最长 10000 字的说明。
+const initial = ref<TaskFormState>({ ...form })
+function captureInitial() { initial.value = { ...form } }
+const dirty = computed(() => {
+  if (!props.modelValue || !(editing.value || !props.task)) return false
+  const base = initial.value
+  return form.title !== base.title || form.project_id !== base.project_id || form.status !== base.status || form.priority !== base.priority || form.due_date !== base.due_date || form.plan_date !== base.plan_date || form.description !== base.description
+})
 watch(() => props.modelValue, (open, wasOpen) => {
   if (open && !wasOpen && document.activeElement instanceof HTMLElement) returnFocus = document.activeElement
 }, { flush: 'sync' })
@@ -153,11 +163,12 @@ function resetForm() {
   form.due_date = props.task ? (taskDueDate(props.task.due_date) ?? '') : fallbackDate
   form.plan_date = props.task ? taskDueDate(props.task.plan_date ?? null) : fallbackDate
   form.description = props.task?.description ?? ''
-  initialSnapshot.value = snapshot()
+  captureInitial()
   resizeDescription()
 }
 watch(() => [props.modelValue, props.task], () => {
   if (!props.modelValue) return
+  if (keepEditing.value) { keepEditing.value = false; resetForm(); return }
   editing.value = !props.task
   resetForm()
   void nextTick(focusTitle)
@@ -189,7 +200,29 @@ async function cancelEditing() {
 }
 defineExpose({ canReplace })
 function statusLabel(status: TaskStatus) { return { inbox: '待整理', next: '下一步', doing: '进行中', done: '已完成' }[status] }
-function priorityLabel(priority: TaskPriority) { return { high: '高', normal: '普通', low: '低' }[priority] || '普通' }
+// 冲突后重新载入服务端最新版本：覆盖表单并更新 expected_updated_at 基准。
+async function reloadLatest() {
+  if (!props.task || props.busy || reloading.value) return
+  const id = props.task.id
+  reloading.value = true
+  try {
+    const latest = await getTask(id)
+    keepEditing.value = true
+    emit('replace', latest)
+    form.title = latest.title
+    form.project_id = latest.project_id
+    form.status = latest.status
+    form.priority = latest.priority || 'normal'
+    form.due_date = taskDueDate(latest.due_date) ?? ''
+    form.plan_date = taskDueDate(latest.plan_date ?? null)
+    form.description = latest.description ?? ''
+    captureInitial()
+    resizeDescription()
+  } catch (reason) {
+    ElMessage.error(reason instanceof Error ? reason.message : '读取最新任务失败，请稍后重试。')
+  } finally { reloading.value = false }
+}
+
 function resizeDescription() {
   requestAnimationFrame(() => {
     const textarea = workspace.value?.querySelector<HTMLTextAreaElement>('.task-drawer__description textarea')
@@ -226,12 +259,12 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 </script>
 
 <style>
-.task-drawer.el-drawer.rtl { top: 12px; right: 12px; height: calc(100dvh - 24px); border: 1px solid var(--drawer-edge); border-radius: 12px; background: var(--drawer-bg); color: var(--text-primary); box-shadow: var(--drawer-shadow); overflow: hidden; transition: transform 170ms ease-out; }
+.task-drawer.el-drawer.rtl { top: 12px; right: 12px; height: calc(100dvh - 24px); border: 1px solid var(--drawer-edge); border-radius: 12px; background: var(--drawer-bg); color: var(--text-primary); box-shadow: var(--drawer-shadow); overflow: hidden; transition: transform var(--motion-base) var(--motion-ease-standard); }
 .task-drawer .el-drawer__body { display: flex; min-height: 0; padding: 0; overflow: hidden; }
 .task-drawer__workspace { display: flex; width: 100%; min-height: 0; flex-direction: column; }
 .task-drawer__header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 22px 14px; border-bottom: 1px solid var(--border-subtle); }
 .task-drawer__header h2 { margin: 0; color: var(--text-primary); font-size: var(--font-section-title); font-weight: 600; line-height: 1.4; }
-.task-drawer__close { display: grid; width: 32px; height: 32px; flex: none; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
+.task-drawer__close { display: grid; width: 32px; height: 32px; flex: none; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__close:hover { border-color: var(--border-default); background: var(--drawer-control); color: var(--text-primary); }
 .task-drawer__close svg { width: 16px; height: 16px; }
 .task-drawer__content { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 24px 26px 30px; scrollbar-color: var(--border-default) transparent; }
@@ -245,7 +278,7 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 .task-drawer__empty-description { color: var(--text-tertiary); font-size: 13px; }
 .task-drawer__field-label { display: block; margin-bottom: 4px; color: var(--text-tertiary); font-size: 12px; }
 .task-drawer__title-field { margin-bottom: 24px; }
-.task-drawer__title-field .el-input__wrapper { margin: 0 -7px; padding: 7px 7px 10px; border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: transparent; box-shadow: none !important; transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
+.task-drawer__title-field .el-input__wrapper { margin: 0 -7px; padding: 7px 7px 10px; border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: transparent; box-shadow: none !important; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__title-field .el-input__wrapper:hover { border-color: var(--drawer-control-border-hover); background: var(--drawer-attribute-bg); }
 .task-drawer__title-field .el-input__wrapper:focus-within { border-color: var(--color-primary); box-shadow: 0 1px 0 var(--color-primary) !important; }
 .task-drawer__title-field .el-input__inner { height: auto; color: var(--text-primary); font-size: 23px; font-weight: 650; line-height: 1.45; }
@@ -255,25 +288,25 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 .task-drawer__attributes .el-form-item__label, .task-drawer__description .el-form-item__label { margin-bottom: 6px; color: var(--text-tertiary); font-size: 12px; font-weight: 500; line-height: 1.4; }
 .task-drawer__attribute--wide { grid-column: 1 / -1; }
 .task-drawer__attributes .el-select, .task-drawer__attributes .el-date-editor, .task-drawer__attributes .el-config-provider { width: 100%; }
-.task-drawer__attributes .el-select__wrapper, .task-drawer__attributes .el-input__wrapper { min-height: 37px; border-radius: var(--radius-control); background: var(--drawer-control); box-shadow: 0 1px 0 var(--drawer-control-border); transition: box-shadow 140ms ease, background-color 140ms ease; }
+.task-drawer__attributes .el-select__wrapper, .task-drawer__attributes .el-input__wrapper { min-height: 37px; border-radius: var(--radius-control); background: var(--drawer-control); box-shadow: 0 1px 0 var(--drawer-control-border); transition: box-shadow var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__attributes .el-select__wrapper:hover, .task-drawer__attributes .el-input__wrapper:hover { box-shadow: 0 1px 0 var(--drawer-control-border-hover); }
 .task-drawer__attributes .el-select__selected-item, .task-drawer__attributes .el-input__inner { color: var(--text-primary); font-size: 13px; }
 .task-drawer__description { margin: 22px 0 0; }
-.task-drawer__description .el-textarea__inner { min-height: 154px; max-height: 326px; padding: 13px 14px 27px; overflow-y: hidden; border: 0; border-bottom: 1px solid var(--drawer-control-border); border-radius: var(--radius-control); background: var(--drawer-control); box-shadow: none; color: var(--text-primary); font-size: 14px; line-height: 1.65; resize: none; transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
+.task-drawer__description .el-textarea__inner { min-height: 154px; max-height: 326px; padding: 13px 14px 27px; overflow-y: hidden; border: 0; border-bottom: 1px solid var(--drawer-control-border); border-radius: var(--radius-control); background: var(--drawer-control); box-shadow: none; color: var(--text-primary); font-size: 14px; line-height: 1.65; resize: none; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__description .el-textarea__inner:hover { border-color: var(--drawer-control-border-hover); }
 .task-drawer__description .el-textarea__inner:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--focus-ring); }
-.task-drawer__description .el-input__count { right: 11px; bottom: 7px; background: var(--drawer-control); color: var(--text-tertiary); opacity: 0; transition: opacity 140ms ease; }
+.task-drawer__description .el-input__count { right: 11px; bottom: 7px; background: var(--drawer-control); color: var(--text-tertiary); opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__description:focus-within .el-input__count, .task-drawer__description.is-near-limit .el-input__count { opacity: 1; }
 .task-drawer__activity { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--border-subtle); color: var(--text-tertiary); font-size: 12px; }
-.task-drawer__activity summary { color: var(--text-secondary); cursor: pointer; transition: color 140ms ease; }
+.task-drawer__activity summary { color: var(--text-secondary); cursor: pointer; transition: color var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__activity summary:hover { color: var(--text-primary); }
 .task-drawer__activity div { padding: 11px 0 0 18px; }
 .task-drawer__activity p { margin: 0 0 6px; }
 .task-drawer__actions { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--border-subtle); background: var(--drawer-bg); box-shadow: var(--drawer-footer-shadow); }
 .task-drawer__actions-main { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-left: auto; }
-.task-drawer__actions .el-button { min-height: 36px; margin-left: 0; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
+.task-drawer__actions .el-button { min-height: 36px; margin-left: 0; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer-overlay.el-overlay { background: var(--task-overlay); }
-.task-drawer-overlay.el-drawer-fade-enter-active, .task-drawer-overlay.el-drawer-fade-leave-active { transition: background-color 170ms ease-out, opacity 170ms ease-out; }
+.task-drawer-overlay.el-drawer-fade-enter-active, .task-drawer-overlay.el-drawer-fade-leave-active { transition: background-color var(--motion-base) var(--motion-ease-standard), opacity var(--motion-base) var(--motion-ease-standard); }
 .task-select-popper.el-popper, .task-date-popper.el-popper { border-color: var(--drawer-control-border); background: var(--bg-raised); color: var(--text-primary); box-shadow: var(--shadow-popover); }
 .task-select-popper .el-select-dropdown__item { color: var(--text-secondary); }
 .task-select-popper .el-select-dropdown__item.hover, .task-select-popper .el-select-dropdown__item:hover { background: var(--bg-subtle); color: var(--text-primary); }
@@ -283,10 +316,14 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 .el-message-box { border-color: var(--border-default); background: var(--bg-raised); color: var(--text-primary); }
 .el-message-box__title { color: var(--text-primary); }
 .el-message-box__message { color: var(--text-secondary); }
-@media (max-width: 760px) {
+@media (max-width: 820px) {
   .task-drawer.el-drawer.rtl { top: 0; right: 0; height: 100dvh; border: 0; border-radius: 0; }
   .task-drawer__header { padding: 14px 18px; }
   .task-drawer__content { padding: 20px 18px 28px; }
   .task-drawer__actions { flex-wrap: wrap; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-drawer.el-drawer.rtl { transition: none; }
+  .task-drawer-overlay.el-drawer-fade-enter-active, .task-drawer-overlay.el-drawer-fade-leave-active { transition: none; }
 }
 </style>

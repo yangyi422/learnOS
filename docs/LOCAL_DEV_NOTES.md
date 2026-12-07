@@ -51,7 +51,7 @@ Playwright 会清理自己的输出目录，所以两次必须不同目录；多
 # 局部页：按任务挑选，不必每次全部跑
 npm run test:e2e -- e2e/projects.spec.ts e2e/library.spec.ts
 # 首页业务行为或布局：
-npm run test:e2e -- e2e/workspace.spec.ts e2e/daily-focus.spec.ts e2e/planning.spec.ts
+npm run test:e2e -- e2e/workspace.spec.ts e2e/planning.spec.ts
 # 共享组件/主题改动：
 npm run test:e2e -- e2e/ui-foundation.spec.ts e2e/regression.spec.ts
 ```

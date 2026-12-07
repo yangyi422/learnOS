@@ -111,14 +111,6 @@
   backdrop-filter: none;
   transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard);
 }
-.app-shell .page-shell .knowledge-map-canvas {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-surface);
-  background: var(--color-surface);
-  box-shadow: var(--studio-card-shadow);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
 .login-page .login-card {
   border: 1px solid var(--color-border);
   border-radius: 20px;

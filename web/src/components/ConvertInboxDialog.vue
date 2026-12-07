@@ -5,7 +5,7 @@
       <el-form-item label="所属项目"><el-select v-model="form.project_id" placeholder="选择一个进行中的项目" style="width:100%"><el-option v-for="project in projects" :key="project.id" :label="project.title" :value="project.id" /></el-select></el-form-item>
       <details class="convert-details"><summary>其他任务信息（可选）</summary><div class="convert-row">
         <el-form-item label="状态"><el-select v-model="form.status"><el-option label="待整理" value="inbox"/><el-option label="下一步" value="next"/><el-option label="进行中" value="doing"/></el-select></el-form-item>
-        <el-form-item label="优先级"><el-select v-model="form.priority"><el-option label="普通" value="normal"/><el-option label="高" value="high"/><el-option label="低" value="low"/></el-select></el-form-item>
+        <el-form-item label="优先级"><el-select v-model="form.priority"><el-option v-for="option in priorityOptions" :key="option.value" :label="option.label" :value="option.value"/></el-select></el-form-item>
         <el-form-item label="到期日"><el-date-picker v-model="form.due_date" type="date" value-format="YYYY-MM-DD" placeholder="可选" /></el-form-item>
       </div></details>
       <details class="convert-details"><summary>添加说明</summary><el-input v-model="form.description" type="textarea" :rows="4" maxlength="4000" show-word-limit /></details>
@@ -18,7 +18,8 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listProjects, type Project } from '@/api/projects'
+import { listProjects, type Project, type TaskPriority } from '@/api/projects'
+import { taskPriorityLabel } from '@/utils/projectTasks'
 import { recentProject, rememberProject } from '@/utils/recentProject'
 import { convertInboxItem, type InboxItem } from '@/api/inbox'
 
@@ -28,6 +29,8 @@ const open = ref(props.modelValue)
 const projects = ref<Project[]>([])
 const saving = ref(false)
 const form = reactive({ title: '', project_id: 0, status: 'next' as 'inbox' | 'next' | 'doing', priority: 'normal' as 'high' | 'normal' | 'low', due_date: null as string | null, description: '' })
+// 优先级文案与看板、任务抽屉共用同一份来源。
+const priorityOptions = (['high', 'normal', 'low'] as TaskPriority[]).map(value => ({ value, label: taskPriorityLabel(value) }))
 watch(() => props.modelValue, async value => {
   open.value = value
   if (!value || !props.item) return

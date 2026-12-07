@@ -5,7 +5,7 @@
     <template v-else>
       <p class="plan-summary">{{ planSummary }}</p>
       <template v-if="planning?.items.length">
-        <PlanningTaskRow v-for="task in visibleItems" :key="task.id" :task="task" :date="date" :context="context" :is-focus="focusTaskIds?.has(task.id)" planned :busy="busy || loading" @complete="complete" @open="$emit('open', $event)" @remove="remove" @schedule="reschedule" />
+        <PlanningTaskRow v-for="task in visibleItems" :key="task.id" :task="task" :date="date" :context="context" planned :busy="busy || loading" @complete="complete" @open="$emit('open', $event)" @remove="remove" @schedule="reschedule" />
         <button v-if="planning.items.length > 5" class="inline-action plan-expand" @click="expanded = !expanded">{{ expanded ? '收起计划' : `查看全部计划（${planning.items.length}）` }}</button>
       </template>
       <EmptyState v-else :title="context === 'life' ? '今天可以留白' : '今天还没有安排'" :description="context === 'life' ? '不安排也完全没问题；想做事时再从已有任务里选。' : '可以从已有任务中选择，也可以随时记录想法。'" />
@@ -13,7 +13,7 @@
         <summary>待处理提醒（{{ reminderCount }}）</summary>
         <section v-for="group in reminderGroups.filter(item => item.tasks.length)" :key="group.key" :aria-label="group.title">
           <h3>{{ group.title }} <span>{{ group.tasks.length }}</span></h3>
-          <PlanningTaskRow v-for="task in group.tasks.slice(0, reminderExpanded ? undefined : 4)" :key="task.id" :task="task" :date="date" :context="context" :is-focus="focusTaskIds?.has(task.id)" :busy="busy || loading" @complete="complete" @open="$emit('open', $event)" @today="addToday" @schedule="reschedule" />
+          <PlanningTaskRow v-for="task in group.tasks.slice(0, reminderExpanded ? undefined : 4)" :key="task.id" :task="task" :date="date" :context="context" :busy="busy || loading" @complete="complete" @open="$emit('open', $event)" @today="addToday" @schedule="reschedule" />
         </section>
         <button v-if="reminderGroups.some(group => group.tasks.length > 4)" class="inline-action plan-expand" @click="reminderExpanded = !reminderExpanded">{{ reminderExpanded ? '收起提醒' : '展开全部提醒' }}</button>
       </details>
@@ -53,7 +53,7 @@ import type { WorkspaceContext } from '@/workspace-context'
 import SectionHeader from '@/components/SectionHeader.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PlanningTaskRow from './PlanningTaskRow.vue'
-const props = defineProps<{ planning?: WorkspacePlanning; date: string; context: WorkspaceContext; loading: boolean; error?: string; focusTaskIds?: Set<number> }>()
+const props = defineProps<{ planning?: WorkspacePlanning; date: string; context: WorkspaceContext; loading: boolean; error?: string }>()
 defineEmits<{ open: [task: ProjectTask]; refresh: [] }>()
 const expanded = ref(false), reminderExpanded = ref(false)
 const busy = ref(false), message = ref(''), writeError = ref('')

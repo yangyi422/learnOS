@@ -101,7 +101,6 @@ if (-not $SkipWeb) {
 if ($E2E) {
   Write-Host '-- Playwright --'
   $specs = @(
-    'e2e/daily-focus.spec.ts',
     'e2e/workspace.spec.ts',
     'e2e/planning.spec.ts',
     'e2e/regression.spec.ts',

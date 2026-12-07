@@ -81,7 +81,7 @@
           <el-button v-if="archivedHasMore" :loading="busy" @click="loadMoreArchived">加载更多归档任务</el-button>
         </template>
         <template v-else>
-          <div v-if="!filteredProjects.length" class="project-list-empty">
+          <div v-if="!loading && !error && !filteredProjects.length" class="project-list-empty">
             <p class="projects-muted">{{ route.query.classify === 'unclassified' ? '没有未分类项目。' : '还没有项目。创建一个项目后，就可以记录任务。' }}</p>
             <el-button v-if="!projects.length" @click="openProjectForm()">+ 新建项目</el-button>
           </div>
@@ -119,7 +119,7 @@
       </div>
     </div>
 
-    <TaskDrawer ref="taskDrawer" v-model="taskDrawerOpen" :task="editingTask" :projects="projects" :default-project-id="selectedProjectID" :default-status="newTaskStatus" :busy="busy" :save-error="drawerError" @save="saveTask" @status="changeTaskStatus" @delete="removeTask" @archive="archiveTask" />
+    <TaskDrawer ref="taskDrawer" v-model="taskDrawerOpen" :task="editingTask" :projects="projects" :default-project-id="selectedProjectID" :default-status="newTaskStatus" :busy="busy" :save-error="drawerError" @save="saveTask" @status="changeTaskStatus" @delete="removeTask" @archive="archiveTask" @replace="replaceTask" />
 
     <el-dialog append-to-body v-model="projectDialogOpen" :title="editingProject ? '编辑项目' : '新建项目'" width="min(460px, 92vw)">
       <el-form label-position="top" @submit.prevent="saveProject">
@@ -146,7 +146,7 @@
 
 <script setup lang="ts">
 import PageShell from '@/components/PageShell.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LifeCaptureButton from '@/components/life/LifeCaptureButton.vue'
@@ -155,6 +155,7 @@ import KanbanBoard from '@/components/projects/KanbanBoard.vue'
 import TaskDrawer from '@/components/projects/TaskDrawer.vue'
 import RecordsPanel from '@/components/RecordsPanel.vue'
 import { subscribeTaskChanges } from '@/task-changes'
+import { APIRequestError } from '@/api/http'
 import { rememberProject } from '@/utils/recentProject'
 import { archiveTasks, createProject, createTask, deleteTask, getTask, getTodayView, listProjects, listTasks, moveTask, updateProject, updateTask, type ProjectContext, type Project, type ProjectStatus, type ProjectTask, type TaskInput, type TaskStatus, type TodayView } from '@/api/projects'
 
@@ -180,6 +181,7 @@ const projectDialogOpen = ref(false)
 const editingProject = ref<Project | null>(null)
 const projectForm = reactive({ title: '', description: '', icon: '', accent: '', context: 'unclassified' as ProjectContext })
 let loadSequence = 0
+let loadController: AbortController | undefined
 let loadScope = ''
 let taskOpenSequence = 0
 const donePageSize = 20
@@ -245,41 +247,56 @@ function projectProgress(project: Project) {
   return Math.min(100, Math.round((project.done_task_count / total) * 100))
 }
 function message(reason: unknown) { return reason instanceof Error ? reason.message : '操作失败，请重试' }
+// 拖拽失败时保留接口给出的冲突说明，并给出重新载入的动作。
+function reportMoveFailure(reason: unknown) {
+  const detail = reason instanceof APIRequestError ? reason.message : ''
+  const text = `任务状态更新失败，已恢复原位置。${detail ? ` ${detail}` : ''}`
+  if (!(reason instanceof APIRequestError) || reason.status !== 409) { ElMessage.error(text); return }
+  ElMessage({
+    type: 'error', duration: 0, showClose: true,
+    message: h('span', { style: 'display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap' }, [
+      h('span', text),
+      h('button', { type: 'button', style: 'border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:12px;line-height:1.6;padding:2px 10px;cursor:pointer', onClick: () => { void load() } }, '重新载入'),
+    ]),
+  })
+}
 
 async function load() {
   const sequence = ++loadSequence
+  loadController?.abort()
+  const controller = loadController = new AbortController()
   const scope = view.value === 'today' ? `today:${today.value}` : `${requestedProjectKey.value}:${view.value}:${archivedView.value}`
   if (scope !== loadScope) { tasks.value = []; todayView.value = null; loadScope = scope }
   loading.value = true
   error.value = ''
   try {
-    const projectList = await listProjects()
+    const projectList = await listProjects(controller.signal)
     if (sequence !== loadSequence) return
     projects.value = projectList
     const id = selectedProjectID.value
     if (view.value === 'today') {
-      const result = await getTodayView(today.value)
+      const result = await getTodayView(today.value, undefined, controller.signal)
       if (sequence !== loadSequence) return
       todayView.value = result
       tasks.value = todaySections.value.flatMap(section => section.tasks)
       return
     }
     if (archivedView.value) {
-      const result = await listTasks({ projectId: id ?? undefined, archived: true, limit: 51 })
+      const result = await listTasks({ projectId: id ?? undefined, archived: true, limit: 51, signal: controller.signal })
       if (sequence !== loadSequence) return
       archivedHasMore.value = result.length > 50; tasks.value = result.slice(0, 50); return
     }
     const filter = { projectId: id ?? undefined }
     const columns = await Promise.all([
-      listTasks({ ...filter, status: 'inbox' }),
-      listTasks({ ...filter, status: 'next' }),
-      listTasks({ ...filter, status: 'doing' }),
-      listTasks({ ...filter, status: 'done', limit: donePageSize }),
+      listTasks({ ...filter, status: 'inbox', signal: controller.signal }),
+      listTasks({ ...filter, status: 'next', signal: controller.signal }),
+      listTasks({ ...filter, status: 'doing', signal: controller.signal }),
+      listTasks({ ...filter, status: 'done', limit: donePageSize, signal: controller.signal }),
     ])
     if (sequence !== loadSequence) return
     tasks.value = columns.flat()
   } catch (reason) {
-    if (sequence === loadSequence) error.value = message(reason)
+    if (sequence === loadSequence && !controller.signal.aborted) error.value = message(reason)
   } finally {
     if (sequence === loadSequence) loading.value = false
   }
@@ -338,6 +355,7 @@ async function saveTask(input: TaskInput) {
   const task = editingTask.value
   await persistTask(() => task ? updateTask(task.id, { ...input, expected_updated_at: task.updated_at }) : createTask(input), !task)
 }
+function replaceTask(task: ProjectTask) { if (editingTask.value?.id === task.id) editingTask.value = task }
 async function changeTaskStatus(task: ProjectTask, status: TaskStatus) {
   if (task.status === status) return
   await persistTask(() => updateTask(task.id, { status, expected_updated_at: task.updated_at }))
@@ -382,11 +400,11 @@ async function handleMove(payload: { task: ProjectTask; status: TaskStatus; befo
     if (`${projectKey.value}:${view.value}` === scope) tasks.value = tasks.value.map(task => task.id === saved.id ? saved : task)
     optimisticDoneDelta.value = 0
     await load()
-  } catch {
+  } catch (reason) {
     if (`${projectKey.value}:${view.value}` === scope) tasks.value = originalTasks
     optimisticDoneDelta.value = 0
     await load()
-    ElMessage.error('任务状态更新失败，已恢复原位置。')
+    reportMoveFailure(reason)
   } finally { busy.value = false }
 }
 async function loadMoreDone() {
@@ -432,7 +450,7 @@ function refreshDate() {
 }
 let stopTaskChanges: (() => void) | undefined
 onMounted(() => { stopTaskChanges = subscribeTaskChanges(() => { if (!busy.value && !loading.value) void load() }); void load(); dateTimer = window.setInterval(refreshDate, 60_000); document.addEventListener('visibilitychange', refreshDate) })
-onBeforeUnmount(() => { stopTaskChanges?.(); ++loadSequence; window.clearInterval(dateTimer); document.removeEventListener('visibilitychange', refreshDate) })
+onBeforeUnmount(() => { stopTaskChanges?.(); ++loadSequence; loadController?.abort(); window.clearInterval(dateTimer); document.removeEventListener('visibilitychange', refreshDate) })
 onBeforeRouteLeave(async () => !taskDrawerOpen.value || !taskDrawer.value || await taskDrawer.value.canReplace())
 watch(() => [selectedProjectID.value, view.value], () => { if (view.value === 'board' && selectedProject.value?.status === 'active') rememberProject(selectedProject.value.id) })
 watch([requestedProjectKey, explicitProjectKey, view, archivedView], () => { void load() })
@@ -467,12 +485,12 @@ watch(() => route.query.task, async value => {
 .projects-toolbar__left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
 .projects-toolbar__right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 .projects-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-subtle); }
-.projects-tabs button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
+.projects-tabs button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .projects-tabs button:hover { color: var(--text-primary); }
 .projects-tabs button.is-active { background: var(--color-surface); color: var(--text-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06); }
 :global([data-theme='dark']) .projects-tabs button.is-active { background: var(--color-surface-elevated); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32); }
 .projects-toolbar__meta { color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.projects-toolbar__action { height: 32px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--text-secondary); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, filter 140ms ease; }
+.projects-toolbar__action { height: 32px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--text-secondary); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), filter var(--motion-fast) var(--motion-ease-standard); }
 .projects-toolbar__action:hover:not(:disabled) { border-color: var(--control-border-hover); color: var(--text-primary); }
 .projects-toolbar__action:disabled { opacity: .45; cursor: not-allowed; }
 .projects-toolbar__action--primary { border-color: transparent; background: var(--steep-peach); color: var(--steep-sienna); font-weight: 600; }
@@ -491,13 +509,13 @@ watch(() => route.query.task, async value => {
 .today-section__heading { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--color-border); }
 .today-section__heading h3 { margin: 0; font-size: 14.5px; font-weight: 630; }
 .today-section__heading span { display: inline-grid; min-width: 24px; height: 22px; place-items: center; padding: 0 7px; border-radius: 999px; background: var(--color-surface-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.today-task { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 10px; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 10px; background: transparent; color: var(--text-primary); text-align: left; transition: background-color 140ms ease; }
+.today-task { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 10px; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 10px; background: transparent; color: var(--text-primary); text-align: left; transition: background-color var(--motion-fast) var(--motion-ease-standard); }
 .today-task:hover { background: var(--color-surface-subtle); }
 .today-task__open { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; border: 0; padding: 0; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; }
 .today-task__title { flex: 1; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.today-task__complete { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border: 1.5px solid var(--control-border-hover); border-radius: 50%; background: var(--color-surface); color: transparent; font-size: 11px; cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease; }
+.today-task__complete { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border: 1.5px solid var(--control-border-hover); border-radius: 50%; background: var(--color-surface); color: transparent; font-size: 11px; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
 .today-task__complete:hover { color: var(--steep-sienna); border-color: var(--steep-sienna); background: var(--steep-peach); }
-.today-task__project { max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--text-secondary); font-size: 12px; cursor: pointer; transition: border-color 140ms ease, color 140ms ease; }
+.today-task__project { max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--text-secondary); font-size: 12px; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard); }
 .today-task__project:hover { border-color: var(--control-border-hover); color: var(--text-primary); }
 .today-task small { color: var(--text-tertiary); font-size: 12px; }
 .today-task small.is-overdue { color: var(--color-danger); }
@@ -506,7 +524,7 @@ watch(() => route.query.task, async value => {
 .project-list-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 48px 24px; border: 1px dashed var(--control-border); border-radius: 18px; background: color-mix(in srgb, var(--color-surface) 60%, var(--color-canvas)); text-align: center; }
 .project-list-empty p { margin: 0; }
 .project-list-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.project-list-card { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); transition: border-color 140ms ease, box-shadow 140ms ease; }
+.project-list-card { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); transition: border-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .project-list-card:hover { border-color: var(--control-border-hover); box-shadow: var(--studio-card-shadow-hover); }
 .project-list-card__main { min-width: 0; }
 .project-list-card__head { display: flex; align-items: flex-start; gap: 12px; }
@@ -517,12 +535,12 @@ watch(() => route.query.task, async value => {
 .project-list-card__desc { margin: 12px 0 0; color: var(--text-secondary); font-size: 13px; line-height: 1.55; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .project-list-card__progress { margin-top: 14px; }
 .project-list-card__progress-track { height: 4px; overflow: hidden; border-radius: 999px; background: var(--color-surface-subtle); margin-bottom: 8px; }
-.project-list-card__progress-track span { display: block; height: 100%; border-radius: 999px; background: var(--project-accent, var(--steep-sienna)); transition: width 180ms ease; }
+.project-list-card__progress-track span { display: block; height: 100%; border-radius: 999px; background: var(--project-accent, var(--steep-sienna)); transition: width var(--motion-base) var(--motion-ease-standard); }
 .project-list-card__progress small { display: block; color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .project-list-card__actions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 2px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
 .project-list-card__actions :deep(.el-button) { margin: 0; padding: 6px 10px; }
 .project-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .project-form-row :deep(.el-select) { width: 100%; }
 @media (max-width: 820px) { .project-list-grid { grid-template-columns: 1fr; } }
-@media (max-width: 760px) { .projects-page :deep(.page-header) { align-items: flex-start; } .projects-page :deep(.page-header__actions) { width: 100%; margin-left: 0; } .projects-toolbar__left { width: 100%; } .projects-toolbar__right { width: 100%; margin-left: 0; justify-content: space-between; } .projects-switcher { width: 100%; } .projects-tabs { width: 100%; } .projects-tabs button { flex: 1; padding: 0 10px; } .projects-context { flex-wrap: wrap; } .today-task { flex-wrap: wrap; } .today-task__project { margin-left: 34px; max-width: calc(100% - 34px); } }
+@media (max-width: 820px) { .projects-page :deep(.page-header) { align-items: flex-start; } .projects-page :deep(.page-header__actions) { width: 100%; margin-left: 0; } .projects-toolbar__left { width: 100%; } .projects-toolbar__right { width: 100%; margin-left: 0; justify-content: space-between; } .projects-switcher { width: 100%; } .projects-tabs { width: 100%; } .projects-tabs button { flex: 1; padding: 0 10px; } .projects-context { flex-wrap: wrap; } .today-task { flex-wrap: wrap; } .today-task__project { margin-left: 34px; max-width: calc(100% - 34px); } }
 </style>

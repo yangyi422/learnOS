@@ -41,7 +41,7 @@
       @closed="restoreFocus"
     >
       <nav id="mobile-navigation" class="nav-menu mobile-nav-menu" aria-label="移动端主要导航">
-        <RouterLink v-for="item in navigation" :key="item.to" :to="item.to" class="nav-link" :aria-current="activePath === item.to ? 'page' : undefined" @click="navigateFromDrawer(item.to)">
+        <RouterLink v-for="item in navigation" :key="item.to" :to="item.to" class="nav-link" :aria-current="activePath === item.to ? 'page' : undefined" @click="closeDrawerOnCurrentPage(item.to)">
           <WorkspaceIcon :name="item.icon" />{{ item.label }}
         </RouterLink>
       </nav>
@@ -120,7 +120,9 @@ function focusDrawer() {
   void nextTick(() => document.querySelector<HTMLElement>('.mobile-nav-drawer .nav-link')?.focus())
 }
 
-function navigateFromDrawer(_path: string) {
+function closeDrawerOnCurrentPage(path: string) {
+  // Other links close the drawer after the router resolves the new page.
+  if (route.fullPath !== path) return
   focusAfterClose = 'heading'
   drawerOpen.value = false
 }
@@ -152,8 +154,10 @@ watch(() => route.fullPath, () => {
 
 
 <style scoped>
-:global(html:has(.app-shell)) { scrollbar-width: none; }
-:global(html:has(.app-shell)::-webkit-scrollbar) { width: 0; height: 0; }
+/* 根滚动条保持可见：全站隐藏会让长页面失去位置指示；而且 scrollbar-width 是可继承属性，
+   html 上的 none 会被内层滚动容器继承，导致对话框候选列表、搜索结果、看板列等内部滚动区也没有滚动条
+   （ValueItemsArchive.vue 已局部写回 thin 绕过）。 */
+:global(html) { scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
 .app-shell { --sidebar-width: 0px; }
 /* The document scrolls; this separate, non-interactive layer stays in the content viewport. */
 .app-shell .app-content { isolation: isolate; background: var(--home-canvas); }
@@ -167,8 +171,6 @@ watch(() => route.fullPath, () => {
 .app-shell--home { --sidebar-width: 0px; }
 .app-shell--home .app-content { background: var(--home-canvas); }
 .app-shell--home .home-ambient { inset: 76px 0 0; background: var(--home-environment); }
-/* 内边距与其它页同一套，避免切换路由时纵向跳动。 */
-.app-shell .main-content { scrollbar-gutter: auto; }
 .home-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 20px; height: 64px; flex: none; padding: 0 var(--home-gutter, 32px); background: var(--home-bar); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--home-edge); color: var(--home-ink); }
 .home-brand { display: flex; align-items: baseline; gap: 8px; text-decoration: none; color: var(--home-ink); flex: none; }
 .home-brand strong { font-family: var(--font-ui); font-size: 18px; font-weight: 700; letter-spacing: -.04em; }

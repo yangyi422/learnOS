@@ -6,6 +6,11 @@
       </nav></template>
     </PageHeader>
 
+    <div v-if="loadNotice" class="media-hub__notice" role="alert">
+      <p>{{ loadNotice }}</p>
+      <el-button @click="reload">重新读取</el-button>
+    </div>
+
     <div class="media-entry-grid">
       <RouterLink
         v-for="entry in entries"
@@ -28,13 +33,13 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path :d="entry.icon" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
             </svg>
-            <em v-if="entry.kind !== 'game'">暂无封面</em>
+            <em v-if="entry.kind !== 'game'">{{ entry.placeholder }}</em>
           </span>
         </div>
         <div class="media-entry-body">
           <div class="media-entry-title">
             <h2>{{ entry.label }}</h2>
-            <span class="media-entry-status">{{ entry.status }}</span>
+            <span class="media-entry-status" :class="{ 'is-unavailable': entry.unavailable }">{{ entry.status }}</span>
           </div>
           <p class="media-entry-source">{{ entry.source }}</p>
           <p v-if="entry.kind !== 'game'" class="media-entry-count">{{ entry.count }}</p>
@@ -69,7 +74,11 @@ const ICONS: Record<MediaCategoryKind, string> = {
 
 const overview = ref<MediaOverview | null>(null);
 const shelfOverview = ref<{ total: number; items: ShelfBook[] } | null>(null);
+const loading = ref(true);
+const mediaFailed = ref(false);
+const shelfFailed = ref(false);
 let shelfRequest: AbortController | undefined;
+let requestSeq = 0;
 const entries = computed(() =>
   mediaKindBadges.map(badge => {
     const kind = badge.value as MediaCategoryKind;
@@ -91,35 +100,73 @@ const entries = computed(() =>
       : isBook
         ? shelfOverview.value?.total
         : overview.value?.counts[kind as "movie" | "series"];
+    // 读取失败要显示成失败，不能伪装成「没有内容」。
+    const failed = isGame
+      ? false
+      : isBook
+        ? shelfFailed.value
+        : mediaFailed.value && overview.value?.counts[kind as "movie" | "series"] === undefined;
     return {
       kind,
       label: badge.label,
       route: mediaCategoryRoutes[kind],
       icon: ICONS[kind],
       source: mediaSources[kind],
-      status: mediaStatusLabel(kind),
+      status: failed ? "统计暂不可用" : mediaStatusLabel(kind),
       covers,
-      count: `${mediaCountLabel(count)} 件`,
+      count: failed ? "—" : `${mediaCountLabel(count)} 件`,
+      unavailable: failed,
+      placeholder: failed ? "统计暂不可用" : loading.value ? "读取中…" : "暂无封面",
     };
   }),
 );
 
-onMounted(async () => {
-  shelfRequest = new AbortController();
+const loadNotice = computed(() => {
+  if (loading.value) return "";
+  if (mediaFailed.value && shelfFailed.value) return "媒体中心统计暂时无法读取，请重试。";
+  if (mediaFailed.value) return "部分媒体统计暂时无法读取，请重试。";
+  if (shelfFailed.value) return "电子书统计暂时无法读取，请重试。";
+  return "";
+});
+
+async function load() {
+  const seq = ++requestSeq;
+  loading.value = true;
+  mediaFailed.value = false;
+  shelfFailed.value = false;
+  shelfRequest?.abort();
+  const controller = new AbortController();
+  shelfRequest = controller;
   const [mediaResult, shelfResult] = await Promise.allSettled([
     loadMediaOverview(),
-    listShelf(new URLSearchParams({ view: "shelf", page: "1" }), shelfRequest.signal),
+    listShelf(new URLSearchParams({ view: "shelf", page: "1" }), controller.signal),
   ]);
-  overview.value =
-    mediaResult.status === "fulfilled"
-      ? mediaResult.value
-      : { total: 0, counts: {}, recent: [], previews: {}, partial: true };
+  if (seq !== requestSeq) return;
+  if (mediaResult.status === "fulfilled") {
+    overview.value = mediaResult.value;
+    mediaFailed.value = mediaResult.value.partial;
+  } else {
+    overview.value = { total: 0, counts: {}, recent: [], previews: {}, partial: true };
+    mediaFailed.value = true;
+  }
   if (shelfResult.status === "fulfilled" && Array.isArray(shelfResult.value?.items) && typeof shelfResult.value.total === "number") {
     shelfOverview.value = { total: shelfResult.value.total, items: shelfResult.value.items };
+  } else {
+    shelfFailed.value = true;
   }
+  loading.value = false;
+}
+
+function reload() {
+  void load();
+}
+
+onMounted(() => {
+  void load();
 });
 
 onBeforeUnmount(() => {
+  requestSeq += 1;
   shelfRequest?.abort();
 });
 </script>

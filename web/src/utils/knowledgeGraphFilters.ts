@@ -6,11 +6,23 @@ export type KnowledgeGraphFilter = 'all' | 'current_path' | 'generated' | 'pendi
 export function currentPathNodeIDs(nodes: KnowledgeGraphNode[], edges: KnowledgeGraphEdge[], currentLessonID: number): Set<string> {
   const current = nodes.find((node) => node.lesson_id === currentLessonID)?.node_id
   if (!current) return new Set()
-  const result = new Set<string>([current])
-  const visit = (target: string) => edges.filter((edge) => edge.relation_type === 'prerequisite' && edge.target === target).forEach((edge) => {
-    if (!result.has(edge.source)) { result.add(edge.source); visit(edge.source) }
+  const prerequisites = new Map<string, string[]>()
+  edges.forEach((edge) => {
+    if (edge.relation_type !== 'prerequisite') return
+    const sources = prerequisites.get(edge.target)
+    if (sources) sources.push(edge.source)
+    else prerequisites.set(edge.target, [edge.source])
   })
-  visit(current)
+  const result = new Set<string>([current])
+  const pending = [current]
+  while (pending.length) {
+    const target = pending.pop()!
+    for (const source of prerequisites.get(target) ?? []) {
+      if (result.has(source)) continue
+      result.add(source)
+      pending.push(source)
+    }
+  }
   return result
 }
 

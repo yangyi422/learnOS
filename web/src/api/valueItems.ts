@@ -1,5 +1,5 @@
 import { request } from './http'
-import { localAssetDate } from './assets'
+import { localCalendarDate } from '@/utils/projectTasks'
 export interface ValueItemInput { name: string; category: string; purchase_price_minor: string; purchase_date: string; icon: string; note: string; version?: number; expected_lifetime?: number | null }
 export type ValueLifecycleType = 'purchase' | 'maintenance' | 'accessory' | 'pause' | 'resume' | 'sold' | 'retired'
 export interface ValueItemEvent { id: number; item_id: number; sequence: number; type: ValueLifecycleType; occurred_on: string; amount_minor?: string; note: string; created_at: string }
@@ -7,7 +7,7 @@ export interface ValueItem extends ValueItemInput { id: number; status: 'active'
 export interface ValueStatistics { active_count: number; total_purchase_minor: string; total_daily_cost_minor: string; categories: { name: string; count: number; purchase_minor: string; daily_cost_minor: string }[] }
 export interface ValuePage { items: ValueItem[]; total: number; page: number; page_size: number }
 async function data<T>(path: string, params = new URLSearchParams(), init?: RequestInit) {
-  params.set('date', localAssetDate())
+  params.set('date', localCalendarDate())
   return (await request<{ data: T }>(`/api/v1/value-items${path}?${params}`, init)).data
 }
 export const listValueItems = (params: URLSearchParams) => data<ValuePage>('', params)

@@ -41,10 +41,10 @@
 | 影响面 | 复用测试 | 需要看到的证据 |
 | --- | --- | --- |
 | 首页日常视觉 | `npm run test:ui`：visual-audit + home-material | 双主题桌面/手机、平板、三场景、空态/完成态截图；六卡一致、控件状态、路由隔离、静态降级 |
-| 首页内容/布局/操作 | workspace + daily-focus + planning | 受影响业务行为与布局断言；不只跑截图集 |
+| 首页内容/布局/操作 | workspace + planning | 受影响业务行为与布局断言；不只跑截图集 |
 | 公共组件、根级 Token 或主题 | ui-foundation + regression，再加对应页面 spec | 核心路由、跨断点、深浅/自定义色系与非目标页无回退 |
-| 项目、资料库、学习、生活等局部页 | projects / library / library-images / learning-conversation / life 等对应 spec | 必须有目标页的前后截图和操作；首页截图不能替代目标页验收 |
-| Ambient / 动效 / 材质能力 | home-ambient + glass-refraction / pilot-effects 等相关 spec | Reduced Motion、CSS / WebGL 互斥、Context/监听清理；不要只拿静态图判流畅 |
+| 项目、资料库、学习、生活等局部页 | projects / library / learning-conversation / life 等对应 spec | 必须有目标页的前后截图和操作；首页截图不能替代目标页验收 |
+| Ambient / 动效 / 材质能力 | home-material + visual-audit（`npm run test:ui`） | Reduced Motion、CSS / WebGL 互斥、Context/监听清理；不要只拿静态图判流畅 |
 
 - [ ] 前端常规门槛：`npm run typecheck`、`npm run test`、`npm run build:check`，并运行相关 E2E；隔离构建不覆盖已有嵌入产物。
 - [ ] 至少 light / dark × 1440 / 390；涉及断点补 1024 或真实断点。只改一个主题也要检查另一主题不回退。

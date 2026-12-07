@@ -1,7 +1,12 @@
-import type { ProjectTask, TodayView } from '@/api/projects'
+import type { ProjectTask, TaskPriority, TodayView } from '@/api/projects'
 
-export function localCalendarDate(date: Date): string {
+export function localCalendarDate(date: Date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+// 优先级文案在全站只有一份来源：看板卡片、任务抽屉与收集箱转任务共用。
+export function taskPriorityLabel(priority: TaskPriority): string {
+  return { high: 'P1', normal: 'P2', low: 'P3' }[priority] ?? 'P2'
 }
 
 // due_date is a calendar date, never a UTC instant. Accept legacy API values

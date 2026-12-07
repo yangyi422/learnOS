@@ -8,17 +8,26 @@
       </template>
     </PageHeader>
 
-    <nav class="course-hub-tabs" role="tablist" aria-label="课程结构视图切换">
-      <button type="button" role="tab" :aria-selected="sectionTab === 'map'" :class="{ 'is-active': sectionTab === 'map' }" @click="switchSectionTab('map')">知识地图</button>
-      <button type="button" role="tab" :aria-selected="sectionTab === 'archive'" :class="{ 'is-active': sectionTab === 'archive' }" @click="switchSectionTab('archive')">覆盖与扩充</button>
-      <button type="button" role="tab" :aria-selected="sectionTab === 'misconceptions'" :class="{ 'is-active': sectionTab === 'misconceptions' }" @click="switchSectionTab('misconceptions')">误区记录</button>
+    <nav class="course-hub-tabs" role="tablist" aria-label="课程结构视图切换" @keydown="handleSectionTabKeydown">
+      <button
+        v-for="tab in sectionTabs"
+        :key="tab.value"
+        type="button"
+        role="tab"
+        :id="`section-tab-${tab.value}`"
+        :aria-selected="sectionTab === tab.value"
+        :aria-controls="`section-panel-${tab.value}`"
+        :tabindex="sectionTab === tab.value ? 0 : -1"
+        :class="{ 'is-active': sectionTab === tab.value }"
+        @click="switchSectionTab(tab.value)"
+      >{{ tab.label }}</button>
     </nav>
 
-    <template v-if="sectionTab === 'map'">
+    <div v-if="sectionTab === 'map'" id="section-panel-map" role="tabpanel" aria-labelledby="section-tab-map" tabindex="0">
       <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
       <AIRequestError v-if="aiError" :message="aiError.message" :retryable="aiError.retryable" :retry="retryAction" />
 
-      <div v-loading="loading">
+      <div v-loading="loading" class="knowledge-graph-loading">
         <section v-if="graph" class="knowledge-summary">
           <div>
             <p class="eyebrow">知识地图</p>
@@ -33,9 +42,9 @@
         </section>
 
         <section v-if="graph" class="knowledge-map-toolbar">
-          <div class="knowledge-map-toolbar__views" role="tablist" aria-label="知识结构视图">
-            <button type="button" :class="{ 'is-active': activeView === 'path' }" @click="setView('path')">路径视图</button>
-            <button type="button" :class="{ 'is-active': activeView === 'list' }" @click="setView('list')">列表视图</button>
+          <div class="knowledge-map-toolbar__views" role="tablist" aria-label="知识结构视图" @keydown="handleViewTabKeydown">
+            <button type="button" role="tab" id="knowledge-view-tab-path" :aria-selected="activeView === 'path'" aria-controls="knowledge-view-panel-path" :tabindex="activeView === 'path' ? 0 : -1" :class="{ 'is-active': activeView === 'path' }" @click="setView('path')">路径视图</button>
+            <button type="button" role="tab" id="knowledge-view-tab-list" :aria-selected="activeView === 'list'" aria-controls="knowledge-view-panel-list" :tabindex="activeView === 'list' ? 0 : -1" :class="{ 'is-active': activeView === 'list' }" @click="setView('list')">列表视图</button>
           </div>
           <div class="knowledge-map-toolbar__filters">
             <el-select v-model="selectedUnitKey" size="small" aria-label="定位知识区域" style="width: 150px" @change="scrollToSelectedUnit">
@@ -48,7 +57,7 @@
           </div>
         </section>
 
-        <div v-if="graph && activeView === 'path'" class="knowledge-path-workspace">
+        <div v-if="graph && activeView === 'path'" id="knowledge-view-panel-path" role="tabpanel" aria-labelledby="knowledge-view-tab-path" tabindex="0" class="knowledge-path-workspace">
           <KnowledgeTreePath
             ref="pathRef"
             :units="graph.units"
@@ -57,12 +66,14 @@
             :current-lesson-id="currentLessonID"
             :cognitive-states="cognitiveStates"
             :selected-node-id="selectedGraphNode?.node_id"
+            :highlighted-node-id="highlightedNodeId"
             :selected-unit-key="selectedUnitKey"
             :show-blueprint="showBlueprint"
             :expanded-unit-keys="expandedUnitKeys"
             :expanding-unit-id="expandingUnitID"
             :generating-unit-id="generatingUnitID"
             @select="selectNode"
+            @highlight="highlightNode"
             @toggle-unit="toggleUnit"
             @expand="expandUnit"
             @generate="({ id, scope }) => generateUnitDraft(id, scope)"
@@ -108,7 +119,7 @@
           </el-drawer>
         </div>
 
-        <div v-if="graph && activeView === 'list'" class="knowledge-workspace">
+        <div v-if="graph && activeView === 'list'" id="knowledge-view-panel-list" role="tabpanel" aria-labelledby="knowledge-view-tab-list" tabindex="0" class="knowledge-workspace">
           <KnowledgePath :units="graph.units" :nodes="pathNodes" :current-lesson-id="currentLessonID" :cognitive-states="cognitiveStates" :selected-node-id="selectedGraphNode?.node_id" :expanded-unit-keys="expandedUnitKeys" :expanding-unit-id="expandingUnitID" :generating-unit-id="generatingUnitID" @select="selectNode" @toggle-unit="toggleUnit" @expand="expandUnit" @generate="({ id, scope }) => generateUnitDraft(id, scope)" />
           <NodeDetailPanel
             :node="selectedGraphNode"
@@ -130,18 +141,28 @@
           />
         </div>
       </div>
-    </template>
+    </div>
 
     <CourseArchivePanel
       v-else-if="sectionTab === 'archive'"
-      ref="archivePanelRef"
+      id="section-panel-archive"
+      role="tabpanel"
+      aria-labelledby="section-tab-archive"
+      tabindex="0"
       :course-id="courseID"
       :mode="archiveMode"
       @update:mode="updateArchiveMode"
       @applied="onDraftApplied"
     />
 
-    <CourseMisconceptionsPanel v-else :course-id="courseID" />
+    <CourseMisconceptionsPanel
+      v-else
+      id="section-panel-misconceptions"
+      role="tabpanel"
+      aria-labelledby="section-tab-misconceptions"
+      tabindex="0"
+      :course-id="courseID"
+    />
   </PageShell>
 </template>
 
@@ -165,13 +186,19 @@ import type { KnowledgeGraph, KnowledgeGraphNode, LessonRelationLesson, LessonRe
 import { getCourseCognitiveStates, getLessonCognitiveState } from '@/api/cognitive'
 import type { CognitiveStateDetail, CognitiveStateSummary, CognitiveLevel } from '@/types/cognitive'
 import { filterKnowledgeNodes, type KnowledgeGraphFilter } from '@/utils/knowledgeGraphFilters'
-import { invalidateExplorationRadar } from '@/api/exploration'
+import { cognitiveLevelText } from '@/utils/knowledgeNodeType'
 
 type CourseHubTab = 'map' | 'archive' | 'misconceptions'
 
+const sectionTabs: Array<{ value: CourseHubTab; label: string }> = [
+  { value: 'map', label: '知识地图' },
+  { value: 'archive', label: '覆盖与扩充' },
+  { value: 'misconceptions', label: '误区记录' },
+]
+
 const route = useRoute()
 const router = useRouter()
-const courseID = Number(String(route.params.id))
+const courseID = computed(() => Number(String(route.params.id)))
 
 function resolveSectionTab(raw: unknown): CourseHubTab {
   if (raw === 'archive' || raw === 'drafts') return 'archive'
@@ -181,7 +208,6 @@ function resolveSectionTab(raw: unknown): CourseHubTab {
 
 const sectionTab = ref<CourseHubTab>(resolveSectionTab(route.query.tab))
 const archiveMode = ref<'coverage' | 'drafts'>(route.query.tab === 'drafts' ? 'drafts' : 'coverage')
-const archivePanelRef = ref<InstanceType<typeof CourseArchivePanel> | null>(null)
 
 watch(() => route.query.tab, (next) => {
   sectionTab.value = resolveSectionTab(next)
@@ -196,6 +222,28 @@ function switchSectionTab(tab: CourseHubTab, subMode?: 'coverage' | 'drafts') {
   void router.replace({ query: { ...route.query, tab: queryTab } })
 }
 
+/** 标签栏键盘漫游：左右/上下方向键切换，Home/End 跳到首尾。 */
+function handleTabKeydown(event: KeyboardEvent, values: string[], current: string, activate: (value: string) => void, idPrefix: string) {
+  const index = values.indexOf(current)
+  let nextIndex = -1
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % values.length
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = (index - 1 + values.length) % values.length
+  else if (event.key === 'Home') nextIndex = 0
+  else if (event.key === 'End') nextIndex = values.length - 1
+  if (nextIndex < 0) return
+  event.preventDefault()
+  activate(values[nextIndex])
+  document.getElementById(`${idPrefix}-${values[nextIndex]}`)?.focus()
+}
+
+function handleSectionTabKeydown(event: KeyboardEvent) {
+  handleTabKeydown(event, sectionTabs.map((tab) => tab.value), sectionTab.value, (value) => switchSectionTab(value as CourseHubTab), 'section-tab')
+}
+
+function handleViewTabKeydown(event: KeyboardEvent) {
+  handleTabKeydown(event, ['path', 'list'], activeView.value, (value) => setView(value as 'path' | 'list'), 'knowledge-view-tab')
+}
+
 function updateArchiveMode(mode: 'coverage' | 'drafts') {
   archiveMode.value = mode
   void router.replace({ query: { ...route.query, tab: mode === 'drafts' ? 'drafts' : 'archive' } })
@@ -207,10 +255,11 @@ async function onDraftApplied() {
 
 const graph = ref<KnowledgeGraph | null>(null)
 const selectedGraphNode = ref<KnowledgeGraphNode | null>(null)
+const highlightedNodeId = ref<string | null>(null)
 const relations = ref<LessonRelations | null>(null)
 const cognitiveDetail = ref<CognitiveStateDetail | null>(null)
 const cognitiveStates = ref<Map<number, CognitiveStateSummary>>(new Map())
-const loading = ref(false)
+const loading = ref(true)
 const relationsLoading = ref(false)
 const error = ref('')
 const aiError = ref<APIRequestError | null>(null)
@@ -226,7 +275,7 @@ const expandedUnitKeys = ref<string[]>([])
 const pathRef = ref<InstanceType<typeof KnowledgeTreePath> | null>(null)
 const mobileDetailOpen = ref(false)
 const pathEntryHandled = ref(false)
-const scrollStorageKey = `knowledge-map-scroll:${courseID}`
+const scrollStorageKey = computed(() => `knowledge-map-scroll:${courseID.value}`)
 let selectionRequestID = 0
 let graphRequestController: AbortController | null = null
 let detailRequestController: AbortController | null = null
@@ -253,12 +302,12 @@ async function loadGraph() {
   aiError.value = null
   try {
     const [loadedGraph, currentLesson, stateResponse] = await Promise.all([
-      getKnowledgeGraph(courseID, controller.signal),
-      getCurrentLesson(courseID, controller.signal).catch((reason) => {
+      getKnowledgeGraph(courseID.value, controller.signal),
+      getCurrentLesson(courseID.value, controller.signal).catch((reason) => {
         if (isRequestAborted(reason)) throw reason
         return null
       }),
-      getCourseCognitiveStates(courseID, controller.signal).catch((reason) => {
+      getCourseCognitiveStates(courseID.value, controller.signal).catch((reason) => {
         if (isRequestAborted(reason)) throw reason
         return null
       }),
@@ -291,7 +340,7 @@ async function loadGraph() {
 async function startLearning(node: KnowledgeGraphNode) {
   if (node.node_type === 'blueprint' || !node.lesson_id) return
   if (currentLessonID.value !== node.lesson_id && nodeState(node.lesson_id).current_level === 'unseen') {
-    const relationData = await getLessonRelations(courseID, node.lesson_id).catch(() => null)
+    const relationData = await getLessonRelations(courseID.value, node.lesson_id).catch(() => null)
     if (relationData?.prerequisites.length) {
       const unfinished = relationData.prerequisites.filter((item) => nodeState(item.id).current_level === 'unseen').map((item) => item.title)
       if (unfinished.length) {
@@ -304,11 +353,10 @@ async function startLearning(node: KnowledgeGraphNode) {
     }
   }
   try {
-    await setCurrentLesson(courseID, node.lesson_id)
-    invalidateExplorationRadar(courseID)
+    await setCurrentLesson(courseID.value, node.lesson_id)
     currentLessonID.value = node.lesson_id
     if (graph.value) graph.value.nodes.forEach((item) => { item.is_current = item.node_id === node.node_id })
-    router.push(`/courses/${courseID}/learn`)
+    router.push(`/courses/${courseID.value}/learn`)
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : '切换当前学习节点失败'
   }
@@ -319,7 +367,7 @@ async function expandUnit(unitID: number) {
   expandingUnitID.value = unitID
   aiError.value = null
   try {
-    await expandBlueprintUnit(courseID, unitID)
+    await expandBlueprintUnit(courseID.value, unitID)
     ElMessage.success('知识区域已展开，可以生成第一批正式学习节点。')
     await loadGraph()
   } catch (reason) {
@@ -346,10 +394,10 @@ async function generateUnitDraft(unitID: number, scope: 'missing_core' | 'missin
   generatingUnitID.value = unitID
   aiError.value = null
   try {
-    await createCurriculumDraft(courseID, scope || 'missing_core', 5, unitID)
+    await createCurriculumDraft(courseID.value, scope || 'missing_core', 5, unitID)
     ElMessage.success('草案已生成，请审核后加入知识世界。')
+    // 覆盖面板首次挂载时会自行读取一次数据，这里不再重复请求。
     switchSectionTab('archive', 'drafts')
-    void nextTick(() => archivePanelRef.value?.reload())
   } catch (reason) {
     if (reason instanceof APIRequestError) {
       if (reason.code === 'CURRICULUM_DRAFT_ALREADY_PENDING') {
@@ -392,8 +440,8 @@ async function selectNode(node: KnowledgeGraphNode) {
   relationsLoading.value = true
   try {
     const [nextRelations, nextCognitive] = await Promise.all([
-      cachedRelations ?? getLessonRelations(courseID, node.lesson_id, controller.signal),
-      cachedCognitive ?? getLessonCognitiveState(courseID, node.lesson_id, controller.signal),
+      cachedRelations ?? getLessonRelations(courseID.value, node.lesson_id, controller.signal),
+      cachedCognitive ?? getLessonCognitiveState(courseID.value, node.lesson_id, controller.signal),
     ])
     if (requestID !== selectionRequestID) return
     relationCache.set(node.lesson_id, nextRelations)
@@ -412,7 +460,12 @@ function selectRelatedLesson(item: LessonRelationLesson) {
   const target = graph.value?.nodes.find((node) => item.node_id ? node.node_id === item.node_id : node.lesson_id === item.id)
   if (!target) return
   if (activeView.value === 'path') pathRef.value?.scrollToNode(target.node_id)
-  else void selectNode(target)
+  void selectNode(target)
+}
+
+/** 滚动时只更新高亮，不打开抽屉也不发起详情请求。 */
+function highlightNode(node: KnowledgeGraphNode) {
+  highlightedNodeId.value = node.node_id
 }
 
 function clearSelection() {
@@ -456,13 +509,21 @@ async function initializePathPosition() {
   await nextTick()
   window.requestAnimationFrame(() => {
     const explicitFocus = String(route.query.focus ?? '') === 'current'
-    const savedPosition = explicitFocus ? null : window.sessionStorage.getItem(scrollStorageKey)
+    const savedPosition = explicitFocus ? null : window.sessionStorage.getItem(scrollStorageKey.value)
     if (savedPosition !== null) {
       const top = Number(savedPosition)
       if (Number.isFinite(top)) window.scrollTo({ top, behavior: 'auto' })
       return
     }
-    if (currentLessonID.value) pathRef.value?.scrollToNode(`lesson:${currentLessonID.value}`, false)
+    if (!currentLessonID.value) return
+    const nodeID = `lesson:${currentLessonID.value}`
+    pathRef.value?.scrollToNode(nodeID, false)
+    // 首次进入（或 ?focus=current）是「显式定位」而不是用户滚动：桌面端顺带选中当前课，
+    // 让右侧详情面板有内容；移动端只高亮，不自动弹出详情抽屉。
+    if (!window.matchMedia('(max-width: 820px)').matches) {
+      const node = graph.value?.nodes.find((item) => item.node_id === nodeID)
+      if (node) void selectNode(node)
+    }
   })
 }
 
@@ -506,9 +567,16 @@ const canExpandSelectedUnit = computed(() => selectedGraphNode.value?.node_type 
 const canGenerateSelectedUnit = computed(() => selectedGraphNode.value?.node_type === 'blueprint' && Boolean(selectedUnit.value?.needs_generation))
 
 function levelText(level: CognitiveLevel | string): string {
-  return { unseen: '未接触', exposed: '已接触', recognize: '识别', understand: '理解', apply: '应用', transfer: '迁移' }[level] ?? '未知'
+  return cognitiveLevelText(level)
 }
 
+// 路由参数变化时重新读取课程结构，避免复用同一路由实例后停留在旧课程。
+watch(courseID, () => {
+  selectedGraphNode.value = null
+  highlightedNodeId.value = null
+  pathEntryHandled.value = false
+  void loadGraph()
+})
 watch(activeView, (view) => {
   if (view === 'path' && sectionTab.value === 'map') void initializePathPosition()
 })
@@ -520,11 +588,12 @@ onBeforeUnmount(() => {
   graphRequestController?.abort()
   detailRequestController?.abort()
   if (generationPollTimer !== null) window.clearTimeout(generationPollTimer)
-  window.sessionStorage.setItem(scrollStorageKey, String(window.scrollY))
+  window.sessionStorage.setItem(scrollStorageKey.value, String(window.scrollY))
 })
 </script>
 
 <style scoped>
+.knowledge-graph-loading { min-height: 320px; }
 .course-hub-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -542,7 +611,7 @@ onBeforeUnmount(() => {
   font-size: 14.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: color 150ms ease;
+  transition: color var(--motion-fast) var(--motion-ease-standard);
 }
 .course-hub-tabs button:hover {
   color: var(--text-primary);

@@ -107,23 +107,23 @@
               <div
                 :class="[
                   gallery ? 'steam-game-cover' : 'steam-game-row__cover',
-                  { 'is-header-fallback': activeCover(game)?.isHeader },
+                  { 'is-header-fallback': coverFor(game)?.isHeader },
                 ]"
                 aria-hidden="true"
               >
-                <template v-if="activeCover(game)">
+                <template v-if="coverFor(game)">
                   <img
-                    v-if="activeCover(game)?.isHeader"
+                    v-if="coverFor(game)?.isHeader"
                     class="steam-game-cover__backdrop"
-                    :src="activeCover(game)!.url"
+                    :src="coverFor(game)?.url"
                     loading="lazy"
                     decoding="async"
                     referrerpolicy="no-referrer"
                     alt=""
                   />
                   <img
-                    :class="activeCover(game)?.isHeader ? 'steam-game-cover__fg' : 'steam-game-cover__img'"
-                    :src="activeCover(game)!.url"
+                    :class="coverFor(game)?.isHeader ? 'steam-game-cover__fg' : 'steam-game-cover__img'"
+                    :src="coverFor(game)?.url"
                     loading="lazy"
                     decoding="async"
                     referrerpolicy="no-referrer"
@@ -167,7 +167,13 @@
             </RouterLink>
           </li>
         </ul>
-        <el-empty v-else description="没有符合条件的游戏" />
+        <EmptyState
+          v-else
+          title="没有符合条件的游戏"
+          description="清除搜索词后可以重新浏览已添加的游戏。"
+          action-label="清除搜索"
+          @action="clearSearch"
+        />
       </section>
       <p v-else-if="catalog.configured && matches === null && !searching" class="media-muted">添加一款 Steam 游戏，开始追踪成就。</p>
     </template>
@@ -178,6 +184,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageShell from '@/components/PageShell.vue'
 import SteamPerfectSeal from '@/components/media/SteamPerfectSeal.vue'
@@ -190,6 +197,7 @@ import {
   steamGameCoverCandidates,
   steamGameDisplayTitle,
   type SteamCatalog,
+  type SteamCoverCandidate,
   type SteamGame,
   type SteamSearchResult,
 } from '@/api/steamGames'
@@ -273,14 +281,28 @@ function monogram(game: SteamGame) {
   return text ? Array.from(text).slice(0, 2).join('') : 'GM'
 }
 
-function activeCover(game: SteamGame) {
-  const candidates = steamGameCoverCandidates(game)
-  const idx = coverAttempts[game.app_id] ?? 0
-  return candidates[idx] ?? null
+// 封面候选按 AppID 缓存一次：模板里不再重复求值，也不需要非空断言。
+const coverByApp = computed(() => {
+  const map = new Map<number, SteamCoverCandidate | null>()
+  for (const game of catalog.value?.games ?? []) {
+    const candidates = steamGameCoverCandidates(game)
+    const index = coverAttempts[game.app_id] ?? 0
+    map.set(game.app_id, candidates[index] ?? null)
+  }
+  return map
+})
+
+function coverFor(game: SteamGame) {
+  return coverByApp.value.get(game.app_id) ?? undefined
 }
 
 function advanceCover(appId: number) {
   coverAttempts[appId] = (coverAttempts[appId] ?? 0) + 1
+}
+
+function clearSearch() {
+  libraryQuery.value = ''
+  librarySearch.value = ''
 }
 
 function progressRatio(game: SteamGame) {
@@ -677,7 +699,7 @@ onBeforeUnmount(() => {
   height: 100%;
   border-radius: var(--radius-pill);
   background: var(--color-link);
-  transition: width 240ms ease;
+  transition: width var(--motion-base) var(--motion-ease-standard);
 }
 .steam-progress-fill.is-perfect {
   background: linear-gradient(90deg, #b87d1e, #e2af4f);
@@ -777,5 +799,16 @@ onBeforeUnmount(() => {
 @media (max-width: 480px) {
   .steam-message, .steam-add { padding: 14px; }
   .steam-add-fields { display: grid; }
+}
+
+/* 减弱动效偏好下不做位移与渐变，只保留颜色与描边变化。 */
+@media (prefers-reduced-motion: reduce) {
+  .steam-game-card:hover,
+  .steam-game-row:hover {
+    transform: none;
+  }
+  .steam-progress-fill {
+    transition: none;
+  }
 }
 </style>

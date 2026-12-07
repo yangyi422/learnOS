@@ -6,11 +6,6 @@ interface CoverageResponse { data: CurriculumCoverageView }
 interface DraftResponse { data: CurriculumDraftView }
 interface DraftsResponse { data: CurriculumDraftView[] }
 
-export async function getCurriculum(courseID: number): Promise<CurriculumView> {
-  const response = await request<CurriculumResponse>(`/api/v1/courses/${courseID}/curriculum`)
-  return response.data
-}
-
 export async function getCurriculumCoverage(courseID: number): Promise<CurriculumCoverageView> {
   const response = await request<CoverageResponse>(`/api/v1/courses/${courseID}/curriculum/coverage`)
   return response.data

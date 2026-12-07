@@ -23,6 +23,10 @@ async function editSomething(page: Page) {
 
 test("账号没有存档时给出上传入口，上传后写入 revision 1", async ({ page }) => {
   const puts: Array<{ state: unknown; revision: number }> = [];
+  const localState = { version: 1, activeRoute: "kai", hideSkip: true };
+  await page.addInitScript(state => {
+    localStorage.setItem("fefw-planner-reproduction:v1", JSON.stringify(state));
+  }, localState);
   await page.route(STATE_URL, async route => {
     if (route.request().method() === "PUT") {
       puts.push(route.request().postDataJSON());
@@ -32,17 +36,13 @@ test("账号没有存档时给出上传入口，上传后写入 revision 1", asy
   });
 
   await openPlanner(page);
-  await expect(page.locator("#saveText")).toBeVisible();
-
-  await editSomething(page);
   await openOverview(page);
-  await expect(page.locator("#syncStatus")).toHaveText(/上传到账号|自动保存到账号/);
+  await expect(page.locator("#syncStatus")).toHaveText("账号暂无存档 · 编辑后自动保存到账号");
+  expect(puts).toHaveLength(0);
 
   await page.getByRole("button", { name: "上传本机到账号" }).click();
   await expect(page.locator("#syncStatus")).toHaveText(/已保存到账号/);
-  expect(puts.length).toBeGreaterThan(0);
-  expect(puts[0].revision).toBe(0);
-  expect(puts[0].state).toMatchObject({ version: 1 });
+  expect(puts).toEqual([{ revision: 0, state: expect.objectContaining(localState) }]);
 });
 
 test("账号已有存档时直接载入，并按 revision 保存", async ({ page }) => {

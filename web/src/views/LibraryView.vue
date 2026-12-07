@@ -41,7 +41,10 @@
         </header>
         <p class="library-entry-desc">统一管理电子书、电影、电视剧与后续游戏收藏。</p>
         <div class="library-entry-body">
-          <template v-if="combinedTotal > 0">
+          <div v-if="loading" class="library-media-covers" aria-hidden="true">
+            <span v-for="index in 6" :key="index" class="library-media-skeleton__cover" />
+          </div>
+          <template v-else-if="combinedTotal > 0">
             <div class="library-media-stats">
               <span><strong>{{ mediaCountLabel(bookCount) }}</strong>电子书</span>
               <span><strong>{{ mediaCountLabel(media.counts.movie) }}</strong>电影</span>
@@ -49,14 +52,17 @@
               <span class="is-reserved"><strong>—</strong>游戏 · 即将接入</span>
             </div>
             <div v-if="previewCovers.length" class="library-media-covers">
-              <img
-                v-for="cover in previewCovers"
-                :key="cover.key"
-                :src="cover.src"
-                :alt="cover.alt"
-                loading="lazy"
-                decoding="async"
-              />
+              <template v-for="cover in previewCovers" :key="cover.key">
+                <img
+                  v-if="!failedCovers.has(cover.src)"
+                  :src="cover.src"
+                  :alt="cover.alt"
+                  loading="lazy"
+                  decoding="async"
+                  @error="failedCovers.add(cover.src)"
+                />
+                <span v-else class="library-media-cover-fallback" aria-hidden="true" />
+              </template>
             </div>
             <p v-if="recentNames" class="library-media-recent">最近新增：{{ recentNames }}</p>
           </template>
@@ -65,8 +71,9 @@
               <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h4l1.6 2H17.5A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-10Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
               <path d="M8 13.5h8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
             </svg>
-            <h3>媒体中心尚未同步内容</h3>
-            <p>后续将在这里查看书籍、电影、电视剧与游戏收藏。</p>
+            <h3>{{ statsUnavailable ? "统计暂不可用" : "媒体中心尚未同步内容" }}</h3>
+            <p>{{ statsUnavailable ? "无法读取媒体中心统计，请重试。" : "后续将在这里查看书籍、电影、电视剧与游戏收藏。" }}</p>
+            <el-button v-if="statsUnavailable" @click="reloadMedia">重新读取</el-button>
           </div>
         </div>
         <div class="library-entry-actions">
@@ -80,7 +87,7 @@
 
 <script setup lang="ts">
 import PageShell from "@/components/PageShell.vue";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { listShelf, shelfCoverURL, type ShelfBook } from "@/api/bookshelf";
 import { loadMediaOverview, mediaCoverURL, MEDIA_PREVIEW_LIMIT, type MediaOverview } from "@/api/media";
@@ -95,6 +102,9 @@ const toolTarget = isDesktopShell() ? undefined : "_blank";
 const tools = [{ key: "fefw-planner" }];
 const emptyMedia: MediaOverview = { total: 0, counts: {}, recent: [], previews: {}, partial: false };
 const media = ref<MediaOverview>(emptyMedia);
+const loading = ref(true);
+const loaded = ref(false);
+const failedCovers = reactive(new Set<string>());
 const shelfTotal = ref<number | undefined>(undefined);
 const shelfBooks = ref<ShelfBook[]>([]);
 const shelfFailed = ref(false);
@@ -107,9 +117,10 @@ const previewCovers = computed(() => {
   const shelfCovers = shelfBooks.value
     .filter((book) => Boolean(book.cover_mime))
     .map((book) => ({ key: `book-${book.id}`, src: shelfCoverURL(book.id), alt: book.title }));
-  const jellyfinCovers = media.value.recent
-    .filter((item) => Boolean(item.cover_id || item.id))
-    .map((item) => ({ key: `media-${item.id}`, src: mediaCoverURL(item.cover_id || String(item.id)), alt: item.Title }));
+  // 后端只认 32 位小写 hex 的 cover_id，没有封面的条目不进预览，避免拼出必然 404 的图片地址。
+  const jellyfinCovers = media.value.recent.flatMap(item =>
+    item.cover_id ? [{ key: `media-${item.id}`, src: mediaCoverURL(item.cover_id), alt: item.Title }] : [],
+  );
   return [...shelfCovers, ...jellyfinCovers].slice(0, MEDIA_PREVIEW_LIMIT);
 });
 const recentNames = computed(() =>
@@ -118,8 +129,10 @@ const recentNames = computed(() =>
     ...media.value.recent,
   ]),
 );
+const statsUnavailable = computed(() => (media.value.partial || shelfFailed.value) && combinedTotal.value === 0);
 const mediaBadge = computed(() => {
-  if ((media.value.partial || shelfFailed.value) && combinedTotal.value === 0) return "统计暂不可用";
+  if (!loaded.value) return "读取中…";
+  if (statsUnavailable.value) return "统计暂不可用";
   return `${combinedTotal.value} 件`;
 });
 
@@ -129,6 +142,7 @@ async function loadMedia() {
   shelfController?.abort();
   const controller = new AbortController();
   shelfController = controller;
+  loading.value = true;
   const [mediaResult, shelfResult] = await Promise.allSettled([
     loadMediaOverview(),
     listShelf(new URLSearchParams({ view: "shelf", page: "1" }), controller.signal),
@@ -149,6 +163,12 @@ async function loadMedia() {
     shelfBooks.value = [];
     shelfFailed.value = true;
   }
+  loading.value = false;
+  loaded.value = true;
+}
+
+function reloadMedia() {
+  void loadMedia();
 }
 
 onMounted(() => {
