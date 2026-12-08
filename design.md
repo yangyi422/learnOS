@@ -1,6 +1,6 @@
 # LifeOS / LearnOS 当前设计规范
 
-更新：2026-12-07。状态：**森系胶片 · 实体手账风（Botanical Editorial Personal OS）** 重构进行中，**阶段一（主题层）已落地并部署**；阶段二（布局与导航）、阶段三（3D 倾斜 + 全息 + 弹簧动效）、阶段四（命令面板 + 学习打卡热力图 + E2E 重写）未开始。适用：全站桌面与移动端。
+更新：2026-12-08。状态：**森系胶片 · 实体手账风（Botanical Editorial Personal OS）** 视觉与交互重构（阶段一至阶段四核心功能）已全部落地并部署；仅剩旧版皮肤轴 E2E 断言重写待收尾。适用：全站桌面与移动端。
 
 本文是当前视觉与导航的统一规范。三套皮肤（全息 HUD / 霓虹电路 / 流体玻璃）与 Modern Studio Warm-Paper 只作历史过程，不覆盖本文；后续改动应同步更新本文。
 
@@ -63,7 +63,7 @@ LifeOS / LearnOS 是每天使用的个人长期学习与生活管理工作台。
 - 导航选中态统一走 `--home-nav-active` / `--home-nav-active-text` / `--home-nav-active-shadow`，不再写死纸面胶囊或 `rgba(255,255,255,.09)`。
 - 各功能页面沿用最适合自身密度的结构（看板列、时间线、列表、双栏阅读、表格、知识路径图），共享统一的表面、圆角、阴影与按钮语法。
 
-**阶段二待办（不要在主题层里提前实现）**：移除卡片描边 / 页眉横线 / 列表分割线、内容区收敛到 `max-width: 1120px`、吸顶导航加滑动指示块（`NavSlider`）、右上角 5 色主题圆点（`ThemeDots`）。
+- **阶段二（布局与导航）已落地**：移除卡片描边 / 顶栏横线 / 主要列表分割线，内容区统一收敛到 `max-width: 1120px`，吸顶导航采用弹簧滑动指示块（`components/nav/NavSlider.vue`），顶栏右上角与移动端抽屉提供 5 色主题圆点（`components/nav/ThemeDots.vue`）。
 
 ## 3. 主题 token 阶
 
@@ -135,8 +135,9 @@ LifeOS / LearnOS 是每天使用的个人长期学习与生活管理工作台。
 
 ## 5. 动效与交互
 
-- **统一弹簧曲线** `--ease-spring: cubic-bezier(.34, 1.56, .64, 1)`：已在 `.el-button` 落地按压回弹（`:active` → `scale(.96)`）。导航滑块、待办勾选、热力图格子、看板拖拽落位、弹窗展开在阶段二/三接入。
-- **3D 倾斜 + 典藏全息扫光**（阶段三）：必须封装成独立指令/组件（`web/src/directives/tiltHolo.ts` + 可选 `web/src/components/fx/TiltCard.vue`），外层 `perspective: 1000px`、卡片 `transform-style: preserve-3d` + `will-change: transform`、最大倾角 `±13deg`、反向动态 `box-shadow`、前景层 `translateZ(28px)`、全息层 `pointer-events: none` + `mix-blend-mode: color-dodge|overlay` + `radial-gradient` + `--mx` / `--my`、`mouseleave` 弹簧回弹。**不要把这段样式写死进单个页面。**
+- **统一弹簧曲线** `--ease-spring: cubic-bezier(.34, 1.56, .64, 1)`：已全量落地到按钮按压（`:active` → `scale(.96)`）、顶栏导航滑块（`NavSlider`）、待办勾选（`PlanningTaskRow`）、复选框勾选、看板拖拽落位（`KanbanBoard`）、弹窗/抽屉展开（`theme.css`）、全局命令面板（`CommandPalette`）与打卡热力图格子点击（`CheckinHeatmap`）。
+- **3D 倾斜 + 典藏全息扫光**（阶段三已落地并微调）：已封装为共享样式 `web/src/styles/tilt-holo.css`、全局指令 `web/src/directives/tiltHolo.ts`（`v-tilt-holo`）和复用组件 `web/src/components/fx/TiltCard.vue`，具备外层 `perspective: 1000px`、卡片 `preserve-3d` + `will-change: transform`、`±8deg` 默认温润倾角（可配）、反向动态 `box-shadow`、前景 `.tilt-holo__depth`（`translateZ(22px)`）、全息箔片层（斜向扫光光束 + 径向高光 + 珍珠彩虹流光、`--mx`/`--my`、`pointer-events: none`）与 `560ms` 弹簧回弹，已接入媒体中心入口、书架/影视画廊、Steam 游戏库与学习学科卡。
+- **全局命令面板与热力图**（阶段四已落地）：`components/nav/CommandPalette.vue` 支持 `Ctrl / Cmd + K` 全局唤起、零摩擦快速录入收集箱、全站跳转与 5 主题切换；`components/workspace/CheckinHeatmap.vue` 落地工作台近 16 周手账打卡热力图，`--heat-0`~`--heat-4` 全部由 `--color-accent` 动态派生，随 5 套胶片色系同步变色。
 
 ## 6. 本轮范围、验证与后续阶段
 

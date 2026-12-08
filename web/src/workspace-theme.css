@@ -15,8 +15,12 @@
   --radius-panel: var(--radius-surface);
   --radius-control: var(--radius-field);  /* deprecated name; kept for consumers */
   --radius-button: var(--radius-pill);    /* deprecated name; kept for consumers */
-  --sidebar-width: 224px;
-  --width-standard: 1360px; --width-wide: 1360px; --width-board: 1248px; --width-reading: 760px; --width-lesson: 800px;
+  --sidebar-width: 0px;
+  --width-standard: var(--content-max-width, 1120px);
+  --width-wide: var(--content-max-width, 1120px);
+  --width-board: var(--content-max-width, 1120px);
+  --width-reading: 760px;
+  --width-lesson: 800px;
   /* 首页与业务页同一帧：切换路由时宽度不再变化。 */
   --home-max-width: var(--width-wide);
   --page-width-standard: var(--width-standard);
@@ -210,26 +214,18 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
    gutters so content is not stranded in a 1680px strip on a 2560/3840 viewport. */
 @media (min-width: 2200px) {
   :root {
-    --width-standard: 1600px;
-    --width-wide: 1600px;
-    --width-board: 1600px;
     --page-gutter: 40px;
     --card-padding: 32px;
-    --home-max-width: var(--width-wide);
     --home-grid-gap: 28px;
     --home-gutter: 40px;
   }
 }
 @media (min-width: 3200px) {
   :root {
-    --width-standard: 1840px;
-    --width-wide: 1840px;
-    --width-board: 1840px;
-    --width-reading: 880px;
-    --width-lesson: 920px;
+    --width-reading: 820px;
+    --width-lesson: 860px;
     --page-gutter: 56px;
     --card-padding: 36px;
-    --home-max-width: var(--width-wide);
     --home-grid-gap: 32px;
     --home-gutter: 56px;
   }
@@ -244,10 +240,9 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
   .mobile-nav-drawer .nav-link { min-height: 44px; }
 }
 
-/* 全站统一顶栏。Specificity exceeds the incumbent scoped base rules, including
-   teleported search/capture controls. Only material properties change, never dimensions. */
+/* 全站统一顶栏：无底部分割线，由导航滑块承载激活态。 */
 :root[data-theme] .app-shell .home-topbar {
-  border-bottom-color: var(--home-edge);
+  border-bottom: 0;
   box-shadow: none;
   -webkit-backdrop-filter: var(--home-bar-filter);
   backdrop-filter: var(--home-bar-filter);
@@ -265,17 +260,8 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
     background: var(--home-control-hover);
     border-color: var(--home-control-edge-hover);
   }
-  :root[data-theme] .app-shell--home .home-topnav > a:hover {
-    background: var(--home-tint);
-    color: var(--home-ink);
-  }
 }
 :root[data-theme] .app-shell--home .home-topnav > a { border-radius: 999px; }
-:root[data-theme] .app-shell--home .home-topnav > a[aria-current='page'] {
-  background: var(--home-nav-active);
-  color: var(--home-nav-active-text);
-  box-shadow: var(--home-nav-active-shadow);
-}
 :root[data-theme] .app-shell--home :is(.home-capture-button.el-button, .mobile-menu-button, .home-topnav > a, .capture-entry__submit):focus-visible,
 :root[data-theme] .app-shell--home :is(.home-search, .capture-entry):focus-within,
 :root[data-theme] .app-shell--home .home-account__button:focus-visible .home-account__avatar,

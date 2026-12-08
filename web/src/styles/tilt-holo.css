@@ -1,0 +1,130 @@
+/* ============================================================
+   3D 悬浮倾斜（Tilt）+ 典藏全息箔片反光扫光
+   由 directives/tiltHolo.ts 与 components/fx/TiltCard.vue 共用。
+   ============================================================ */
+
+.tilt-holo-stage {
+  perspective: 1000px;
+}
+
+.tilt-holo {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transform: perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1);
+  transition:
+    transform 560ms var(--ease-spring),
+    box-shadow 520ms var(--ease-spring),
+    background-color var(--motion-base) var(--motion-ease-standard);
+}
+
+.tilt-holo.is-tilting {
+  z-index: 4;
+  transform:
+    perspective(1000px)
+    rotateX(var(--tilt-rx, 0deg))
+    rotateY(var(--tilt-ry, 0deg))
+    scale3d(1.014, 1.014, 1.014);
+  box-shadow:
+    var(--tilt-shadow-x, 0px) var(--tilt-shadow-y, 16px) 34px -12px rgb(var(--shadow-tint) / .24),
+    0 4px 12px -4px rgb(var(--shadow-tint) / .1) !important;
+  transition:
+    transform 220ms cubic-bezier(.22, 1, .36, 1),
+    box-shadow 260ms cubic-bezier(.22, 1, .36, 1),
+    background-color var(--motion-fast) ease;
+}
+
+:root[data-theme='darkroom'] .tilt-holo.is-tilting {
+  box-shadow:
+    var(--tilt-shadow-x, 0px) var(--tilt-shadow-y, 18px) 42px -10px rgb(0 0 0 / .68),
+    0 6px 16px -4px rgb(0 0 0 / .48) !important;
+}
+
+/* 前景立体景深层：标题、评分、徽章等浮起 22px */
+.tilt-holo__depth {
+  transform: translateZ(22px);
+  transform-style: preserve-3d;
+}
+
+/* 全息箔片反光层：斜向扫光光束 + 光标径向柔光 + 低饱和珍珠彩虹渐变 */
+.tilt-holo__glare {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: overlay;
+  background-image:
+    linear-gradient(
+      115deg,
+      transparent 34%,
+      rgba(255, 255, 255, .28) 44%,
+      rgba(255, 255, 255, .74) 50%,
+      rgba(255, 255, 255, .24) 56%,
+      transparent 66%
+    ),
+    radial-gradient(
+      circle 240px at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, .48) 0%,
+      rgba(255, 255, 255, .14) 30%,
+      transparent 68%
+    ),
+    linear-gradient(
+      calc(118deg + var(--tilt-ry, 0deg) * 2.2),
+      rgba(218, 178, 152, .28) 0%,
+      rgba(164, 202, 188, .32) 30%,
+      rgba(182, 178, 218, .30) 60%,
+      rgba(232, 204, 160, .28) 88%,
+      rgba(218, 178, 152, .22) 100%
+    );
+  background-size: 260% 260%, 100% 100%, 220% 220%;
+  background-position: var(--beam-x, 50%) var(--beam-y, 50%), 0 0, var(--mx, 50%) var(--my, 50%);
+  transition:
+    opacity 300ms ease,
+    background-position 220ms cubic-bezier(.22, 1, .36, 1);
+}
+
+:root[data-theme='darkroom'] .tilt-holo__glare {
+  mix-blend-mode: color-dodge;
+  background-image:
+    linear-gradient(
+      115deg,
+      transparent 35%,
+      rgba(255, 240, 216, .14) 44%,
+      rgba(255, 246, 230, .42) 50%,
+      rgba(255, 240, 216, .14) 56%,
+      transparent 65%
+    ),
+    radial-gradient(
+      circle 240px at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 244, 224, .28) 0%,
+      rgba(200, 155, 110, .12) 32%,
+      transparent 68%
+    ),
+    linear-gradient(
+      calc(118deg + var(--tilt-ry, 0deg) * 2.2),
+      rgba(200, 155, 110, .16) 0%,
+      rgba(127, 160, 138, .18) 32%,
+      rgba(162, 154, 198, .16) 64%,
+      rgba(216, 182, 138, .16) 100%
+    );
+}
+
+.tilt-holo.is-tilting > .tilt-holo__glare {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce), (hover: none) and (pointer: coarse) {
+  .tilt-holo,
+  .tilt-holo.is-tilting {
+    transform: none !important;
+    transition: none;
+  }
+  .tilt-holo__depth {
+    transform: none;
+  }
+  .tilt-holo__glare {
+    display: none;
+  }
+}

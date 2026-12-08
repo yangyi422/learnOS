@@ -24,12 +24,13 @@ defineEmits<{ complete: [task: PlanningTask]; open: [task: PlanningTask]; today:
 function contextLabel(value: string) { return value === 'work' ? '工作' : value === 'life' ? '生活' : '未分类' }
 </script>
 <style scoped>
-.plan-task { display:flex; align-items:flex-start; gap:12px; padding:12px 10px; margin-inline:-10px; border-radius:12px; border-bottom:1px solid var(--home-edge); transition:background-color 140ms ease; }
-.plan-task:last-of-type { border-bottom-color:transparent; }
+.plan-task { display:flex; align-items:flex-start; gap:12px; padding:12px 10px; margin-inline:-10px; border-radius:12px; transition:background-color 140ms ease, transform var(--motion-fast) var(--ease-spring); }
 .plan-task:hover { background:var(--color-surface); }
-.plan-task__complete { flex:none; display:grid; place-items:center; width:20px; height:20px; margin-top:3px; padding:0; border:1.5px solid var(--control-border-hover); border-radius:50%; background:transparent; color:transparent; cursor:pointer; transition:border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
-.plan-task__complete svg { width:12px; height:12px; stroke-width:2.4; }
-.plan-task__complete:hover { border-color:var(--home-primary); background:var(--home-primary); color:var(--home-primary-text); }
+.plan-task__complete { flex:none; display:grid; place-items:center; width:20px; height:20px; margin-top:3px; padding:0; border:1.5px solid var(--control-border-hover); border-radius:50%; background:transparent; color:transparent; cursor:pointer; transition:transform var(--motion-spring) var(--ease-spring), border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
+.plan-task__complete svg { width:12px; height:12px; stroke-width:2.4; transform:scale(.72); transition:transform var(--motion-spring) var(--ease-spring); }
+.plan-task__complete:hover { transform:scale(1.14); border-color:var(--home-primary); background:var(--home-primary); color:var(--home-primary-text); }
+.plan-task__complete:hover svg { transform:scale(1); }
+.plan-task__complete:active { transform:scale(.84); }
 .plan-task__more { flex:none; display:grid; place-items:center; width:28px; height:28px; padding:0; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--home-muted); cursor:pointer; }
 .plan-task__more svg { width:16px; height:16px; }
 .plan-task__more:hover { background:var(--home-tint); color:var(--home-ink); }
@@ -40,8 +41,9 @@ function contextLabel(value: string) { return value === 'work' ? '工作' : valu
 .plan-task__meta span + span::before { content:'·'; margin-right:6px; opacity:.45; }
 .plan-task__date.is-overdue { color:var(--color-danger); font-weight:500; }
 .plan-task__actions { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:none; }
-.plan-task__today { min-height:28px; padding:0 8px; border:1px solid var(--home-edge); border-radius:999px; background:var(--color-surface); color:var(--home-ink); font:inherit; font-size:12px; cursor:pointer; }
+.plan-task__today { min-height:28px; padding:0 8px; border:1px solid var(--home-edge); border-radius:999px; background:var(--color-surface); color:var(--home-ink); font:inherit; font-size:12px; cursor:pointer; transition:transform var(--motion-fast) var(--ease-spring), border-color 140ms ease, background-color 140ms ease; }
 .plan-task__today:hover { border-color:var(--control-border-hover); }
+.plan-task__today:active { transform:scale(.96); }
 button:focus-visible { outline:2px solid var(--home-link); outline-offset:3px; }
 button:disabled { opacity:.55; cursor:wait; }
 @media(max-width:700px) { .plan-task__complete,.plan-task__more,.plan-task__today { min-width:44px; min-height:44px; } .plan-task__complete { width:44px; height:44px; border:0; position:relative; } .plan-task__complete::before { content:''; position:absolute; width:22px; height:22px; border:1.5px solid var(--control-border-hover); border-radius:50%; } }

@@ -44,7 +44,7 @@
             <LifeCaptureButton v-if="selectedProject.status === 'completed'" source-type="project" :source-id="selectedProject.id" />
           </div>
         </div>
-        <KanbanBoard :tasks="tasks" :projects="projectMap" :selected-project-id="selectedProjectID" :active-task-id="taskDrawerOpen ? editingTask?.id ?? null : null" :done-count="doneCount" :busy="busy || loading" :today="today" :selecting="archiveSelecting" :selected-ids="archiveSelectedIDs" @open="openTask" @add="openNewTask" @move="handleMove" @more-done="loadMoreDone" @toggle-select="toggleArchiveSelect" />
+        <KanbanBoard :tasks="tasks" :projects="projectMap" :selected-project-id="selectedProjectID" :active-task-id="taskDrawerOpen ? editingTask?.id ?? null : null" :done-count="doneCount" :busy="busy || loading" :today="today" :selecting="archiveSelecting" :selected-ids="archiveSelectedIDs" @open="openTask" @add="openNewTask" @move="handleMove" @more-done="loadMoreDone" @toggle-select="toggleArchiveSelect" @quick-archive="quickArchiveTask" />
         <details v-if="selectedProjectID" class="project-records" @toggle="recordsExpanded = ($event.target as HTMLDetailsElement).open"><summary>项目记录</summary><RecordsPanel v-if="recordsExpanded" :key="selectedProjectID" :project-id="selectedProjectID" /></details>
       </template>
 
@@ -261,13 +261,13 @@ function reportMoveFailure(reason: unknown) {
   })
 }
 
-async function load() {
+async function load(options?: { silent?: boolean }) {
   const sequence = ++loadSequence
   loadController?.abort()
   const controller = loadController = new AbortController()
   const scope = view.value === 'today' ? `today:${today.value}` : `${requestedProjectKey.value}:${view.value}:${archivedView.value}`
   if (scope !== loadScope) { tasks.value = []; todayView.value = null; loadScope = scope }
-  loading.value = true
+  if (!options?.silent) loading.value = true
   error.value = ''
   try {
     const projectList = await listProjects(controller.signal)
@@ -360,6 +360,43 @@ async function changeTaskStatus(task: ProjectTask, status: TaskStatus) {
   if (task.status === status) return
   await persistTask(() => updateTask(task.id, { status, expected_updated_at: task.updated_at }))
 }
+async function quickArchiveTask(task: ProjectTask) {
+  if (busy.value || loading.value || task.archived_at) return
+  busy.value = true
+  const originalTasks = tasks.value
+  tasks.value = originalTasks.filter(item => item.id !== task.id)
+  if (editingTask.value?.id === task.id) taskDrawerOpen.value = false
+  try {
+    await archiveTasks([task.id])
+    await load({ silent: true })
+    const handle = ElMessage({
+      type: 'success',
+      duration: 4500,
+      message: h('span', { style: 'display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap' }, [
+        h('span', `已归档「${task.title}」`),
+        h('button', {
+          type: 'button',
+          style: 'border:0;border-radius:999px;background:var(--color-accent-soft);color:var(--color-accent);font:inherit;font-size:12px;padding:2px 10px;cursor:pointer',
+          onClick: async () => {
+            handle.close()
+            try {
+              await archiveTasks([task.id], false)
+              await load({ silent: true })
+              ElMessage.success('已撤销归档')
+            } catch (reason) {
+              ElMessage.error(message(reason))
+            }
+          },
+        }, '撤销'),
+      ]),
+    })
+  } catch (reason) {
+    tasks.value = originalTasks
+    ElMessage.error(message(reason))
+  } finally {
+    busy.value = false
+  }
+}
 async function archiveTask(task: ProjectTask) {
   if (task.archived_at) {
     await run(async () => { await archiveTasks([task.id], false); taskDrawerOpen.value = false; ElMessage.success('已取消归档，任务恢复至已完成列') })
@@ -399,11 +436,11 @@ async function handleMove(payload: { task: ProjectTask; status: TaskStatus; befo
     const saved = await moveTask(payload.task.id, { status: payload.status, before_id: payload.before_id, after_id: payload.after_id, expected_updated_at: payload.task.updated_at })
     if (`${projectKey.value}:${view.value}` === scope) tasks.value = tasks.value.map(task => task.id === saved.id ? saved : task)
     optimisticDoneDelta.value = 0
-    await load()
+    await load({ silent: true })
   } catch (reason) {
     if (`${projectKey.value}:${view.value}` === scope) tasks.value = originalTasks
     optimisticDoneDelta.value = 0
-    await load()
+    await load({ silent: true })
     reportMoveFailure(reason)
   } finally { busy.value = false }
 }

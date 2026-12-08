@@ -56,6 +56,7 @@ time,
 .num,
 .tabular,
 .life-event-date,
+.life-month,
 .plan-task__date,
 .knowledge-tree-unit__number,
 .kanban-column__count,
@@ -68,7 +69,17 @@ time,
 .library-media-stats strong,
 .media-episode__code,
 .review-money dd,
-.review-money b {
+.review-money b,
+.review-categories b,
+.finance-totals strong,
+.finance-month-values,
+.finance-month-values b,
+.finance-month-difference strong,
+.finance-rank-row > :not(:first-child),
+.asset-composition strong,
+.asset-preview b,
+.asset-axis,
+.el-table td.is-right .cell {
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
 }
@@ -115,6 +126,13 @@ time,
   --board-count-bg: var(--color-surface-subtle);
   --focus-ring: color-mix(in srgb, var(--color-focus) 20%, transparent);
   --focus-surface: var(--color-accent-soft);
+
+  /* 打卡热力图 5 档色阶：全部由当前主题强调色动态派生，切 5 套主题同步变色 */
+  --heat-0: color-mix(in srgb, var(--color-text) 6%, var(--color-surface-subtle));
+  --heat-1: color-mix(in srgb, var(--color-accent) 26%, var(--color-surface));
+  --heat-2: color-mix(in srgb, var(--color-accent) 52%, var(--color-surface));
+  --heat-3: color-mix(in srgb, var(--color-accent) 76%, var(--color-surface));
+  --heat-4: var(--color-accent);
 
   /* 旧「Steep」语义：并入强调色，不再单独维护 */
   --steep-peach: var(--color-accent-soft);
@@ -454,11 +472,74 @@ body::after {
 }
 .el-button:not(:disabled):not(.is-disabled):active { transform: scale(.96); }
 
-/* 弹窗展开用弹簧：Element Plus 的 dialog-fade / drawer 走 CSS 变量 */
+/* 复选框勾选弹簧 */
+.el-checkbox__inner {
+  transition: transform var(--motion-spring) var(--ease-spring), background-color var(--motion-fast) ease, border-color var(--motion-fast) ease !important;
+}
+.el-checkbox__input.is-checked .el-checkbox__inner {
+  animation: learnos-check-pop var(--motion-spring) var(--ease-spring);
+}
+@keyframes learnos-check-pop {
+  0% { transform: scale(.82); }
+  55% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+/* 弹窗 / 抽屉展开用弹簧 */
 :root {
   --el-transition-duration: var(--motion-base);
+}
+.dialog-fade-enter-active .el-dialog {
+  animation: learnos-dialog-spring-in var(--motion-spring) var(--ease-spring);
+}
+.dialog-fade-leave-active .el-dialog {
+  animation: learnos-dialog-spring-out var(--motion-fast) var(--motion-ease-exit);
+}
+@keyframes learnos-dialog-spring-in {
+  0% { opacity: 0; transform: scale(.93) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes learnos-dialog-spring-out {
+  0% { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(.96) translateY(6px); }
+}
+.el-drawer {
+  transition: transform var(--motion-spring) var(--ease-spring) !important;
+}
+
+/* 切页防闪烁与防横向抖动：
+   1. scrollbar-gutter: stable 防止有/无滚动条切换时居中 1120px 版心左右跳动；
+   2. .el-loading-mask 改用当前主题画布色并延迟 180ms 显影，本地快请求零白闪；
+   3. .page-shell 轻柔 140ms 淡入，切换更连贯。 */
+html {
+  scrollbar-gutter: stable;
+}
+
+.el-loading-mask {
+  background-color: color-mix(in srgb, var(--color-canvas) 74%, transparent) !important;
+  animation: learnos-loading-reveal 160ms ease 180ms both;
+}
+.el-loading-spinner .path {
+  stroke: var(--color-accent) !important;
+}
+@keyframes learnos-loading-reveal {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.app-shell .page-shell {
+  animation: learnos-page-fade 140ms var(--motion-ease-enter);
+}
+@keyframes learnos-page-fade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .el-button:not(:disabled):not(.is-disabled):active { transform: none; }
+  .el-checkbox__input.is-checked .el-checkbox__inner,
+  .dialog-fade-enter-active .el-dialog,
+  .dialog-fade-leave-active .el-dialog,
+  .el-loading-mask,
+  .app-shell .page-shell { animation: none; }
 }

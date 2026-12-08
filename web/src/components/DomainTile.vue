@@ -1,7 +1,8 @@
 <template>
   <article
+    v-tilt-holo
     class="domain-tile"
-        role="button"
+    role="button"
     tabindex="0"
     @click="$emit('open')"
     @keydown.enter.self="$emit('open')"
@@ -20,7 +21,7 @@
         </template>
       </el-dropdown>
     </div>
-    <h3>{{ course.name }}</h3>
+    <h3 class="tilt-holo__depth">{{ course.name }}</h3>
     <div class="domain-tile__progress"><span>课程生成度</span><strong>{{ course.generation_progress }}%</strong></div>
     <el-progress :percentage="course.generation_progress" :show-text="false" :stroke-width="4" />
     <div class="domain-tile__progress"><span>学习覆盖度</span><strong>{{ course.coverage_progress }}%</strong></div>

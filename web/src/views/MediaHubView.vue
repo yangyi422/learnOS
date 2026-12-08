@@ -15,6 +15,7 @@
       <RouterLink
         v-for="entry in entries"
         :key="entry.kind"
+        v-tilt-holo
         :to="entry.route"
         class="media-entry-card"
       >
@@ -36,7 +37,7 @@
             <em v-if="entry.kind !== 'game'">{{ entry.placeholder }}</em>
           </span>
         </div>
-        <div class="media-entry-body">
+        <div class="media-entry-body tilt-holo__depth">
           <div class="media-entry-title">
             <h2>{{ entry.label }}</h2>
             <span class="media-entry-status" :class="{ 'is-unavailable': entry.unavailable }">{{ entry.status }}</span>

@@ -1,5 +1,5 @@
 .finance-back { color: var(--text-secondary); font-size: 13px; text-decoration: none; }
-.finance-tabs { border-bottom: 1px solid var(--border-subtle); padding-bottom: 12px; }
+.finance-tabs { padding-bottom: 12px; }
 .life-tabs a { color: var(--text-secondary); padding: 8px 12px; text-decoration: none; font-size: 14px; }
 .finance-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .finance-filters .el-select, .finance-filters .el-input { width: 160px; }
@@ -8,12 +8,12 @@
 .finance-content { min-height: 200px; }
 .finance-content h2 { font-size: 18px; font-weight: 600; margin: 18px 0 8px; }
 .finance-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 18px 0; }
-.finance-totals button { padding: 24px; border: 1px solid var(--border-subtle); border-radius: 9px; background: var(--bg-surface); color: var(--text-primary); cursor: pointer; text-align: left; min-width: 0; }
+.finance-totals button { padding: 24px; border: 0; border-radius: 16px; background: var(--bg-surface); color: var(--text-primary); cursor: pointer; text-align: left; min-width: 0; }
 .finance-totals span { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; }
 .finance-totals strong { font-size: clamp(20px, 2.5vw, 30px); font-weight: 600; overflow-wrap: anywhere; }
 .finance-section { margin-top: 28px; }
 .finance-trend { max-width: 850px; }
-.finance-month { display: grid; grid-template-columns: 140px 1fr 180px; align-items: center; gap: 18px; padding: 14px 0; width: 100%; border: 0; border-bottom: 1px solid var(--border-subtle); background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; }
+.finance-month { display: grid; grid-template-columns: 140px 1fr 180px; align-items: center; gap: 18px; padding: 14px 10px; width: 100%; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .finance-month small { color: var(--text-secondary); font-size: var(--font-meta); }
 .finance-bars { display: flex; flex-direction: column; gap: 5px; }
 .finance-bars i { height: 6px; border-radius: 2px; display: block; }
@@ -21,7 +21,7 @@
 .finance-bars .expense { background: var(--text-secondary); opacity: .5; }
 .finance-month-values { font-size: var(--font-meta); color: var(--text-secondary); text-align: right; line-height: 1.7; }
 .finance-rank { max-width: 850px; margin-bottom: 28px; }
-.finance-rank-row { display: grid; grid-template-columns: 1fr 65px 150px 65px; gap: 12px; align-items: center; width: 100%; padding: 14px 10px; border: 0; border-bottom: 1px solid var(--border-subtle); background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; font-size: 14px; }
+.finance-rank-row { display: grid; grid-template-columns: 1fr 65px 150px 65px; gap: 12px; align-items: center; width: 100%; padding: 14px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; font-size: 14px; transition: background-color 150ms ease; }
 .finance-rank-row span { color: var(--text-secondary); }
 .finance-rank details { padding: 8px 12px; color: var(--text-secondary); font-size: 13px; }
 .finance-rank summary { cursor: pointer; }
@@ -33,7 +33,7 @@
 .finance-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 18px 0; }
 .finance-errors { max-height: 280px; overflow-y: auto; padding-left: 22px; font-size: 13px; line-height: 1.8; }
 .finance-preview-rows { font-size: 13px; max-height: 240px; overflow-y: auto; overflow-wrap: anywhere; }
-.finance-batch { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border-subtle); padding: 16px 0; overflow-wrap: anywhere; }
+.finance-batch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 10px; border-radius: 10px; overflow-wrap: anywhere; }
 .finance-batch strong { font-size: 14px; }
 .finance-batch small { color: var(--text-secondary); }
 .finance-raw { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: 12px 18px; font-size: 14px; }

@@ -4,39 +4,39 @@
    Static cards rely on quiet tonal paper steps with no drop shadow;
    floating controls, composers, and dialogs stay crisp and legible. */
 
-/* Recipe: surface — 纸面卡片：画布/卡片明度差 + 极轻环境阴影。 */
+/* Recipe: surface — 纸面卡片：靠画布/卡片明度差 + 极轻环境阴影建立层级，移除 1px 描边。 */
 .app-shell :is(.page-shell,.main-content) :is(.el-card,.current-focus,.dashboard-onboarding,.domain-tile,.discovery-card,.project-list-card,.life-event-card,.life-goal-card,.library-collection-card,.library-entry-card,.media-card,.media-entry-card),
 .app-shell .review-sections > section,
 .app-shell .is-list:not(.has-reader) .library-page-link {
-  border: 1px solid var(--color-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-surface);
   background: var(--color-surface);
   box-shadow: var(--studio-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard);
+  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard);
 }
 /* Compact workbench & metric surfaces stay crisp studio paper. */
 .app-shell .page-shell .task-card {
-  border: 1px solid var(--color-border);
+  border: 1px solid transparent;
   border-radius: 14px;
   background: var(--color-surface);
   box-shadow: var(--studio-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard);
+  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard);
 }
 .app-shell .finance-totals > button {
-  border: 1px solid var(--color-border);
+  border: 1px solid transparent;
   border-radius: 16px;
   background: var(--color-surface);
   box-shadow: var(--studio-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard);
+  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard);
 }
 .login-page .login-card {
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: 20px;
   background: var(--color-surface);
   box-shadow: var(--studio-card-shadow);
@@ -46,7 +46,7 @@
 /* Recipe: reading — 阅读与工作面板；学习流保持无框。 */
 .app-shell .page-shell :is(.inbox-list,.finance-content,.library-reader,.life-note-editor) {
   padding: 24px;
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-surface);
   background: var(--color-surface);
   box-shadow: var(--studio-card-shadow);
@@ -59,18 +59,15 @@
 @media (hover: hover) {
   .app-shell :is(.page-shell,.main-content) :is(.domain-tile,.discovery-card,.project-list-card,.life-event-card,.life-goal-card,.library-collection-card,.media-card,.media-entry-card):hover,
   .app-shell .is-list:not(.has-reader) .library-page-link:hover {
-    border-color: var(--control-border-hover);
-    background-color: var(--color-surface);
+    background-color: var(--color-surface-hover);
     box-shadow: var(--studio-card-shadow-hover);
   }
   .app-shell .page-shell .task-card:hover {
-    border-color: var(--control-border-hover);
-    background-color: var(--color-surface);
+    background-color: var(--color-surface-hover);
     box-shadow: var(--studio-card-shadow-hover);
   }
   .app-shell .finance-totals > button:hover {
-    border-color: var(--control-border-hover);
-    background-color: var(--color-surface);
+    background-color: var(--color-surface-hover);
     box-shadow: var(--studio-card-shadow-hover);
   }
 }
@@ -81,16 +78,17 @@
   --el-table-bg-color: var(--color-surface);
   --el-table-tr-bg-color: var(--color-surface);
   --el-table-header-bg-color: var(--color-surface-subtle);
-  --el-table-row-hover-bg-color: var(--material-reading-fill);
-  --el-table-border-color: var(--color-border);
+  --el-table-row-hover-bg-color: var(--color-surface-hover);
+  --el-table-border-color: color-mix(in srgb, var(--color-text) 6%, transparent);
   --el-table-text-color: var(--color-text-secondary);
   --el-table-header-text-color: var(--color-text);
   border-radius: 14px;
-  border: 1px solid var(--color-border);
+  border: 0;
+  box-shadow: var(--studio-card-shadow);
   background: var(--color-surface);
 }
 .app-shell .learning-composer { border-radius: 20px; background: var(--color-surface); border: 1px solid var(--control-border); box-shadow: var(--shadow-popover); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.el-dialog, .el-drawer { background: var(--drawer-bg); backdrop-filter: none; border-color: var(--color-border); box-shadow: var(--drawer-shadow); }
+.el-dialog, .el-drawer { background: var(--drawer-bg); backdrop-filter: none; border: 0; box-shadow: var(--drawer-shadow); }
 .el-popper, .el-message-box { --el-bg-color-overlay: var(--color-surface); background: var(--color-surface); }
 .el-button--primary.is-plain:not(:hover) { --el-button-text-color: var(--color-link); }
 @media (max-width: 700px) {

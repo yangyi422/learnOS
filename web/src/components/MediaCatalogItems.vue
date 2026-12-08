@@ -1,12 +1,12 @@
 <template>
   <ul :class="['media-catalog', gallery ? 'media-grid' : 'media-list']" :aria-label="label">
     <li v-for="item in items" :key="item.id">
-      <button type="button" :class="gallery ? 'media-card' : 'media-list__row'" :disabled="disabled" @click="emit('open', item.id)">
+      <button v-tilt-holo="gallery && !disabled" type="button" :class="gallery ? 'media-card' : 'media-list__row'" :disabled="disabled" @click="emit('open', item.id)">
         <span :class="['media-catalog-cover', gallery ? 'media-cover' : 'media-list__cover']" aria-hidden="true">
           <img v-if="item.cover && !failedCovers.has(item.cover)" :src="item.cover" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" @error="failedCovers.add(item.cover)" />
           <span v-else>{{ item.coverLabel || '无封面' }}</span>
         </span>
-        <span class="media-list__text">
+        <span :class="['media-list__text', { 'tilt-holo__depth': gallery }]">
           <strong :title="item.title">{{ item.title }}</strong>
           <span v-if="item.meta" class="media-card__meta">{{ item.meta }}</span>
           <span v-if="item.status" class="media-card__meta">{{ item.status }}</span>

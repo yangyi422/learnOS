@@ -1,4 +1,4 @@
-.life-toolbar { display:flex; flex-wrap:wrap; gap:14px; align-items:center; padding-bottom:18px; border-bottom:1px solid var(--border-subtle); }
+.life-toolbar { display:flex; flex-wrap:wrap; gap:14px; align-items:center; padding-bottom:18px; }
 .life-tabs { display:flex; flex-wrap:wrap; gap:16px; margin-right:auto; max-width:100%; }
 .life-tabs button { border:0; border-radius:0; border-bottom:2px solid transparent; background:transparent; color:var(--text-secondary); padding:var(--space-2) 4px; min-height:var(--control-height); cursor:pointer; font:inherit; }
 .life-tabs button[aria-selected=true] { border-bottom-color:var(--color-primary); color:var(--color-primary); font-weight:600; }
@@ -7,7 +7,7 @@
 .life-reading h2 { font-size:24px; line-height:1.5; margin:16px 0; overflow-wrap:anywhere; }
 .life-reading { line-height:1.8; overflow-wrap:anywhere; }
 .life-reading > .linked-text { white-space:pre-wrap; }
-.life-source { padding-top:18px; border-top:1px solid var(--border-subtle); }
+.life-source { padding-top:18px; }
 .life-dialog .el-dialog__body { max-height:65dvh; overflow:auto; }
 .life-dialog .el-form-item .el-select, .life-dialog .el-date-editor { width:100%; }
 .life-dialog .el-alert { margin-bottom:16px; }
@@ -21,14 +21,14 @@
 .life-month { margin:24px 0 16px; font-size:14px; color:var(--text-secondary); font-weight:500; }
 .life-event-row { display:grid; grid-template-columns:86px 1fr; gap:20px; padding:0 0 16px; }
 .life-event-date { color:var(--text-secondary); font-size:13px; padding-top:19px; text-align:right; }
-.life-event-card { position:relative; text-align:left; font:inherit; color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:var(--radius-card); background:var(--bg-surface); padding:16px 20px; cursor:pointer; width:100%; min-width:0; }
-.life-event-card:hover { border-color:var(--card-border-hover); box-shadow:var(--shadow-card); }
+.life-event-card { position:relative; text-align:left; font:inherit; color:var(--text-primary); border:0; border-radius:var(--radius-card); background:var(--bg-surface); padding:16px 20px; cursor:pointer; width:100%; min-width:0; }
+.life-event-card:hover { background:var(--color-surface-hover); box-shadow:var(--shadow-card-hover); }
 .life-event-card.is-milestone { border-left:3px solid var(--color-primary); }
 .life-event-card h3 { margin:0 0 7px; font-size:var(--font-card-title); font-weight:600; overflow-wrap:anywhere; }
 .life-event-card p { margin:0 0 12px; color:var(--text-secondary); font-size:14px; line-height:1.7; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; white-space:pre-wrap; }
 .life-goals { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; padding-top:24px; }
 .life-goal-card { min-height:140px; }
-.life-history { padding:18px 0; border-top:1px solid var(--border-subtle); }
+.life-history { padding:18px 0; }
 .life-history h3 { font-size:16px; margin:0 0 14px; }
 .life-history-entry { padding:14px 0; border-bottom:1px solid var(--border-subtle); }
 .life-history-entry p { margin:8px 0; white-space:pre-wrap; }

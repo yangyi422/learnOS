@@ -110,14 +110,12 @@
       </div>
 
       <div class="home-right-lane">
-        <section class="home-section capture-section glass-tier" aria-labelledby="capture-title">
-          <SectionHeader title="快速记录" id="capture-title">
-            <template #actions>
-              <RouterLink class="capture-inbox-link" to="/inbox">
-                {{ home.errors.inbox ? '收集箱 →' : `收集箱 · ${home.inbox?.count ?? 0} 条 →` }}
-              </RouterLink>
-            </template>
-          </SectionHeader>
+        <section class="home-section capture-section glass-tier" aria-label="快速记录">
+          <div class="capture-section__bar">
+            <RouterLink class="capture-inbox-link" to="/inbox">
+              {{ home.errors.inbox ? '收集箱 →' : `收集箱 · ${home.inbox?.count ?? 0} 条 →` }}
+            </RouterLink>
+          </div>
           <form class="capture-entry" @submit.prevent="submitInlineCapture" @click="focusInlineCapture">
             <textarea
               ref="inlineCaptureInput"
@@ -142,6 +140,8 @@
           </form>
           <p v-if="inlineCaptureError" class="capture-entry__error" role="alert">{{ inlineCaptureError }}</p>
         </section>
+
+        <CheckinHeatmap />
 
         <section v-if="learningVisible" class="home-section learning-section learning-section--compact glass-tier" aria-labelledby="learning-title">
           <WorkspaceIcon name="courses" class="home-section__icon" />
@@ -230,6 +230,7 @@
 
 <script setup lang="ts">
 import DailyPlanPanel from '@/components/workspace/DailyPlanPanel.vue'
+import CheckinHeatmap from '@/components/workspace/CheckinHeatmap.vue'
 import MobileHomeCapture from '@/components/workspace/MobileHomeCapture.vue'
 import { subscribeTaskChanges } from '@/task-changes'
 import PageShell from '@/components/PageShell.vue'
@@ -469,6 +470,7 @@ async function submitInlineCapture() {
     if (inlineCaptureInput.value) inlineCaptureInput.value.style.height = ''
     mobileCapture.value?.close()
     captured(item)
+    window.dispatchEvent(new CustomEvent('learnos:inbox-changed'))
     ElMessage.success('已保存到收集箱')
   } catch (reason) {
     inlineCaptureError.value = reason instanceof Error ? reason.message : '保存失败，请重试。'
@@ -545,8 +547,8 @@ onBeforeUnmount(() => {
 }
 .workspace-home :deep(.page-header) { margin-bottom: 32px; }
 .workspace-home :deep(.page-header__copy) { display: flex; flex-direction: column-reverse; gap: 6px; }
-.workspace-home :deep(.page-header h1) { font-family: var(--font-ui); font-size: clamp(28px, 3vw, 36px); font-weight: 600; line-height: 1.2; letter-spacing: -.03em; color: var(--home-ink); }
-.workspace-home :deep(.page-header__description) { margin-top: 0; font-size: 13px; font-weight: 500; letter-spacing: .01em; color: var(--home-muted); }
+.workspace-home :deep(.page-header h1) { font-family: var(--font-display); font-size: clamp(28px, 3vw, 36px); font-weight: 600; line-height: 1.25; letter-spacing: -.02em; color: var(--home-ink); }
+.workspace-home :deep(.page-header__description) { margin-top: 0; font-family: var(--font-numeric); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 500; letter-spacing: .01em; color: var(--home-muted); }
 
 /* Asymmetric 2-Column Editorial Studio: Action Stage (left) + Quiet Stream (right) */
 .workspace-home__grid { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1.58fr) minmax(300px, .92fr); align-items: start; gap: 28px 36px; }
@@ -626,6 +628,7 @@ onBeforeUnmount(() => {
 
 /* Standalone Floating Capture Composer */
 .capture-section { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.capture-section__bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .capture-inbox-link {
   font-size: 12.5px;
   font-weight: 500;
@@ -731,8 +734,7 @@ onBeforeUnmount(() => {
 .learning-row__meta small { font-size: inherit; }
 
 .home-recent-grid { display: grid; }
-.home-recent-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 12px; align-items: start; gap: 10px; min-width: 0; padding: 10px 8px; margin-inline: -8px; border-radius: 10px; border-bottom: 1px solid var(--home-edge); text-decoration: none; color: var(--home-ink); transition: background-color 140ms ease; }
-.home-recent-row:last-child { border-bottom: 0; }
+.home-recent-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 12px; align-items: start; gap: 10px; min-width: 0; padding: 10px 8px; margin-inline: -8px; border-radius: 10px; text-decoration: none; color: var(--home-ink); transition: background-color 140ms ease; }
 .home-recent-row:hover { background: var(--color-surface); }
 .home-recent-icon { display: grid; place-items: center; width: 24px; height: 26px; border-radius: 5px; overflow: hidden; color: var(--home-muted); }
 .home-recent-icon svg { width: 16px; height: 16px; }

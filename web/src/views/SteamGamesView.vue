@@ -101,6 +101,7 @@
         <ul v-if="filteredGames.length" :class="gallery ? 'steam-grid' : 'steam-list'" aria-label="我的游戏">
           <li v-for="game in filteredGames" :key="game.app_id">
             <RouterLink
+              v-tilt-holo="gallery"
               :to="`/explore/library/media/games/${game.app_id}`"
               :class="[gallery ? 'steam-game-card' : 'steam-game-row', { 'is-perfect': isPerfect(game) }]"
             >
@@ -138,7 +139,7 @@
                 <SteamPerfectSeal v-if="gallery && isPerfect(game)" variant="corner" class="steam-perfect-corner" />
               </div>
 
-              <div :class="gallery ? 'steam-game-card__body' : 'steam-game-row__body'">
+              <div :class="[gallery ? 'steam-game-card__body tilt-holo__depth' : 'steam-game-row__body']">
                 <div class="steam-game-card__head">
                   <strong class="steam-game-card__title" :title="displayTitle(game)">{{ displayTitle(game) }}</strong>
                   <SteamPerfectSeal v-if="!gallery && isPerfect(game)" variant="inline" />
@@ -529,7 +530,7 @@ onBeforeUnmount(() => {
   text-decoration: none;
   color: inherit;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: 18px;
   box-shadow: var(--studio-card-shadow);
   transition: transform var(--motion-base) var(--motion-ease-standard),
@@ -538,8 +539,7 @@ onBeforeUnmount(() => {
 }
 @media (hover: hover) {
   .steam-game-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--control-border-hover);
+    background: var(--color-surface-hover);
     box-shadow: var(--studio-card-shadow-hover);
   }
 }

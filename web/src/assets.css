@@ -3,7 +3,7 @@
 .asset-heading h2, .asset-heading h3 { margin: 0 0 8px; }
 .asset-archive h3 { font-size: var(--font-card-title); font-weight: 600; }
 .asset-body { min-height: 200px; margin-top: 22px; }
-.asset-totals > div { min-width: 0; padding: 22px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 9px; }
+.asset-totals > div { min-width: 0; padding: 22px; background: var(--bg-surface); border: 0; border-radius: 16px; box-shadow: var(--studio-card-shadow); }
 .asset-composition { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; padding: 12px 0; }
 .asset-composition > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .asset-composition span { font-size: 13px; color: var(--text-secondary); }
