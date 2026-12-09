@@ -792,4 +792,16 @@ onBeforeUnmount(() => {
   .home-search { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .today-section--primary, .learning-section, .project-row, .capture-entry, .capture-entry__submit { transition: none; } }
+/* ---------- 铺底图上的文字 ----------
+   首页背景图全屏铺底后，直接落在画布上的标签（日期行、分区标题、计数、链接、最近记录的来源与日期、箭头）
+   改用正文色 --home-ink：--home-muted 在纯画布上只有 4.66:1，没有余量，图片里的阴影会把它压到 4.5:1 以下；
+   正文色实测可撑到 0.76–0.97 不透明度。卡片内的文字不受影响（卡片不透明）。 */
+.workspace-home :deep(.page-header__description),
+.home-section :deep(.section-header h2),
+.section-count,
+.home-section :deep(.section-header__actions .el-button),
+.capture-inbox-link,
+.home-recent-copy small,
+.calendar-reminder-copy small,
+.home-muted { color: var(--home-ink); }
 </style>

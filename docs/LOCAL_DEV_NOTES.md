@@ -78,6 +78,8 @@ Remove-Item Env:PLAYWRIGHT_BASE_URL
 
 若正常服务资源版本未变化，不能宣称部署更新成功；源码 UI 任务需按既有部署脚本更新并核对 HTML 引用、CSS/JS 与 `/health`。纯文档/测试工具初始化不需要重启正常服务。
 
+**部署后资源没变**：`scripts\run-local.ps1 -Detached` 不会停掉已在运行的进程。新进程抢不到端口会直接退出，而 `/health` 探测打到的是旧进程，脚本照样打印 `health ok` 并把已死进程写进 `.tmp\run-local.pid`，于是「部署成功」但线上仍是旧资源。部署前先停掉旧进程（pid 文件可能已失效，用 `Get-NetTCPConnection -LocalPort 8080 -State Listen` 查真实监听进程），部署后核对监听进程与 pid 文件一致，并比对静态资源的实际体积与磁盘文件。
+
 ## 现有整体验证与开发入口
 
 - [verify-local.ps1](../scripts/verify-local.ps1)：Go / 前端 / `-E2E` / `-Visual` 集成入口，前端检查构建同样隔离输出；PowerShell 用户可配合 [dev-env.ps1](../scripts/dev-env.ps1) 使用。纯前端优先用上面的 npm 命令，避免依赖 Go/cgo 初始化。

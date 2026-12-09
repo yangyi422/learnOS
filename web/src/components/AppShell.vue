@@ -176,6 +176,12 @@ watch(() => route.fullPath, () => {
 /* One horizontal frame across all authenticated routes. */
 .app-shell--home { --sidebar-width: 0px; }
 .app-shell--home .app-content { background: var(--home-canvas); }
+/* 全站铺底图：所有已登录路由共用，固定在视口、不参与滚动与交互。图片与不透明度按主题在
+   theme.css 里给（--home-backdrop-image / --home-backdrop-opacity），这里只负责铺放。
+   app-content 已 isolation: isolate，z-index: -1 让它落在画布底色之上、内容之下。
+   图片是极低对比的纸面 / 灰泥 / 亚麻 / 压花纹理，主体不进入阅读区，所以全屏铺底、不加遮罩。
+   直接落在画布上的文字必须用正文色（--color-text / --home-ink），--color-text-muted 在铺底图上会跌破 4.5:1。 */
+.app-shell .app-content::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: var(--home-backdrop-image); background-size: cover; background-position: center; background-repeat: no-repeat; opacity: var(--home-backdrop-opacity, 0);  }
 .home-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 16px; height: 64px; flex: none; padding: 0 var(--home-gutter, 32px); background: var(--home-bar); -webkit-backdrop-filter: var(--home-bar-filter); backdrop-filter: var(--home-bar-filter); border-bottom: 0; color: var(--home-ink); }
 .home-brand { display: flex; align-items: baseline; gap: 8px; text-decoration: none; color: var(--home-ink); flex: none; }
 .home-brand strong { font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: -.02em; }

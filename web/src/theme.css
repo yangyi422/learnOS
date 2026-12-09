@@ -248,6 +248,10 @@ time,
 :root[data-theme='botanical'] {
   color-scheme: light;
   --color-canvas: #F4F1EA;
+  /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
+     半透明叠在画布色上，避免压住透明分区的文字 */
+  --home-backdrop-image: url('/backgrounds/learnos-bg-botanical.jpg');
+  --home-backdrop-opacity: .5;
   --color-surface: #FAF8F4;
   --color-surface-subtle: #f7f4ef;
   --color-surface-hover: #f5f2ec;
@@ -285,6 +289,10 @@ time,
 :root[data-theme='terracotta'] {
   color-scheme: light;
   --color-canvas: #F5EFE8;
+  /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
+     半透明叠在画布色上，避免压住透明分区的文字 */
+  --home-backdrop-image: url('/backgrounds/learnos-bg-terracotta.jpg');
+  --home-backdrop-opacity: .5;
   --color-surface: #FCF9F5;
   --color-surface-subtle: #f8f4ee;
   --color-surface-hover: #f6f1ea;
@@ -322,6 +330,10 @@ time,
 :root[data-theme='nordic'] {
   color-scheme: light;
   --color-canvas: #EEF2F5;
+  /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
+     半透明叠在画布色上，避免压住透明分区的文字 */
+  --home-backdrop-image: url('/backgrounds/learnos-bg-nordic.jpg');
+  --home-backdrop-opacity: .5;
   --color-surface: #F8FAFC;
   --color-surface-subtle: #f3f6f8;
   --color-surface-hover: #f0f3f6;
@@ -359,6 +371,10 @@ time,
 :root[data-theme='plum'] {
   color-scheme: light;
   --color-canvas: #F3EFF2;
+  /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
+     半透明叠在画布色上，避免压住透明分区的文字 */
+  --home-backdrop-image: url('/backgrounds/learnos-bg-plum.jpg');
+  --home-backdrop-opacity: .5;
   --color-surface: #FAF8FA;
   --color-surface-subtle: #f6f3f6;
   --color-surface-hover: #f4f0f3;
@@ -396,6 +412,10 @@ time,
 :root[data-theme='darkroom'] {
   color-scheme: dark;
   --color-canvas: #141513;
+  /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
+     半透明叠在画布色上，避免压住透明分区的文字 */
+  --home-backdrop-image: url('/backgrounds/learnos-bg-darkroom.jpg');
+  --home-backdrop-opacity: .5;
   --color-surface: #1D1F1C;
   --color-surface-subtle: #181a17;
   --color-surface-hover: #151714;
@@ -509,14 +529,14 @@ body::after {
 
 /* 切页防闪烁与防横向抖动：
    1. scrollbar-gutter: stable 防止有/无滚动条切换时居中 1120px 版心左右跳动；
-   2. .el-loading-mask 改用当前主题画布色并延迟 180ms 显影，本地快请求零白闪；
+   2. .el-loading-mask 不铺底色、延迟 180ms 显影：全站铺底图是纹理层，任何画布色遮罩都会在纹理上显出一块平板（加载时看起来像白色闪一下）；本地快请求也不会闪 spinner；
    3. .page-shell 轻柔 140ms 淡入，切换更连贯。 */
 html {
   scrollbar-gutter: stable;
 }
 
 .el-loading-mask {
-  background-color: color-mix(in srgb, var(--color-canvas) 74%, transparent) !important;
+  background-color: transparent !important;
   animation: learnos-loading-reveal 160ms ease 180ms both;
 }
 .el-loading-spinner .path {

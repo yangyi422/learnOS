@@ -10,9 +10,7 @@
     "build:desktop": "vite build --config vite.desktop.config.ts",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
-    "test": "vitest run",
-    "test:e2e": "playwright test",
-    "test:ui": "playwright test e2e/visual-audit.spec.ts e2e/home-material.spec.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "dompurify": "3.4.16",

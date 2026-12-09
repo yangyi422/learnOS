@@ -2,7 +2,7 @@
 
 ## 森系胶片 · 实体手账风重构（2026-12-07，进行中）
 
-阶段一（主题层）、阶段二（布局与导航）、阶段三（3D 与动效）与阶段四核心功能（命令面板与打卡热力图）已完成并部署；剩余旧皮肤轴 E2E 断言重写待安排。规范见 [design.md](../design.md)。
+阶段一（主题层）、阶段二（布局与导航）、阶段三（3D 与动效）与阶段四（命令面板、记录热力图与看板优化）已全部完成并部署；旧版 Playwright E2E 套件已按确认移除。规范见 [design.md](../design.md)。
 
 - [x] **主题轴换成 5 套实体胶片色系**：`<html data-theme>` 承载 `botanical` / `terracotta` / `nordic` / `plum` / `darkroom`，持久化新键 `learnos-film-theme`；旧键 `learnos-skin` / `learnos-theme` **不迁移**（两套设计语言不可互换，硬映射只会得到半新半旧的界面）。`theme.ts` 与 `index.html` 内联启动脚本同步，首帧前落主题避免闪烁。
 - [x] **颜色收敛到 `web/src/theme.css`**：5 套色值 + 共享派生 token + 35mm 胶片颗粒层（`body::after`，SVG `feTurbulence`，`opacity .03`，`pointer-events: none`）+ 衬线/等宽排版。`workspace-theme.css` / `glass-system.css` 改为只保留别名映射与结构规则，**不再写死任何色值、不再按 `data-theme` 分支**。
@@ -13,7 +13,8 @@
 - [x] **阶段二（布局与导航）**：移除卡片描边 / 顶栏横线 / 主要列表分割线（`glass-system.css`、`AppShell.vue`、`finance.css`、`life.css`、`reviews.css`、`library.css`、`styles.css`、`WorkspaceHomeView.vue`）；内容区统一收敛到 `max-width: 1120px`（`workspace-theme.css`）；新增吸顶导航弹簧滑动指示块 `components/nav/NavSlider.vue` 与右上角 5 色主题切换圆点 `components/nav/ThemeDots.vue`（移动端抽屉同步接入）；补齐财务/资产/表格等数字位点的等宽 + `tabular-nums`。
 - [x] **阶段三（3D 与动效）**：新增 `styles/tilt-holo.css`、`directives/tiltHolo.ts`（全局指令 `v-tilt-holo`）与 `components/fx/TiltCard.vue`（`perspective: 1000px`、`preserve-3d`、`will-change`、`±13deg`、反向动态 `box-shadow`、前景 `translateZ(28px)`、全息层 `pointer-events: none` + `mix-blend-mode: overlay|color-dodge` + `radial-gradient` + `--mx` / `--my`、`mouseleave` 弹簧回弹），并接入媒体中心入口、书架/影视画廊、Steam 游戏库与学习学科卡；补齐待办勾选（`PlanningTaskRow.vue`）、看板拖拽落位（`KanbanBoard.vue`）、弹窗展开与复选框（`theme.css`）弹簧动效。
 - [x] **阶段四（命令面板与热力图）**：新增全局 `Ctrl / Cmd + K` 快捷命令面板 `components/nav/CommandPalette.vue`（复用 `createInboxItem` 实现零摩擦快速录入、全站页面跳转与 5 主题键盘切换，顶栏补 `Ctrl K / ⌘K` 唤起按钮）；新增工作台打卡热力图 `components/workspace/CheckinHeatmap.vue`（近 16 周 7×16 网格、`localStorage` 持久化、点击格子弹簧回弹、`--heat-0`~`--heat-4` 随 5 套胶片色系同步变色）。
-- [ ] **收尾待办**：旧版 10 个 E2E spec 约 137 处皮肤 / 玻璃 / 描边断言重写与全量 E2E 回归。
+- [x] **收尾**：移除 `.github/workflows/e2e.yml`、`web/e2e/`、`web/playwright.config.ts` 与相关 npm 脚本，保留 Go 单测与前端 `typecheck` / `test` / `build` 作为部署门禁。
+- [x] **全站铺底图（2026-12-08 → 12-09）**：5 套色系各一张 16:9 铺底图（`web/public/backgrounds/`，2560×1440），由 `AppShell.vue` 的 `.app-shell .app-content::before` 在所有已登录路由全屏铺放，token 在 `theme.css`。各主题各用各的主体：botanical 压花叶脉、terracotta 灰泥墙弧光、plum 亚麻褶皱、nordic / darkroom 纸面窗影枝影。直接落在画布上的文字统一提到正文色（`styles.css` 末尾的全局规则 + 首页的 `--home-ink`），因为放开全站后实测有 169 处跌破 4.5:1；`.el-loading-mask` 改为透明，修掉加载时的「白色闪一下」。按真实笔画像素量，全路由 1440 × 3 主题 457 处测量 0 失败（最差 4.71:1），首页 5 主题 × 1440 / 390 最差 4.68:1。**未验证**：`/settings`、有数据的列表态、nordic / terracotta 的非首页路由。
 - [ ] 未验证：Safari / Firefox 与真实触屏设备；工作台与各业务页的 5 主题截图（留到阶段二一起做，避免为截图捏造业务数据）；E2E 重写后的全量回归。
 - [ ] 已知风险：用户自定义强调色不受对比度红线约束（保留既有功能的取舍）；衬线字体约 9 MB 进入 `internal/webassets/dist`，Go 二进制体积相应增大。
 

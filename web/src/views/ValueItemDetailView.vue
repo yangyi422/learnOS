@@ -55,6 +55,7 @@ import { financeMoney } from '@/api/finance'
 import { deleteValueItem, getValueItem, transitionValueItem, type ValueItem, type ValueLifecycleType } from '@/api/valueItems'
 import { valueGrade, valueStatusLabel } from '@/utils/valueItemsPresentation'
 import { valueTrend } from '@/utils/valueItemsTrend'
+import '@/life.css'
 const route = useRoute(), router = useRouter(), item = ref<ValueItem>(), today = ref(localCalendarDate())
 const loading = ref(false), error = ref(''), editorOpen = ref(false), busy = ref(false), confirmOpen = ref(false)
 type Operation = 'pause' | 'resume' | 'sold' | 'retired' | 'delete'

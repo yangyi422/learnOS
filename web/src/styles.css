@@ -669,3 +669,42 @@ p {
   .coverage-lesson-row .el-tag { grid-column: 2; justify-self: start; }
   .curriculum-draft-row__header { align-items: flex-start; flex-direction: column; gap: 10px; }
 }
+
+/* 全站铺底图上的画布文字：铺底纹理会吃掉次要色 / 弱化色 / 强调色的余量，逐路由实测有 169 处跌破 4.5:1
+   （脚本 .tmp/backdrop-routes-audit.mjs）。这里把直接落在画布上的页头、面包屑、工具栏与空态文字统一提到正文色；
+   选中态仍靠字重、下划线条与底色区分，卡片内的文字不受影响。 */
+.app-shell .main-content .page-header__description,
+.app-shell .main-content .page-header .eyebrow,
+.app-shell .main-content .page-header__breadcrumbs a,
+.app-shell .main-content .page-header__breadcrumbs span,
+.app-shell .main-content .page-header__actions a,
+.app-shell .main-content .page-header__actions .el-button.is-text,
+.app-shell .main-content .page-header__actions .el-button.is-text > span,
+.app-shell .main-content .inbox-tabs button,
+.app-shell .main-content .inbox-tabs button span,
+.app-shell .main-content .capture-label,
+.app-shell .main-content .projects-toolbar__meta,
+.app-shell .main-content .kanban-column__add,
+.app-shell .main-content .kanban-column__quick-add,
+.app-shell .main-content .kanban-column__more,
+.app-shell .main-content .course-hub-tabs button,
+.app-shell .main-content .editorial-breadcrumb,
+.app-shell .main-content .editorial-breadcrumb button,
+.app-shell .main-content .editorial-breadcrumb strong,
+.app-shell .main-content .editorial-breadcrumb span,
+.app-shell .main-content .learning-details > summary,
+.app-shell .main-content .learning-context-header__actions .el-button.is-text,
+.app-shell .main-content .learning-context-header__actions .el-button.is-text > span,
+.app-shell .main-content .media-toolbar .el-select__placeholder,
+.app-shell .main-content .media-toolbar .el-select__selected-item,
+.app-shell .main-content .media-view-toggle button,
+.app-shell .main-content .media-series__error p,
+.app-shell .main-content .media-toolbar .el-checkbox__label,
+.app-shell .main-content .life-toolbar .el-checkbox__label,
+.app-shell .main-content .empty-state p,
+.app-shell .main-content .life-tabs button,
+.app-shell .main-content .dashboard-onboarding__hint,
+.app-shell .main-content .learning-layout .muted-text {
+  color: var(--color-text) !important;
+}
+.app-shell .main-content .page-header__actions a { text-decoration: none; }

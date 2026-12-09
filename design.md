@@ -1,6 +1,6 @@
 # LifeOS / LearnOS 当前设计规范
 
-更新：2026-12-08。状态：**森系胶片 · 实体手账风（Botanical Editorial Personal OS）** 视觉与交互重构（阶段一至阶段四核心功能）已全部落地并部署；仅剩旧版皮肤轴 E2E 断言重写待收尾。适用：全站桌面与移动端。
+更新：2026-12-08。状态：**森系胶片 · 实体手账风（Botanical Editorial Personal OS）** 视觉与交互重构（阶段一至阶段四）已全部落地并部署；旧版 Playwright E2E 套件已移除。适用：全站桌面与移动端。
 
 本文是当前视觉与导航的统一规范。三套皮肤（全息 HUD / 霓虹电路 / 流体玻璃）与 Modern Studio Warm-Paper 只作历史过程，不覆盖本文；后续改动应同步更新本文。
 
@@ -125,6 +125,18 @@ LifeOS / LearnOS 是每天使用的个人长期学习与生活管理工作台。
 - **表单控件**：`--material-control-fill` 配合 `1px` 全周内描边 `--control-border`，聚焦显示 `--color-primary` 边框配 `--focus-ring`。
 - **外观设置**：提供 5 套胶片色系切换（外观面板 + 系统设置页），以及保留的界面色系预设与自定义颜色。
 - **自定义强调色的已知风险**：`home-appearance` 写入 `:root[data-home-accent='custom']`，`theme.css` 用 `(0,3,0)` 把行动色交还给用户预设。用户自选色**不受对比度红线约束**，可能让主按钮文字或链接低于 4.5:1——这是保留既有功能的取舍，不是缺陷。
+
+### 3.6 全站铺底图
+
+- **所有已登录路由共用**：`AppShell.vue` 的 `.app-shell .app-content::before`，`position: fixed; inset: 0; z-index: -1; pointer-events: none`。`app-content` 已 `isolation: isolate`，所以它落在画布底色之上、内容之下，不需要额外 DOM。登录页不经过 `AppShell`，不铺。
+- **token**：每套主题在 `theme.css` 给 `--home-backdrop-image`（`/backgrounds/learnos-bg-<theme>.jpg`）与 `--home-backdrop-opacity`（全部 `.5`）。
+- **全屏铺底，不加遮罩**：每套主题各用各的主体，全部极低对比、没有物体和文字，主体不进入阅读区。botanical 是棉纸上的无色压花叶脉浮雕，terracotta 是石灰灰泥墙加一道柔和弧形光，plum 是淡紫灰亚麻织物的柔软褶皱，nordic / darkroom 是纸面加虚化的窗影枝影。
+- **出图提示词**：只用图像模型出图，提示词写英文、不写否定式约束，并且避开「笔记本 / 纸本 / workspace / cards」这类词——模型会据此画出带假文字的 UI 卡片。开头用 `Plain background texture: an empty, uninterrupted …` 描述整幅底面，并写明画面中央几乎均匀。
+- **落在画布上的文字一律用正文色**：这是铺底图的前置条件，不是可选项。铺底纹理会吃掉次要色 / 弱化色 / 强调色的余量——放开到全站后逐路由实测有 169 处跌破 4.5:1（最低 1.15:1）。`styles.css` 末尾有一层全局规则，把页头描述、`eyebrow`、面包屑、页头操作区链接与文字按钮、收集箱页签与计数、看板的添加 / 更多按钮、项目工具栏统计、课程结构页签、学习页面包屑与 `muted-text`、媒体页的筛选下拉 / 视图切换 / 复选框标签、空态文案统一设为 `--color-text`；首页另有 `WorkspaceHomeView.vue` 末尾的 `--home-ink` 规则。选中态仍靠字重、下划线条与底色区分，卡片内文字不受影响（卡片不透明）。**新增直接落在画布上的文字时，必须一并改成正文色并重测。**
+- **加载遮罩不铺底色**：`.el-loading-mask` 背景为 `transparent`，只留 spinner 并延迟 180ms 显影。画布色遮罩会在纹理上显出一块平板，加载时看起来像「白色闪一下」。
+- **资源**：Web 版 2560×1440 JPEG 在 `web/public/backgrounds/`（botanical 879 KB、terracotta 399 KB、nordic 590 KB、plum 997 KB、darkroom 703 KB；织物纹理密度高，plum 用质量 70、其余用 82 压缩），4K 原图与历史版本在未跟踪的 `backgrounds/`。
+- **验证口径**：对比度按「真实笔画像素」量（同一区域截两次图，一次正常、一次隐藏文字，差分出笔画位置），不用文字包围盒的最差像素——后者会把没有笔画的深色像素也算进去。逐路由脚本是未提交的临时文件 `.tmp/backdrop-routes-audit.mjs`（`AUDIT_BASE` / `AUDIT_ROUTES` / `AUDIT_THEMES` 可配），报告写 `.tmp/backdrop-routes/routes-audit.json`。
+- **实测余量**：全路由 1440 视口 × botanical / plum / darkroom，21 条路由共 457 处测量 **0 失败**，最差 4.71:1（plum，`/domains/new`）；首页另有 5 主题 × 1440 / 390 的审计，最差 4.68:1（darkroom 390）。**未覆盖**：`/settings` 在 mock 下未渲染出来；多数页面只测了空态 / 骨架态，有数据的列表态没有逐页覆盖；nordic 与 terracotta 只在首页测过。压花叶脉和亚麻纹理铺满整个画布，余量比其余主题薄，再调高不透明度前必须重测。
 
 ## 4. 排版、比例与响应式布局
 
