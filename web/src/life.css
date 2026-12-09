@@ -1,60 +1,115 @@
-.life-toolbar { display:flex; flex-wrap:wrap; gap:14px; align-items:center; padding-bottom:18px; }
-.life-tabs { display:flex; flex-wrap:wrap; gap:16px; margin-right:auto; max-width:100%; }
-.life-tabs button { border:0; border-radius:0; border-bottom:2px solid transparent; background:transparent; color:var(--text-secondary); padding:var(--space-2) 4px; min-height:var(--control-height); cursor:pointer; font:inherit; }
+/* 生活页 · 视觉层
+   两级表面：生活页不把每条事件做成纸面卡，事件行直接落在画布上，hover 才抬起。
+   字号只用 5 档（34 / 20 / 16 / 13 / 12），间距只取 --space-*，
+   圆角只留 --radius-surface / --radius-field / --radius-pill，动效只走 motion token。 */
+
+/* ---------- 工具条：视图切换 + 领域筛选 + 里程碑开关 ---------- */
+.life-toolbar { display:flex; flex-wrap:wrap; gap:var(--space-4); align-items:center; padding-bottom:var(--space-6); }
+.life-tabs { display:flex; flex-wrap:wrap; gap:var(--space-4); margin-right:auto; max-width:100%; }
+/* tab 语言：选中态底部 2px 强调线 + 文字色变化，不用 inset 阴影模拟。 */
+.life-tabs button { border:0; border-radius:0; border-bottom:2px solid transparent; background:transparent; color:var(--text-secondary); padding:var(--space-2) var(--space-1); min-height:var(--control-height); cursor:pointer; font:inherit; font-size:var(--font-body); }
 .life-tabs button[aria-selected=true] { border-bottom-color:var(--color-primary); color:var(--color-primary); font-weight:600; }
-.life-muted, .life-metadata, .life-source { color:var(--text-secondary); font-size:13px; }
-.life-metadata { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-.life-reading h2 { font-size:24px; line-height:1.5; margin:16px 0; overflow-wrap:anywhere; }
+.life-tabs button:hover { color:var(--text-primary); }
+.life-tabs a { color:var(--text-secondary); padding:var(--space-2) var(--space-1); text-decoration:none; font-size:var(--font-body); border-bottom:2px solid transparent; }
+.life-tabs a[aria-current="page"], .life-tabs a[aria-selected="true"] { border-bottom-color:var(--color-primary); color:var(--color-primary); font-weight:600; }
+.life-tabs a:hover { color:var(--text-primary); }
+
+/* ---------- 次级文字与元信息 ---------- */
+.life-muted, .life-metadata, .life-source { color:var(--text-secondary); font-size:var(--font-meta); }
+.life-metadata { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; }
+
+/* 日历的经期色跟随主题语义 token，不再写死十六进制。
+   定义在 :root，弹窗（append-to-body）里的日历控件也能取到。 */
+:root {
+  --cal-period: var(--color-danger);
+  --cal-period-soft: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  --cal-period-faint: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  --cal-period-faintest: color-mix(in srgb, var(--color-danger) 4%, transparent);
+}
+
+/* 药丸只表示状态（里程碑、目标状态）；日期与计数用等宽数字裸排。 */
+.life-pill { display:inline-flex; align-items:center; height:20px; padding:0 var(--space-2); border-radius:var(--radius-pill); background:var(--color-accent-soft); color:var(--color-accent); font-size:var(--font-caption); font-weight:600; white-space:nowrap; }
+
+/* ---------- 阅读列 ---------- */
+.life-reading h2 { font-size:var(--font-section-title); line-height:1.5; margin:var(--space-4) 0; overflow-wrap:anywhere; }
 .life-reading { line-height:1.8; overflow-wrap:anywhere; }
+.life-reading:not(.life-note-editor__body) { max-width:78ch; }
 .life-reading > .linked-text { white-space:pre-wrap; }
-.life-source { padding-top:18px; }
+.life-source { padding-top:var(--space-4); }
+
+/* ---------- 弹窗与表单 ---------- */
 .life-dialog .el-dialog__body { max-height:65dvh; overflow:auto; }
 .life-dialog .el-form-item .el-select, .life-dialog .el-date-editor { width:100%; }
-.life-dialog .el-alert { margin-bottom:16px; }
-.life-form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-.life-options { margin-top:18px; }
-.life-options summary { cursor:pointer; color:var(--text-secondary); padding:12px 0; }
-.life-footer { display:flex; gap:8px; align-items:center; }
+.life-dialog .el-alert { margin-bottom:var(--space-4); }
+.life-form-row { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-4); }
+.life-options { margin-top:var(--space-4); }
+.life-options summary { cursor:pointer; color:var(--text-secondary); padding:var(--space-3) 0; }
+.life-footer { display:flex; gap:var(--space-2); align-items:center; }
 .life-spacer { flex:1; }
 .life-footer .el-button + .el-button { margin-left:0; }
-.life-timeline { padding:12px 0 30px; }
-.life-month { margin:24px 0 16px; font-size:14px; color:var(--text-secondary); font-weight:500; }
-.life-event-row { display:grid; grid-template-columns:86px 1fr; gap:20px; padding:0 0 16px; }
-.life-event-date { color:var(--text-secondary); font-size:13px; padding-top:19px; text-align:right; }
-.life-event-card { position:relative; text-align:left; font:inherit; color:var(--text-primary); border:0; border-radius:var(--radius-card); background:var(--bg-surface); padding:16px 20px; cursor:pointer; width:100%; min-width:0; }
-.life-event-card:hover { background:var(--color-surface-hover); box-shadow:var(--shadow-card-hover); }
-.life-event-card.is-milestone { border-left:3px solid var(--color-primary); }
-.life-event-card h3 { margin:0 0 7px; font-size:var(--font-card-title); font-weight:600; overflow-wrap:anywhere; }
-.life-event-card p { margin:0 0 12px; color:var(--text-secondary); font-size:14px; line-height:1.7; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; white-space:pre-wrap; }
-.life-goals { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; padding-top:24px; }
-.life-goal-card { min-height:140px; }
-.life-history { padding:18px 0; }
-.life-history h3 { font-size:16px; margin:0 0 14px; }
-.life-history-entry { padding:14px 0; border-bottom:1px solid var(--border-subtle); }
-.life-history-entry p { margin:8px 0; white-space:pre-wrap; }
-@media(max-width:640px) { .life-event-row { grid-template-columns:1fr; gap:6px; } .life-event-date { text-align:left; padding-top:8px; } .life-event-card { padding:16px; } .life-toolbar .el-select { max-width:100%; } .life-form-row { grid-template-columns:1fr; gap:0; } .life-footer { flex-wrap:wrap; } .life-goals { grid-template-columns:1fr; } }
-.life-goal-overview { display:grid; gap:20px; margin:20px 0; }
-.life-goal-overview h3 { margin:0 0 6px; font-size:14px; color:var(--text-secondary); font-weight:500; }
-.life-goal-overview p { margin:0; }
-.life-history-entry { position:relative; padding:16px 0 16px 18px; border-left:1px solid var(--border-subtle); border-bottom:0; }
-.life-history-entry::before { position:absolute; left:-4px; top:23px; content:''; width:7px; height:7px; border-radius:50%; background:var(--text-tertiary); }
-.life-history-entry .el-button + .el-button { margin-left:0; }
-.life-event-card .life-metadata span { overflow-wrap:anywhere; }
+
+/* ---------- 时间线：月份分组 + 日期列 + 事件行 ---------- */
+.life-timeline { padding:var(--space-3) 0 var(--space-8); }
+.life-month { margin:var(--space-6) 0 var(--space-4); font-family:var(--font-display); font-size:var(--font-section-title); color:var(--text-primary); font-weight:600; font-variant-numeric:tabular-nums; }
+.life-event-row { display:grid; grid-template-columns:72px minmax(0,1fr); gap:var(--space-4); padding:0 0 var(--space-4); }
+/* 日期：等宽数字裸排，不做药丸。 */
+.life-event-date { color:var(--text-secondary); font-family:var(--font-numeric); font-variant-numeric:tabular-nums; font-size:var(--font-meta); padding-top:var(--space-4); text-align:right; }
+
+/* 事件行直接落在画布上：静态无底色、无描边、无阴影，hover 才抬起。 */
+.life-event-card { position:relative; text-align:left; font:inherit; color:var(--text-primary); border:0; border-radius:var(--radius-surface); background:transparent; padding:var(--space-4) var(--space-6); cursor:pointer; width:100%; min-width:0; transition:background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), transform var(--motion-spring) var(--motion-ease-spring); }
+.life-event-card:hover { background:var(--color-surface-hover); box-shadow:var(--studio-card-shadow-hover); transform:translateY(-2px); }
+/* 共享配方给 .life-event-card 上了纸面，这里改回画布（静态层）；hover 仍由共享层接管。 */
+.app-shell .main-content .life-event-card { background:transparent; border:0; border-radius:var(--radius-surface); box-shadow:none; }
+.life-event-card h3 { margin:0 0 var(--space-2); font-size:var(--font-card-title); font-weight:600; overflow-wrap:anywhere; }
+.life-event-card p { margin:0 0 var(--space-3); color:var(--text-secondary); font-size:var(--font-body); line-height:1.7; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; white-space:pre-wrap; }
+.life-event-card .life-metadata span:not(.life-pill) { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:anywhere; }
 .life-event-card h3 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.life-goal-card .life-metadata time { margin-left:auto; font-size:12px; }
-.life-dialog { max-height:calc(100dvh - 32px); display:flex; flex-direction:column; }
+.life-goals { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:var(--space-4); padding-top:var(--space-6); }
+.life-goal-card { min-height:140px; }
+.life-goal-card .el-tag { border-radius:var(--radius-pill); }
+.life-goal-card .life-metadata time { margin-left:auto; font-size:var(--font-caption); font-variant-numeric:tabular-nums; }
+
+/* ---------- 目标详情里的经历回顾：去掉描边，靠留白与圆点分组 ---------- */
+.life-history { padding:var(--space-4) 0; }
+.life-history h3 { font-size:var(--font-card-title); margin:0 0 var(--space-3); }
+.life-history-entry { position:relative; padding:var(--space-4) 0 var(--space-4) var(--space-5); border-left:0; border-bottom:0; }
+.life-history-entry::before { position:absolute; left:0; top:calc(var(--space-4) + var(--space-2)); content:''; width:6px; height:6px; border-radius:50%; background:var(--text-tertiary); }
+.life-history-entry p { margin:var(--space-2) 0; white-space:pre-wrap; }
+.life-history-entry .el-button + .el-button { margin-left:0; }
+
+/* ---------- 目标概览 ---------- */
+.life-goal-overview { display:grid; gap:var(--space-5); margin:var(--space-5) 0; }
+.life-goal-overview h3 { margin:0 0 var(--space-2); font-size:var(--font-meta); color:var(--text-secondary); font-weight:500; }
+.life-goal-overview p { margin:0; }
+
+/* ---------- 弹窗容器与可达性 ---------- */
+.life-dialog { max-height:calc(100dvh - var(--space-8)); display:flex; flex-direction:column; }
 .life-dialog .el-dialog__body { min-height:0; }
 .life-dialog .el-dialog__footer { flex-shrink:0; }
 .life-event-card:focus-visible, .life-tabs button:focus-visible { outline:2px solid var(--color-primary); outline-offset:3px; }
-.life-event-card .life-metadata span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
+/* ---------- 面包屑 ---------- */
 .life-breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--font-caption); line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
 .life-breadcrumb a { color: inherit; text-decoration: none; }
 .life-breadcrumb [aria-current] { color: var(--text-primary); }
-.life-tabs a { color: var(--text-secondary); padding: 8px 12px; text-decoration: none; font-size: 14px; border-radius: 6px; }
-.life-tabs a:hover { background: var(--card-surface-hover); }
 
-.goal-financial-references .el-form { margin: 16px 0; padding: 14px; background: var(--bg-subtle); border-radius: 8px; }
+/* ---------- 目标里的财务引用 ---------- */
+.goal-financial-references .el-form { margin: var(--space-4) 0; padding: var(--space-3); background: var(--bg-subtle); border-radius: var(--radius-field); }
 .goal-financial-summary { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.7; }
 .goal-financial-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .goal-financial-references .life-metadata { flex-wrap: wrap; }
+
+/* ---------- 窄屏 ---------- */
+@media(max-width:640px) {
+  .life-event-row { grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+  .life-event-date { text-align:left; padding-top:0; }
+  .life-event-card { padding:var(--space-2) 0; }
+  .life-toolbar .el-select { max-width:100%; }
+  .life-form-row { grid-template-columns:1fr; gap:0; }
+  .life-footer { flex-wrap:wrap; }
+  .life-goals { grid-template-columns:1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .life-event-card:hover { transform:none; }
+}

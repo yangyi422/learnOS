@@ -209,209 +209,49 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.checkin-heatmap {
-  padding: 18px 20px;
-  border-radius: var(--radius-surface);
-  background: var(--color-surface);
-  box-shadow: var(--studio-card-shadow);
-}
-
-.checkin-heatmap__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.checkin-heatmap__header h2 {
-  margin: 0;
-  font-size: var(--font-section-title);
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.checkin-heatmap__stats {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 4px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 12.5px;
-}
-
-.checkin-heatmap__stats strong {
-  color: var(--color-accent);
-  font-weight: 600;
-}
-
-.checkin-heatmap__today-badge {
-  flex: none;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-family: var(--font-numeric);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.checkin-heatmap__grid {
-  display: grid;
-  grid-template-rows: repeat(7, minmax(0, 1fr));
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
-  width: 100%;
-}
-
-.heat-cell {
-  width: 100%;
-  aspect-ratio: 1;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-  transition:
-    transform var(--motion-spring) var(--ease-spring),
-    background-color 180ms ease,
-    box-shadow 180ms ease;
-}
-
-.heat-cell:hover {
-  transform: scale(1.24);
-  z-index: 2;
-}
-
-.heat-cell:active {
-  transform: scale(.82);
-}
-
-.heat-cell.is-today {
-  box-shadow: 0 0 0 1.5px var(--color-surface), 0 0 0 3px var(--color-accent);
-}
-
-.heat-cell.is-selected {
-  box-shadow: 0 0 0 1.5px var(--color-surface), 0 0 0 3px var(--color-text);
-}
-
-.heat-cell.is-popping {
-  animation: heat-cell-spring 420ms var(--ease-spring);
-}
-
+/* 打卡热力图：分区直接落在画布上，靠留白与字阶分组，不再是一张卡片。
+   方格是极小指示物，圆点用 --radius-pill；只有「今天」这类状态才用药丸。 */
+.home-section.checkin-heatmap { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.checkin-heatmap__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.checkin-heatmap__header h2 { margin: 0; font-family: var(--font-display); font-size: var(--font-section-title); font-weight: 600; letter-spacing: -.01em; color: var(--color-text); }
+.checkin-heatmap__stats { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: var(--space-1) 0 0; color: var(--color-text-secondary); font-size: var(--font-meta); }
+.checkin-heatmap__stats strong { color: var(--color-text-secondary); font-weight: 600; }
+.checkin-heatmap__stats span:first-child strong { font-size: var(--font-section-title); color: var(--color-text); }
+.checkin-heatmap__today-badge { flex: none; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--color-surface-subtle); color: var(--color-text-secondary); font-family: var(--font-numeric); font-size: var(--font-caption); font-weight: 500; line-height: 1.4; }
+.checkin-heatmap__grid { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-1); width: 100%; }
+.heat-cell { width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius-pill); cursor: pointer; transition: transform var(--motion-spring) var(--ease-spring), background-color var(--motion-base) var(--motion-ease-standard), outline-color var(--motion-base) var(--motion-ease-standard); }
+.heat-cell:hover { transform: scale(1.24); z-index: 2; }
+.heat-cell:active { transform: scale(.82); }
+.heat-cell.is-today { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.heat-cell.is-selected { outline: 2px solid var(--color-text); outline-offset: 1px; }
+.heat-cell.is-popping { animation: heat-cell-spring var(--motion-spring) var(--ease-spring); }
 .heat-cell--l0 { background: var(--heat-0); }
 .heat-cell--l1 { background: var(--heat-1); }
 .heat-cell--l2 { background: var(--heat-2); }
 .heat-cell--l3 { background: var(--heat-3); }
 .heat-cell--l4 { background: var(--heat-4); }
-
-.checkin-heatmap__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
-  color: var(--color-text-muted);
-  font-size: 11.5px;
-}
-
-.checkin-heatmap__legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.heat-legend {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-
-.checkin-heatmap__detail {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--color-surface-subtle);
-}
-
-.checkin-heatmap__detail-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-
-.checkin-heatmap__detail-head strong {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.checkin-heatmap__link {
-  margin-left: auto;
-  color: var(--color-link);
-  text-decoration: none;
-  font-size: 12px;
-}
-
-.checkin-heatmap__link:hover {
-  text-decoration: underline;
-}
-
-.checkin-heatmap__list {
-  display: grid;
-  gap: 6px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.checkin-heatmap__list li {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--color-text);
-}
-
-.checkin-heatmap__list time {
-  flex: none;
-  color: var(--color-text-muted);
-  font-size: 11.5px;
-}
-
-.checkin-heatmap__list span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.checkin-heatmap__empty {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
+.checkin-heatmap__footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-3); color: var(--color-text-secondary); font-size: var(--font-caption); }
+.checkin-heatmap__legend { display: inline-flex; align-items: center; gap: var(--space-1); }
+.heat-legend { display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-pill); }
+.checkin-heatmap__detail { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-surface); background: var(--color-surface-subtle); }
+.checkin-heatmap__detail-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); font-size: var(--font-caption); color: var(--color-text-secondary); }
+.checkin-heatmap__detail-head strong { color: var(--color-text); font-weight: 600; }
+.checkin-heatmap__link { margin-left: auto; color: var(--color-link); text-decoration: none; font-size: var(--font-caption); }
+.checkin-heatmap__link:hover { text-decoration: underline; }
+.checkin-heatmap__list { display: grid; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
+.checkin-heatmap__list li { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--font-body); line-height: 1.5; color: var(--color-text); }
+.checkin-heatmap__list time { flex: none; color: var(--color-text-muted); font-size: var(--font-caption); }
+.checkin-heatmap__list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checkin-heatmap__empty { margin: 0; color: var(--color-text-muted); font-size: var(--font-caption); }
 @keyframes heat-cell-spring {
   0% { transform: scale(.74); }
   52% { transform: scale(1.32); }
   100% { transform: scale(1); }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .heat-cell {
-    transition: none;
-  }
-  .heat-cell.is-popping {
-    animation: none;
-  }
+  .heat-cell { transition: none; }
+  .heat-cell.is-popping { animation: none; }
   .heat-cell:hover,
-  .heat-cell:active {
-    transform: none;
-  }
+  .heat-cell:active { transform: none; }
 }
 </style>

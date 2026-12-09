@@ -1,85 +1,158 @@
-.finance-back { color: var(--text-secondary); font-size: 13px; text-decoration: none; }
-.finance-tabs { padding-bottom: 12px; }
-.life-tabs a { color: var(--text-secondary); padding: 8px 12px; text-decoration: none; font-size: 14px; }
-.finance-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+/* 财务档案页样式。
+   两级表面：唯一的焦点纸面是「三个金额合成」的 .finance-totals；
+   筛选条、状态行与列表行直接落在画布上，靠留白分组而不是描边。
+   字号只用 5 档（34 / 20 / 16 / 13 / 12），间距只用 --space-*，圆角只用
+   容器 --radius-surface、控件 --radius-field、药丸 --radius-pill。 */
+
+/* ---------- 页头与视图切换 ---------- */
+.finance-back { color: var(--color-text-secondary); font-size: var(--font-meta); text-decoration: none; }
+.finance-tabs { padding-bottom: var(--space-4); }
+/* 选中态：底部 2px 强调线 + 文字色变化；不再用 inset 阴影模拟下划线。 */
+.finance-tabs button { border-bottom: 2px solid transparent; }
+.app-shell .main-content .finance-page .finance-tabs button { color: var(--color-text-secondary) !important; }
+.app-shell .main-content .finance-page .finance-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--color-primary); color: var(--color-primary) !important; font-weight: 600;
+}
+
+/* ---------- 筛选条：画布上的一行控件 ---------- */
+.finance-filters { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-end; }
 .finance-filters .el-select, .finance-filters .el-input { width: 160px; }
 .finance-filters .el-date-editor { max-width: 320px; }
-.finance-muted { color: var(--text-secondary); font-size: 13px; line-height: 1.7; }
+/* 更多筛选：同样落画布，不再是带底色的小卡。 */
+.finance-advanced { padding: var(--space-3) 0; background: transparent; border-radius: 0; }
+.finance-filter-status {
+  display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;
+  font-size: var(--font-meta); color: var(--color-text-secondary); margin: 0;
+}
+/* 药丸只表示状态：已生效的筛选条件。 */
+.finance-filter-chip {
+  padding: 1px var(--space-2); border: 0; border-radius: var(--radius-pill);
+  background: var(--color-accent-soft); color: var(--color-primary);
+  font-size: var(--font-caption); max-width: 100%; overflow-wrap: anywhere;
+}
+.finance-muted { color: var(--color-text-secondary); font-size: var(--font-meta); line-height: 1.7; margin: 0 0 var(--space-3); }
 .finance-content { min-height: 200px; }
-.finance-content h2 { font-size: 18px; font-weight: 600; margin: 18px 0 8px; }
-.finance-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 18px 0; }
-.finance-totals button { padding: 24px; border: 0; border-radius: 16px; background: var(--bg-surface); color: var(--text-primary); cursor: pointer; text-align: left; min-width: 0; }
-.finance-totals span { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; }
-.finance-totals strong { font-size: clamp(20px, 2.5vw, 30px); font-weight: 600; overflow-wrap: anywhere; }
-.finance-section { margin-top: 28px; }
-.finance-trend { max-width: 850px; }
-.finance-month { display: grid; grid-template-columns: 140px 1fr 180px; align-items: center; gap: 18px; padding: 14px 10px; width: 100%; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
-.finance-month small { color: var(--text-secondary); font-size: var(--font-meta); }
-.finance-bars { display: flex; flex-direction: column; gap: 5px; }
-.finance-bars i { height: 6px; border-radius: 2px; display: block; }
+/* 内容区不再是纸面：焦点块只有金额块，其余分区落在画布上。 */
+.app-shell .page-shell.finance-page .finance-content { padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.finance-content h2 { font-size: var(--font-section-title); font-weight: 600; margin: var(--space-8) 0 var(--space-2); }
+.finance-content p { margin: 0 0 var(--space-3); }
+
+/* ---------- 金额块：三个金额合成一块焦点纸面 ---------- */
+.finance-totals:not(.asset-totals) {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6);
+  margin: var(--space-6) 0; padding: var(--space-6) var(--space-8);
+  border: 0; border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: none;
+}
+/* 资产档案的同名块由 components/finance 自行画卡，这里只保留三栏骨架。 */
+.finance-totals.asset-totals {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5);
+  margin: var(--space-5) 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+/* 纸面内部不再画卡：三栏只是同一块纸面上的三列。 */
+.app-shell .page-shell.finance-page .finance-totals:not(.asset-totals) > button {
+  margin: calc(-1 * var(--space-2)); padding: var(--space-2);
+  border: 0; border-radius: var(--radius-field); background: transparent; box-shadow: none;
+  color: var(--color-text-primary); text-align: left; min-width: 0; cursor: pointer;
+  transition: background-color var(--motion-base) var(--motion-ease-standard);
+}
+.app-shell .page-shell.finance-page .finance-totals:not(.asset-totals) > button:hover {
+  background: color-mix(in srgb, var(--color-text) 5%, transparent); transform: none; box-shadow: none;
+}
+.finance-totals span { display: block; font-size: var(--font-meta); color: var(--color-text-secondary); margin-bottom: var(--space-2); }
+.finance-totals strong {
+  font-family: var(--font-numeric); font-variant-numeric: tabular-nums;
+  font-size: var(--font-page-title); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere;
+}
+.finance-totals.asset-totals strong { font-size: var(--font-section-title); }
+
+/* ---------- 月度收支 ---------- */
+.finance-section { margin-top: var(--space-8); }
+.finance-trend, .finance-rank { max-width: none; width: 100%; }
+.finance-month {
+  font: inherit;
+  display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, .8fr) minmax(0, .6fr);
+  align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); width: 100%;
+  border: 0; border-radius: var(--radius-field); background: transparent; color: var(--color-text-primary);
+  text-align: left; cursor: pointer;
+  transition: background-color var(--motion-base) var(--motion-ease-standard);
+}
+.finance-month:hover { background: var(--color-surface-hover); }
+.finance-month > span:first-child { color: var(--color-text-primary); font-weight: 600; }
+.finance-month small { color: var(--color-text-secondary); font-size: var(--font-caption); font-weight: 400; }
+.finance-bars { display: flex; flex-direction: column; gap: var(--space-1); }
+.finance-bars i { height: 4px; border-radius: 0; display: block; }
 .finance-bars .income { background: var(--color-primary); opacity: .75; }
-.finance-bars .expense { background: var(--text-secondary); opacity: .5; }
-.finance-month-values { font-size: var(--font-meta); color: var(--text-secondary); text-align: right; line-height: 1.7; }
-.finance-rank { max-width: 850px; margin-bottom: 28px; }
-.finance-rank-row { display: grid; grid-template-columns: 1fr 65px 150px 65px; gap: 12px; align-items: center; width: 100%; padding: 14px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; font-size: 14px; transition: background-color 150ms ease; }
-.finance-rank-row span { color: var(--text-secondary); }
-.finance-rank details { padding: 8px 12px; color: var(--text-secondary); font-size: 13px; }
-.finance-rank summary { cursor: pointer; }
-.finance-child { padding-left: 15px; }
-.finance-table-wrap { max-width: 100%; overflow-x: auto; margin-bottom: 18px; }
+.finance-bars .expense { background: var(--color-text-secondary); opacity: .5; }
+.finance-month-values { font-size: var(--font-meta); color: var(--color-text-secondary); text-align: right; line-height: 1.7; }
+.finance-month-values > span { display: flex; justify-content: space-between; gap: var(--space-3); }
+.finance-month-values b { color: var(--color-text-primary); font-weight: 500; overflow-wrap: anywhere; }
+.finance-month-difference { display: flex; flex-direction: column; gap: var(--space-1); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.finance-month-difference small { color: var(--color-text-secondary); font-size: var(--font-caption); }
+.finance-month-difference strong { font-size: var(--font-body); font-weight: 600; }
+.finance-month-difference.negative strong { color: var(--color-text-secondary); }
+.finance-trend-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); color: var(--color-text-secondary); font-size: var(--font-caption); }
+.finance-trend-legend .income-key::before, .finance-trend-legend .expense-key::before {
+  content: ''; display: inline-block; width: 16px; height: 4px; margin-right: var(--space-2); background: var(--color-primary);
+}
+.finance-trend-legend .expense-key::before { background: var(--color-text-secondary); }
+
+/* ---------- 分类与标签排名 ---------- */
+.finance-rank { margin-bottom: var(--space-8); }
+.finance-rank-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, .5fr) 88px; gap: var(--space-3);
+  align-items: center; width: 100%; padding: var(--space-2) var(--space-3);
+  border: 0; border-radius: var(--radius-field); background: transparent; color: var(--color-text-primary);
+  text-align: left; cursor: pointer; font-size: var(--font-body);
+  transition: background-color var(--motion-base) var(--motion-ease-standard);
+}
+.finance-rank-row:hover { background: var(--color-surface-hover); }
+.finance-rank-row span { color: var(--color-text-secondary); font-size: var(--font-meta); }
+.finance-rank-row .finance-rank-name { color: var(--color-text-primary); font-weight: 600; }
+.finance-rank-row b { font-weight: 600; }
+.finance-rank-name { position: relative; min-width: 0; overflow-wrap: anywhere; padding-bottom: var(--space-2); line-height: 1.5; }
+.finance-ratio { position: absolute; bottom: 0; left: 0; height: 4px; background: var(--color-primary); opacity: .6; border-radius: var(--radius-pill); }
+.finance-children { padding: var(--space-1) var(--space-3) var(--space-3) var(--space-8); }
+.finance-child { font-size: var(--font-meta); }
+.finance-tag-row > :last-child { font-size: var(--font-meta); }
+
+/* ---------- 账目表格与导入 ---------- */
+.finance-table-wrap { max-width: 100%; overflow-x: auto; margin-bottom: var(--space-4); }
 .finance-clickable { cursor: pointer; }
 .finance-import { max-width: 660px; }
-.finance-import input[type=file] { max-width: 100%; color: var(--text-primary); }
-.finance-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 18px 0; }
-.finance-errors { max-height: 280px; overflow-y: auto; padding-left: 22px; font-size: 13px; line-height: 1.8; }
-.finance-preview-rows { font-size: 13px; max-height: 240px; overflow-y: auto; overflow-wrap: anywhere; }
-.finance-batch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 10px; border-radius: 10px; overflow-wrap: anywhere; }
-.finance-batch strong { font-size: 14px; }
-.finance-batch small { color: var(--text-secondary); }
-.finance-raw { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: 12px 18px; font-size: 14px; }
-.finance-raw dt { color: var(--text-secondary); }
+.finance-import input[type=file] { max-width: 100%; color: var(--color-text-primary); }
+.finance-actions { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin: var(--space-4) 0; }
+.finance-errors { max-height: 280px; overflow-y: auto; padding-left: var(--space-6); font-size: var(--font-meta); line-height: 1.8; }
+.finance-preview-rows { font-size: var(--font-meta); max-height: 240px; overflow-y: auto; overflow-wrap: anywhere; }
+.finance-batch {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-2); border-radius: var(--radius-field); overflow-wrap: anywhere;
+}
+.finance-batch strong { font-size: var(--font-body); }
+.finance-batch small { color: var(--color-text-secondary); font-size: var(--font-caption); }
+.finance-raw { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: var(--space-3) var(--space-4); font-size: var(--font-body); }
+.finance-raw dt { color: var(--color-text-secondary); }
 .finance-raw dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .finance-dialog.el-dialog { max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
 .finance-dialog .el-dialog__body { overflow-y: auto; min-height: 0; }
 .finance-dialog .el-dialog__footer, .finance-dialog .el-dialog__header { flex-shrink: 0; }
-.finance-totals button:hover, .finance-rank-row:hover, .finance-month:hover { background: var(--card-surface-hover); }
 .finance-page button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-@media(max-width: 700px) { .finance-totals { gap: 8px; } .finance-totals button { padding: 12px; } .finance-totals strong { font-size: 18px; } .finance-month { grid-template-columns: 90px minmax(0,1fr) 120px; gap: 8px; } .finance-rank-row { grid-template-columns: minmax(0,1fr) 45px 105px 50px; gap: 6px; font-size: var(--font-meta); } .finance-filters .el-date-editor { max-width: 100%; } .finance-tabs { flex-wrap: wrap; } .finance-batch { align-items: flex-start; } }
 
-/* Second pass: shared scale, aligned analysis and compact filtering. */
-.finance-page { font-variant-numeric: tabular-nums; }
-.finance-trend, .finance-rank { max-width: none; width: 100%; }
-.finance-month { grid-template-columns: 130px minmax(60px, 1fr) minmax(170px, .7fr) minmax(150px, .5fr); }
-.finance-month-values > span { display: flex; justify-content: space-between; gap: 12px; }
-.finance-month-values b { color: var(--text-primary); font-weight: 500; overflow-wrap: anywhere; }
-.finance-month-difference { display: flex; flex-direction: column; gap: 3px; text-align: right; min-width: 0; overflow-wrap: anywhere; }
-.finance-month-difference small { color: var(--text-secondary); }
-.finance-month-difference strong { font-size: 16px; font-weight: 600; }
-.finance-month-difference.negative strong { color: var(--text-primary); }
-.finance-month-difference.negative { border-right: 2px solid var(--text-secondary); padding-right: 10px; }
-.finance-trend-legend { display: flex; flex-wrap: wrap; gap: 20px; color: var(--text-secondary); font-size: var(--font-meta); }
-.finance-trend-legend .income-key::before, .finance-trend-legend .expense-key::before { content: ''; display: inline-block; width: 16px; height: 5px; margin-right: 6px; background: var(--color-primary); }
-.finance-trend-legend .expense-key::before { background: var(--text-secondary); }
-.finance-rank-row { grid-template-columns: minmax(0, 1fr) 75px minmax(125px, .3fr) 100px; padding: 16px 12px; }
-.finance-rank-row > :not(:first-child) { text-align: right; overflow-wrap: anywhere; }
-.finance-rank-name { position: relative; min-width: 0; overflow-wrap: anywhere; padding-bottom: 8px; line-height: 1.5; }
-.finance-ratio { position: absolute; bottom: 0; left: 0; height: 3px; background: var(--color-primary); opacity: .6; border-radius: 2px; }
-.finance-children { padding: 4px 12px 12px 30px; background: var(--bg-surface); }
-.finance-child { font-size: 13px; }
-.finance-tag-row > :last-child { font-size: var(--font-meta); }
-.finance-advanced { padding: 14px; background: var(--bg-surface); border-radius: 8px; }
-.finance-filter-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 0; }
-.finance-filter-chip { padding: 3px 8px; border: 1px solid var(--border-subtle); border-radius: 5px; max-width: 100%; overflow-wrap: anywhere; }
-.finance-tabs button[aria-selected=true] { box-shadow: inset 0 -2px var(--color-primary); }
-@media(max-width: 700px) {
-  .finance-month { grid-template-columns: 85px minmax(0,1fr); gap: 10px; }
-  .finance-month-values { grid-column: 2; grid-row: 2; }
-  .finance-month-difference { grid-column: 2; text-align: left; padding: 5px 0; }
-  .finance-rank-row { grid-template-columns: minmax(0,1fr) 50px minmax(75px,.5fr) 55px; gap: 8px; }
-  .finance-rank-row b { font-size: var(--font-meta); }
+/* ---------- 窄屏 ---------- */
+@media (max-width: 860px) {
+  /* 三栏金额在窄屏改为纵向堆叠，避免等宽数字被挤断。 */
+  .finance-totals:not(.asset-totals) { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5) var(--space-4); }
+  .finance-totals:not(.asset-totals) strong { font-size: var(--font-section-title); }
+}
+@media (max-width: 700px) {
+  .finance-tabs { flex-wrap: wrap; }
+  .finance-month { grid-template-columns: 85px minmax(0,1fr); gap: var(--space-2); }
+  .finance-month-values { grid-column: 2; grid-row: 2; text-align: left; }
+  .finance-month-difference { grid-column: 2; text-align: left; }
+  .finance-rank-row { grid-template-columns: minmax(0,1fr) 50px minmax(0,.5fr) 55px; gap: var(--space-2); }
   .finance-tag-row { grid-template-columns: minmax(0,1fr) 45px 90px; }
   .finance-tag-row > :last-child { display: none; }
-  .finance-children { padding-left: 10px; padding-right: 0; }
+  .finance-children { padding-left: var(--space-3); padding-right: 0; }
   .finance-filters .el-date-editor { width: 100%; min-width: 0; }
   .finance-filters .el-input, .finance-filters .el-select { max-width: 100%; }
+  .finance-batch { align-items: flex-start; }
 }

@@ -139,19 +139,23 @@ defineExpose({ startNew })
 
 <style scoped>
 /* 布局与交互细节只写这里；材质、字号、间距一律复用生活页既有类与全局 token。 */
-.life-notes { display: grid; gap: 16px; }
-.life-notes__layout { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 12px; }
-.life-notes__list { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.life-notes__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.life-notes { display: grid; gap: var(--space-4); }
+.life-notes__layout { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: var(--space-5); align-items: start; padding-top: var(--space-3); }
+.life-notes__list { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+.life-notes__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .life-notes__head .life-month { margin: 0; }
 .life-notes__item { display: block; }
-.life-notes__item.is-active { border-left: 3px solid var(--color-primary); }
-.life-notes__item .life-metadata { margin-top: 2px; }
+/* 选中态：强调色底 + 强调色标题，不再用 3px 左边框。 */
+.app-shell .main-content .life-notes__item.is-active { background:var(--color-accent-soft); border-radius:var(--radius-surface); }
+.life-notes__item.is-active h3 { color:var(--color-accent); }
+@media (hover:hover) { .app-shell .main-content .life-notes__item:hover { background:var(--color-surface-hover); } }
+.life-notes__item .life-metadata { margin-top: var(--space-1); }
 /* 编辑区铺满面板：标题固定、正文吃掉剩余高度、底部操作贴底。 */
 /* 高度按"视口减去页头与页脚留白"计算，保证底部操作在首屏可见。 */
-.life-note-editor { display: grid; grid-template-rows: auto 1fr auto; gap: 14px; min-height: clamp(340px, calc(100vh - 430px), 720px); }
+.life-note-editor { display: grid; grid-template-rows: auto 1fr auto; gap: var(--space-4); min-height: clamp(340px, calc(100vh - 430px), 720px); }
 .life-note-editor--idle { grid-template-rows: 1fr; align-content: center; justify-items: center; min-height: clamp(320px, 46vh, 520px); }
-.life-note-editor__title { width: 100%; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--border-subtle); background: transparent; color: var(--text-primary); font-size: var(--font-section-title); font-weight: 600; }
+/* 标题是输入框：保留底部单线，其余留白。 */
+.life-note-editor__title { width: 100%; padding: 0 0 var(--space-3); border: 0; border-bottom: 1px solid var(--border-subtle); background: transparent; color: var(--text-primary); font-family: var(--font-display); font-size: var(--font-section-title); font-weight: 600; }
 .life-note-editor__body { width: 100%; height: 100%; min-height: 280px; padding: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--font-body); resize: none; }
 .life-note-editor__title:focus-visible, .life-note-editor__body:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 @media (max-width: 820px) {

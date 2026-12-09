@@ -34,7 +34,7 @@
         </div>
       </article>
 
-      <article class="library-entry-card">
+      <article class="library-entry-card library-entry-card--media">
         <header class="library-entry-head">
           <h2>媒体中心</h2>
           <span class="library-entry-badge">{{ mediaBadge }}</span>

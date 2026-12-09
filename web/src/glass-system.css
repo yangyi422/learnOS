@@ -1,10 +1,11 @@
 /* 卡片与浮层的表面配方。
    颜色与材质 token 全部来自 theme.css；本文件只负责「哪些元素套哪条配方」，
    不写死任何色值，也不再按 data-theme 分支。
-   Static cards rely on quiet tonal paper steps with no drop shadow;
-   floating controls, composers, and dialogs stay crisp and legible. */
+   表面只有两级：静态纸面（无框无阴影）与浮层（弹窗/抽屉/浮层/输入条）。
+   静态层级交给明度差、留白与字阶；阴影只作为交互与浮层的语言。 */
 
-/* Recipe: surface — 纸面卡片：靠画布/卡片明度差 + 极轻环境阴影建立层级，移除 1px 描边。 */
+/* Recipe: surface — 纸面表面：静态只靠画布/卡片明度差建立层级，无阴影无描边；
+   阴影与 -2px 位移只在 hover 出现（弹簧）。浮层另有 --shadow-popover / --shadow-modal。 */
 .app-shell :is(.page-shell,.main-content) :is(.el-card,.current-focus,.dashboard-onboarding,.domain-tile,.discovery-card,.project-list-card,.life-event-card,.life-goal-card,.library-collection-card,.library-entry-card,.media-card,.media-entry-card),
 .app-shell .review-sections > section,
 .app-shell .is-list:not(.has-reader) .library-page-link {
@@ -14,7 +15,7 @@
   box-shadow: var(--studio-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard);
+  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard), transform var(--motion-spring) var(--ease-spring);
 }
 /* Compact workbench & metric surfaces stay crisp studio paper. */
 .app-shell .page-shell .task-card {
@@ -24,7 +25,7 @@
   box-shadow: var(--studio-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard);
+  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard), transform var(--motion-spring) var(--ease-spring);
 }
 .app-shell .finance-totals > button {
   border: 1px solid transparent;
@@ -33,7 +34,7 @@
   box-shadow: var(--studio-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard);
+  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), transform var(--motion-spring) var(--ease-spring);
 }
 .login-page .login-card {
   border: 0;
@@ -61,14 +62,17 @@
   .app-shell .is-list:not(.has-reader) .library-page-link:hover {
     background-color: var(--color-surface-hover);
     box-shadow: var(--studio-card-shadow-hover);
+    transform: translateY(-2px);
   }
   .app-shell .page-shell .task-card:hover {
     background-color: var(--color-surface-hover);
     box-shadow: var(--studio-card-shadow-hover);
+    transform: translateY(-2px);
   }
   .app-shell .finance-totals > button:hover {
     background-color: var(--color-surface-hover);
     box-shadow: var(--studio-card-shadow-hover);
+    transform: translateY(-2px);
   }
 }
 .app-shell :is(.domain-tile,.task-card,.life-event-card,.library-collection-card):focus-within { border-color: var(--color-border-strong); }

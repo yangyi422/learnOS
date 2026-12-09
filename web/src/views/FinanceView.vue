@@ -201,27 +201,25 @@ onBeforeUnmount(() => { ++sequence; ++detailSequence; if (subcategoryTimer) clea
 </script>
 
 <style scoped>
+/* 筛选条落画布：统计期间不再是带描边与阴影的小卡，控件保留描边与焦点环。 */
 .finance-page .finance-tabs { margin-bottom: 0; align-items: center; }
-.finance-page .finance-querybar { align-items: flex-end; gap: 12px; padding: 16px 0 12px; }
-.finance-period { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
-.finance-period-label { color: var(--text-secondary); font-size: var(--font-meta); margin-right: 8px; }
-.finance-period-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.finance-period-field label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.finance-page .finance-querybar { align-items: flex-end; gap: var(--space-3); padding: var(--space-4) 0; }
+.finance-period { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); min-width: 0; }
+.finance-period-label { color: var(--color-text-secondary); font-size: var(--font-meta); }
+.finance-period-field { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.finance-period-field label { font-size: var(--font-meta); color: var(--color-text-secondary); white-space: nowrap; }
 .finance-period .el-select { width: 150px; }
-.finance-period-hint { color: var(--text-secondary); font-size: 12px; }
-.finance-querybar :deep(.el-select__wrapper), .finance-querybar :deep(.el-input__wrapper) { min-height: 38px; border: 1px solid var(--control-border); border-radius: var(--radius-field); box-shadow: none; background: var(--color-surface); }
+.finance-period-hint { color: var(--color-text-secondary); font-size: var(--font-caption); }
+.finance-querybar :deep(.el-select__wrapper), .finance-querybar :deep(.el-input__wrapper) { min-height: var(--control-height); border: 1px solid var(--control-border); border-radius: var(--radius-field); box-shadow: none; background: var(--color-surface); }
 .finance-querybar :deep(.el-select__wrapper.is-focused), .finance-querybar :deep(.el-input__wrapper.is-focus) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.finance-querybar > .el-button { min-height: 38px; margin-bottom: 13px; }
-.finance-querybar > .el-select, .finance-querybar > .el-input { margin-bottom: 13px; }
-.finance-page .finance-query-status { margin: 0 0 8px; line-height: 1.6; min-width: 0; }
+.finance-page .finance-query-status { margin: 0 0 var(--space-2); line-height: 1.6; min-width: 0; }
 .finance-query-status > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
-  .finance-page .finance-querybar { align-items: center; gap: 10px; }
-  .finance-period { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); width: 100%; padding: 12px; gap: 10px; }
-  .finance-period-label, .finance-period-hint { grid-column: 1 / -1; margin: 0; }
-  .finance-period-field { flex-direction: column; align-items: stretch; gap: 6px; }
+  .finance-page .finance-querybar { align-items: center; gap: var(--space-2); }
+  .finance-period { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); width: 100%; gap: var(--space-2); }
+  .finance-period-label, .finance-period-hint { grid-column: 1 / -1; }
+  .finance-period-field { flex-direction: column; align-items: stretch; gap: var(--space-1); }
   .finance-period .el-select { width: 100%; }
   .finance-querybar :deep(.el-select__wrapper), .finance-querybar :deep(.el-input__wrapper), .finance-querybar > .el-button { min-height: 44px; }
-  .finance-querybar > .el-button, .finance-querybar > .el-select, .finance-querybar > .el-input { margin-bottom: 0; }
 }
 </style>

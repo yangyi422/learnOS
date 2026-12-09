@@ -147,7 +147,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   color: var(--home-secondary);
   text-decoration: none;
-  font-size: 13.5px;
+  font-size: var(--font-meta);
   font-weight: 500;
   transition:
     color var(--motion-fast) ease,

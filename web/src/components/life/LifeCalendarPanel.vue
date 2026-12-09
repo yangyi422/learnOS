@@ -280,7 +280,7 @@
     <!-- 周期与节日设置 -->
     <el-dialog append-to-body v-model="settingDialogOpen" title="周期与日历设置" width="min(440px, 94vw)" class="life-dialog">
       <el-form label-position="top">
-        <p class="cal-muted" style="margin: 0 0 14px">当历史记录满 2 次后，系统会优先按最近 3–6 次实际记录动态推算平均周期与天数。</p>
+        <p class="cal-muted" style="margin: 0 0 var(--space-4)">当历史记录满 2 次后，系统会优先按最近 3–6 次实际记录动态推算平均周期与天数。</p>
         <div class="life-form-row">
           <el-form-item label="初始默认周期（天）">
             <el-input-number v-model="settingForm.default_cycle_days" :min="20" :max="45" style="width: 100%" />
@@ -304,7 +304,7 @@
 
     <!-- 手机系统日历 iCal 订阅弹窗 -->
     <el-dialog append-to-body v-model="icalDialogOpen" title="手机日历自动提醒（iCal 订阅）" width="min(520px, 94vw)" class="life-dialog" @open="loadICalTokens">
-      <p class="cal-muted" style="margin: 0 0 12px">
+      <p class="cal-muted" style="margin: 0 0 var(--space-3)">
         生成专属订阅链接后，在 iPhone「日历 → 添加日历 → 添加订阅日历」或 Android/桌面日历中粘贴即可自动同步提醒。
         <strong>订阅流仅含克制的「贴心周期提醒」及生日/纪念日，绝不包含任何亲密生活数据或私密备注。</strong>
       </p>
@@ -313,9 +313,9 @@
         <el-button type="primary" native-type="submit" :loading="creatingICal">生成订阅链接</el-button>
       </form>
 
-      <el-alert v-if="createdICalURL" type="success" :closable="false" style="margin-top: 14px" title="订阅链接已生成（仅显示这一次）">
+      <el-alert v-if="createdICalURL" type="success" :closable="false" style="margin-top: var(--space-4)" title="订阅链接已生成（仅显示这一次）">
         <code class="cal-ical-url">{{ createdICalURL }}</code>
-        <div style="margin-top: 8px; display: flex; gap: 10px">
+        <div style="margin-top: var(--space-2); display: flex; gap: var(--space-3)">
           <el-button size="small" type="primary" plain @click="copyICal(createdICalURL)">复制订阅地址</el-button>
           <el-button size="small" text @click="createdICalURL = ''">隐藏</el-button>
         </div>
@@ -813,25 +813,27 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .life-calendar {
-  padding-top: 20px;
+  /* 经期色在 life.css 的 :root 上定义（--cal-period*），跟随主题语义 token。 */
+  padding-top: var(--space-4);
   display: grid;
-  gap: 20px;
+  gap: var(--space-5);
 }
 .life-calendar__topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .life-calendar__nav {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .life-calendar__month-title {
   margin: 0;
-  font-size: 19px;
+  font-family: var(--font-display);
+  font-size: var(--font-section-title);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   min-width: 118px;
@@ -841,10 +843,10 @@ onBeforeUnmount(() => {
   width: 32px;
   height: 32px;
   border: 1px solid var(--control-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--text-primary);
-  font-size: 18px;
+  font-size: var(--font-body);
   line-height: 1;
   cursor: pointer;
 }
@@ -853,17 +855,17 @@ onBeforeUnmount(() => {
 .life-calendar__tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .cal-pill-btn {
-  min-height: 34px;
-  padding: 0 14px;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
   border: 1px solid var(--control-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-meta);
   font-weight: 500;
   cursor: pointer;
   transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard);
@@ -879,42 +881,44 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
+/* 提示条不再是描边块，只靠底色与留白。 */
 .life-calendar__privacy-banner {
-  padding: 12px 16px;
-  border: 1px dashed var(--control-border);
-  border-radius: 14px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-surface);
   background: var(--bg-subtle);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--font-meta);
 }
 
+/* 摘要直接落在画布上：本日历唯一的纸面是日历板。 */
 .life-calendar__kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
 }
 .cal-kpi-card {
   display: grid;
-  gap: 4px;
-  padding: 16px 18px;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: var(--color-surface);
-  box-shadow: var(--studio-card-shadow);
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .cal-kpi-card__label {
-  font-size: 12px;
+  font-size: var(--font-caption);
   font-weight: 500;
   color: var(--text-tertiary);
 }
 .cal-kpi-card__value {
-  font-size: 16.5px;
+  font-size: var(--font-card-title);
   font-weight: 600;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 .cal-kpi-card__meta {
-  font-size: 12.5px;
+  font-size: var(--font-caption);
   color: var(--text-secondary);
 }
 
@@ -922,13 +926,14 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.95fr);
   align-items: start;
-  gap: 22px;
+  gap: var(--space-6);
 }
 
+/* 日历板：本页唯一焦点纸面。 */
 .cal-board {
-  padding: 18px;
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
+  padding: var(--card-padding);
+  border: 0;
+  border-radius: var(--radius-surface);
   background: var(--color-surface);
   box-shadow: var(--studio-card-shadow);
 }
@@ -936,26 +941,26 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   text-align: center;
-  padding-bottom: 10px;
-  font-size: 12px;
+  padding-bottom: var(--space-3);
+  font-size: var(--font-caption);
   font-weight: 600;
   color: var(--text-tertiary);
 }
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--space-1);
 }
 .cal-cell {
   position: relative;
   min-height: 74px;
-  padding: 8px 8px 14px;
+  padding: var(--space-2) var(--space-2) var(--space-4);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background: transparent;
   color: var(--text-primary);
   font: inherit;
@@ -975,26 +980,28 @@ onBeforeUnmount(() => {
   background: var(--bg-subtle);
 }
 .cal-cell.is-period-actual {
-  background: rgba(226, 98, 116, 0.09);
+  background: var(--cal-period-faint);
 }
 .cal-cell.is-period-predicted {
-  background: rgba(226, 98, 116, 0.04);
+  background: var(--cal-period-faintest);
 }
 .cal-cell__head {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
+  gap: var(--space-1);
 }
+/* 日期与计数：等宽数字裸排。 */
 .cal-cell__day {
   display: inline-grid;
   place-items: center;
   min-width: 24px;
   height: 24px;
-  padding-inline: 4px;
-  border-radius: 999px;
-  font-size: 13.5px;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-numeric);
+  font-size: var(--font-meta);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1003,20 +1010,23 @@ onBeforeUnmount(() => {
   color: var(--color-surface);
 }
 .cal-cell__intimacy {
-  font-size: 11px;
-  color: #d95d74;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-family: var(--font-numeric);
+  font-size: var(--font-caption);
+  color: var(--cal-period);
   font-weight: 600;
   line-height: 1;
 }
 .cal-cell__intimacy em {
   font-style: normal;
-  font-size: 10px;
-  margin-left: 1px;
+  font-size: var(--font-caption);
 }
 .cal-cell__lunar,
 .cal-cell__badge {
   max-width: 100%;
-  font-size: 11px;
+  font-size: var(--font-caption);
   line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1035,164 +1045,171 @@ onBeforeUnmount(() => {
 }
 .cal-cell__bar {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 5px;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: var(--space-1);
   height: 3px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
 }
 .cal-cell__bar.is-actual {
-  background: #d95d74;
+  background: var(--cal-period);
 }
 .cal-cell__bar.is-predicted {
-  border-bottom: 2px dashed #d95d74;
+  border-bottom: 2px dashed var(--cal-period);
   opacity: 0.7;
 }
 
+/* 图例靠留白分组：不再用 1px 分隔线。 */
 .cal-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 12px;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 0;
+  font-size: var(--font-caption);
   color: var(--text-tertiary);
 }
-.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.cal-legend__swatch { display: inline-block; width: 14px; height: 4px; border-radius: 99px; }
-.cal-legend__swatch.is-actual { background: #d95d74; }
-.cal-legend__swatch.is-predicted { border-bottom: 2px dashed #d95d74; }
-.cal-legend__heart { font-style: normal; color: #d95d74; }
+.cal-legend span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.cal-legend__swatch { display: inline-block; width: 14px; height: 4px; border-radius: var(--radius-pill); }
+.cal-legend__swatch.is-actual { background: var(--cal-period); }
+.cal-legend__swatch.is-predicted { border-bottom: 2px dashed var(--cal-period); }
+.cal-legend__heart { font-style: normal; color: var(--cal-period); }
 
 .cal-sidebar {
   display: grid;
-  gap: 16px;
+  gap: var(--space-6);
 }
+/* 侧栏分区直接落在画布上：不再画卡片壳。 */
 .cal-inspector,
 .cal-dates-card {
-  padding: 18px 20px;
-  border: 1px solid var(--color-border);
-  border-radius: 18px;
-  background: var(--color-surface);
-  box-shadow: var(--studio-card-shadow);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   display: grid;
-  gap: 16px;
+  gap: var(--space-5);
 }
 .cal-inspector__head,
 .cal-dates-card__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .cal-inspector__head h3,
 .cal-dates-card__head h3 {
   margin: 0;
-  font-size: 16px;
+  font-family: var(--font-display);
+  font-size: var(--font-card-title);
   font-weight: 600;
 }
 .cal-muted {
-  margin: 2px 0 0;
-  font-size: 12.5px;
+  margin: 0;
+  font-size: var(--font-meta);
   color: var(--text-secondary);
   line-height: 1.55;
 }
 
-.cal-day-events { display: grid; gap: 8px; }
+.cal-day-events { display: grid; gap: var(--space-2); }
 .cal-day-event {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--steep-peach);
-  color: var(--steep-sienna);
-  font-size: 13px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-field);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--font-meta);
 }
 
 .cal-block {
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-4);
+  border-top: 0;
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .cal-block__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .cal-block__head strong {
-  font-size: 13.5px;
+  font-size: var(--font-meta);
   font-weight: 600;
 }
+/* 状态药丸：只表示状态。 */
 .cal-status-chip {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-caption);
   font-weight: 500;
 }
-.cal-status-chip.is-actual { background: rgba(217, 93, 116, 0.14); color: #c4455d; }
+.cal-status-chip.is-actual { background: var(--cal-period-soft); color: var(--cal-period); }
 .cal-status-chip.is-predicted { background: var(--bg-subtle); color: var(--text-secondary); }
 
-.cal-quick-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cal-quick-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .cal-period-detail,
 .cal-intimacy-detail {
   display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-field);
   background: var(--bg-subtle);
 }
 .cal-pill-group {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .cal-pill-group__label {
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--text-tertiary);
-  margin-right: 2px;
+  margin-right: var(--space-1);
 }
 .cal-pill-group button {
-  padding: 3px 9px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--control-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-caption);
   cursor: pointer;
 }
 .cal-pill-group button.is-selected {
-  border-color: #d95d74;
-  background: rgba(217, 93, 116, 0.12);
-  color: #c4455d;
+  border-color: var(--cal-period);
+  background: var(--cal-period-soft);
+  color: var(--cal-period);
   font-weight: 600;
 }
 .cal-inline-note {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .cal-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .cal-step-btn {
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--control-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--text-primary);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--font-caption);
   font-weight: 500;
   cursor: pointer;
 }
@@ -1205,7 +1222,8 @@ onBeforeUnmount(() => {
 .cal-step-count {
   min-width: 38px;
   text-align: center;
-  font-size: 13.5px;
+  font-family: var(--font-numeric);
+  font-size: var(--font-meta);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1215,29 +1233,30 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
+/* 列表靠留白分组：不再用 1px 分隔线。 */
 .cal-dates-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 .cal-dates-list li:last-child { padding-bottom: 0; border-bottom: 0; }
-.cal-dates-list__copy { display: grid; gap: 2px; min-width: 0; }
-.cal-dates-list__copy strong { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
-.cal-dates-list__copy small { font-size: 12px; color: var(--text-secondary); }
-.cal-dates-list__actions { display: flex; flex: none; gap: 2px; }
+.cal-dates-list__copy { display: grid; gap: var(--space-1); min-width: 0; }
+.cal-dates-list__copy strong { font-size: var(--font-meta); font-weight: 600; overflow-wrap: anywhere; }
+.cal-dates-list__copy small { font-size: var(--font-caption); color: var(--text-secondary); }
+.cal-dates-list__actions { display: flex; flex: none; gap: var(--space-1); }
 
-.cal-ical-form { display: flex; gap: 10px; flex-wrap: wrap; }
+.cal-ical-form { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .cal-ical-form .el-input { flex: 1 1 220px; }
-.cal-ical-url { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--bg-subtle); font-size: 12px; overflow-wrap: anywhere; }
-.cal-ical-list { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
-.cal-ical-list h4 { margin: 0 0 8px; font-size: 13px; color: var(--text-secondary); }
-.cal-ical-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.cal-ical-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.cal-ical-url { display: block; margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-field); background: var(--bg-subtle); font-size: var(--font-caption); overflow-wrap: anywhere; }
+.cal-ical-list { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 0; }
+.cal-ical-list h4 { margin: 0 0 var(--space-2); font-size: var(--font-meta); color: var(--text-secondary); }
+.cal-ical-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.cal-ical-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--font-meta); }
 
 @media (max-width: 960px) {
   .life-calendar__kpis { grid-template-columns: minmax(0, 1fr); }
@@ -1247,10 +1266,10 @@ onBeforeUnmount(() => {
   .cal-cell, .cal-pill-btn { transition: none; }
 }
 @media (max-width: 640px) {
-  .cal-board { padding: 12px 10px; }
-  .cal-grid { gap: 3px; }
-  .cal-cell { min-height: 56px; padding: 6px 4px 11px; border-radius: 9px; }
-  .cal-cell__day { min-width: 21px; height: 21px; font-size: 12.5px; }
-  .cal-cell__lunar, .cal-cell__badge { font-size: 10px; }
+  .cal-board { padding: var(--space-3); }
+  .cal-grid { gap: var(--space-1); }
+  .cal-cell { min-height: 56px; padding: var(--space-2) var(--space-1) var(--space-3); border-radius: var(--radius-field); }
+  .cal-cell__day { min-width: 21px; height: 21px; font-size: var(--font-caption); }
+  .cal-cell__lunar, .cal-cell__badge { font-size: var(--font-caption); }
 }
 </style>

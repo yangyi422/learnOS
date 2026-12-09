@@ -512,72 +512,82 @@ watch(() => route.query.task, async value => {
 </script>
 
 <style scoped>
-.archive-controls { display: inline-flex; align-items: center; gap: 2px; padding: 3px; margin-bottom: 18px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-subtle); }
-.archive-controls :deep(.el-button) { margin: 0; min-height: 30px; padding: 0 14px; border-radius: 999px; }
+/* 归档筛选：药丸表示筛选条件，去掉描边。 */
+.archive-controls { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1); margin-bottom: var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--color-surface-subtle); }
+.archive-controls :deep(.el-button) { margin: 0; min-height: var(--space-7); padding: 0 var(--space-3); border-radius: var(--radius-pill); }
 
-.project-records { margin-top: 18px; border-top: 1px solid var(--border-subtle); padding-top: 16px; }
-.project-records summary { color: var(--text-secondary); font-size: 14px; cursor: pointer; }
+.project-records { margin-top: var(--space-4); border-top: 0; padding-top: var(--space-4); }
+.project-records summary { color: var(--text-secondary); font-size: var(--font-meta); cursor: pointer; }
 .projects-switcher { width: clamp(176px, 18vw, 240px); }
-.projects-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; min-height: 44px; margin-bottom: 18px; }
-.projects-toolbar__left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
-.projects-toolbar__right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
-.projects-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-subtle); }
-.projects-tabs button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
+.projects-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); flex-wrap: wrap; min-height: var(--space-10); margin-bottom: var(--space-4); }
+.projects-toolbar__left { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; min-width: 0; }
+.projects-toolbar__right { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-left: auto; }
+/* 视图页签：文字页签 + 强调下划线，不再是描边药丸。 */
+.projects-tabs { display: inline-flex; align-items: center; gap: var(--space-4); }
+.projects-tabs button { min-height: var(--space-8); padding: var(--space-2) 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--text-secondary); font-size: var(--font-meta); font-weight: 500; white-space: nowrap; cursor: pointer; transition: color var(--motion-fast) var(--motion-ease-standard), border-color var(--motion-fast) var(--motion-ease-standard); }
 .projects-tabs button:hover { color: var(--text-primary); }
-.projects-tabs button.is-active { background: var(--color-surface); color: var(--text-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06); }
-:global([data-theme='darkroom']) .projects-tabs button.is-active { background: var(--color-surface-elevated); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32); }
-.projects-toolbar__meta { color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.projects-toolbar__action { height: 32px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--text-secondary); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), filter var(--motion-fast) var(--motion-ease-standard); }
-.projects-toolbar__action:hover:not(:disabled) { border-color: var(--control-border-hover); color: var(--text-primary); }
+.projects-tabs button.is-active { color: var(--text-primary); border-bottom-color: var(--color-accent); font-weight: 600; }
+.projects-toolbar__meta { color: var(--text-tertiary); font-size: var(--font-caption); font-variant-numeric: tabular-nums; }
+.projects-toolbar__action { height: var(--space-8); padding: 0 var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--text-secondary); font-size: var(--font-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), filter var(--motion-fast) var(--motion-ease-standard); }
+.projects-toolbar__action:hover:not(:disabled) { border-color: var(--control-border-hover); background: var(--color-surface-hover); color: var(--text-primary); }
 .projects-toolbar__action:disabled { opacity: .45; cursor: not-allowed; }
-.projects-toolbar__action--primary { border-color: transparent; background: var(--steep-peach); color: var(--steep-sienna); font-weight: 600; }
-.projects-toolbar__action--primary:hover:not(:disabled) { border-color: transparent; color: var(--steep-sienna); filter: brightness(0.97); }
+.projects-toolbar__action--primary { border-color: transparent; background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.projects-toolbar__action--primary:hover:not(:disabled) { border-color: transparent; background: var(--color-accent-soft); color: var(--color-accent); filter: brightness(0.97); }
 .projects-content { min-height: 360px; }
-.projects-context { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 16px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
-.projects-context__badge { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: color-mix(in srgb, var(--project-accent, var(--steep-sienna)) 14%, var(--color-surface-subtle)); color: var(--project-accent, var(--steep-sienna)); font-size: 15px; font-weight: 650; }
+/* 项目上下文条：全页唯一的焦点块。 */
+.projects-context { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
+/* 图标底块统一为 28px 圆点。 */
+.projects-context__badge { display: grid; place-items: center; width: var(--space-7); height: var(--space-7); flex: none; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--font-meta); font-weight: 600; }
 .projects-context__body { min-width: 0; flex: 1; }
-.projects-context__body strong { display: block; font-size: 14px; font-weight: 640; color: var(--text-primary); }
-.projects-context__body p { margin: 2px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
-.projects-context__actions { display: flex; align-items: center; gap: 8px; flex: none; }
-.projects-muted { color: var(--text-tertiary); font-size: 13px; }
+.projects-context__body strong { display: block; font-size: var(--font-card-title); font-weight: 600; color: var(--text-primary); }
+.projects-context__body p { margin: var(--space-1) 0 0; color: var(--text-secondary); font-size: var(--font-caption); line-height: 1.5; }
+.projects-context__actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+.projects-muted { color: var(--text-tertiary); font-size: var(--font-meta); }
 .today-view { max-width: 820px; }
-.today-view h2, .project-list-view h2 { margin: 0 0 6px; font-size: var(--font-section-title); font-weight: 640; }
-.today-section { margin-top: 26px; }
-.today-section__heading { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--color-border); }
-.today-section__heading h3 { margin: 0; font-size: 14.5px; font-weight: 630; }
-.today-section__heading span { display: inline-grid; min-width: 24px; height: 22px; place-items: center; padding: 0 7px; border-radius: 999px; background: var(--color-surface-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.today-task { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 10px; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 10px; background: transparent; color: var(--text-primary); text-align: left; transition: background-color var(--motion-fast) var(--motion-ease-standard); }
-.today-task:hover { background: var(--color-surface-subtle); }
-.today-task__open { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; border: 0; padding: 0; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; }
-.today-task__title { flex: 1; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.today-task__complete { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border: 1.5px solid var(--control-border-hover); border-radius: 50%; background: var(--color-surface); color: transparent; font-size: 11px; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
-.today-task__complete:hover { color: var(--steep-sienna); border-color: var(--steep-sienna); background: var(--steep-peach); }
-.today-task__project { max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--text-secondary); font-size: 12px; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard); }
-.today-task__project:hover { border-color: var(--control-border-hover); color: var(--text-primary); }
-.today-task small { color: var(--text-tertiary); font-size: 12px; }
+.today-view h2, .project-list-view h2 { margin: 0 0 var(--space-2); font-size: var(--font-section-title); font-weight: 600; }
+.today-section { margin-top: var(--space-6); }
+/* 分区之间靠留白分组，不再用分割线。 */
+.today-section__heading { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-2); }
+.today-section__heading h3 { margin: 0; font-size: var(--font-card-title); font-weight: 600; }
+/* 计数裸排：等宽数字。 */
+.today-section__heading span { color: var(--text-tertiary); font-family: var(--font-numeric); font-size: var(--font-meta); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* 任务行：留白分组，行 hover 只变底色不位移。 */
+.today-task { display: flex; align-items: center; gap: var(--space-3); width: 100%; margin-bottom: var(--space-2); padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-field); background: transparent; color: var(--text-primary); text-align: left; transition: background-color var(--motion-fast) var(--motion-ease-standard); }
+.today-task:hover { background: var(--color-surface-hover); }
+.today-task__open { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: var(--space-1); border: 0; padding: 0; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; }
+.today-task__title { flex: 1; font-size: var(--font-card-title); font-weight: 600; overflow-wrap: anywhere; }
+.today-task__complete { display: grid; flex: none; width: var(--space-6); height: var(--space-6); place-items: center; border: 1px solid var(--control-border); border-radius: var(--radius-pill); background: var(--color-surface); color: transparent; font-size: var(--font-caption); cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
+.today-task__complete:hover { color: var(--color-accent); border-color: var(--color-accent); background: var(--color-accent-soft); }
+/* 项目名只是文字，不做药丸（药丸只表示状态）。 */
+.today-task__project { max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: transparent; color: var(--text-secondary); font-size: var(--font-caption); text-align: left; cursor: pointer; transition: color var(--motion-fast) var(--motion-ease-standard); }
+.today-task__project:hover { color: var(--text-primary); }
+.today-task small { color: var(--text-tertiary); font-size: var(--font-caption); }
 .today-task small.is-overdue { color: var(--color-danger); }
 .project-list-view { max-width: 1120px; }
-.project-list-view__heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.project-list-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 48px 24px; border: 1px dashed var(--control-border); border-radius: 18px; background: color-mix(in srgb, var(--color-surface) 60%, var(--color-canvas)); text-align: center; }
+.project-list-view__heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
+/* 空态：无边框，直接落在画布上。 */
+.project-list-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-12) var(--space-6); border: 0; border-radius: var(--radius-surface); background: transparent; text-align: center; }
 .project-list-empty p { margin: 0; }
-.project-list-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.project-list-card { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); transition: border-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
-.project-list-card:hover { border-color: var(--control-border-hover); box-shadow: var(--studio-card-shadow-hover); }
+.project-list-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+/* 项目卡 = 纸面：静态无描边、无阴影；底色 / 阴影 / hover 抬升由共享层 recipe 提供。
+   选择器多带一层，是为了压过共享层的 .app-shell .page-shell .project-list-card 配方。 */
+.projects-page .project-list-grid .project-list-card { display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-4); padding: var(--card-padding); border: 0; border-radius: var(--radius-surface); }
 .project-list-card__main { min-width: 0; }
-.project-list-card__head { display: flex; align-items: flex-start; gap: 12px; }
-.project-list-card__badge { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: color-mix(in srgb, var(--project-accent, var(--steep-sienna)) 14%, var(--color-surface-subtle)); color: var(--project-accent, var(--steep-sienna)); font-size: 15px; font-weight: 650; }
-.project-list-card__title { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 6px; }
-.project-list-card__title h3 { margin: 0; font-size: var(--font-card-title); font-weight: 620; line-height: 1.35; overflow-wrap: anywhere; }
-.project-list-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.project-list-card__desc { margin: 12px 0 0; color: var(--text-secondary); font-size: 13px; line-height: 1.55; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.project-list-card__progress { margin-top: 14px; }
-.project-list-card__progress-track { height: 4px; overflow: hidden; border-radius: 999px; background: var(--color-surface-subtle); margin-bottom: 8px; }
-.project-list-card__progress-track span { display: block; height: 100%; border-radius: 999px; background: var(--project-accent, var(--steep-sienna)); transition: width var(--motion-base) var(--motion-ease-standard); }
-.project-list-card__progress small { display: block; color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.project-list-card__actions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 2px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
-.project-list-card__actions :deep(.el-button) { margin: 0; padding: 6px 10px; }
-.project-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.project-list-card__head { display: flex; align-items: flex-start; gap: var(--space-3); }
+.project-list-card__badge { display: grid; place-items: center; width: var(--space-7); height: var(--space-7); flex: none; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--font-meta); font-weight: 600; }
+.project-list-card__title { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: var(--space-2); }
+.project-list-card__title h3 { margin: 0; font-size: var(--font-card-title); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.project-list-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.project-list-card__desc { margin: var(--space-3) 0 0; color: var(--text-secondary); font-size: var(--font-meta); line-height: 1.55; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.project-list-card__progress { margin-top: var(--space-3); }
+.project-list-card__progress-track { height: var(--space-1); overflow: hidden; border-radius: var(--radius-pill); background: var(--color-surface-subtle); margin-bottom: var(--space-2); }
+.project-list-card__progress-track span { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--project-accent, var(--color-accent)); transition: width var(--motion-base) var(--motion-ease-standard); }
+.project-list-card__progress small { display: block; color: var(--text-tertiary); font-size: var(--font-caption); font-variant-numeric: tabular-nums; }
+/* 操作区靠留白分组，不再用分割线。 */
+.project-list-card__actions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: var(--space-1); padding-top: var(--space-3); border-top: 0; }
+.project-list-card__actions :deep(.el-button) { margin: 0; padding: var(--space-2) var(--space-3); }
+.project-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .project-form-row :deep(.el-select) { width: 100%; }
 @media (max-width: 820px) { .project-list-grid { grid-template-columns: 1fr; } }
-@media (max-width: 820px) { .projects-page :deep(.page-header) { align-items: flex-start; } .projects-page :deep(.page-header__actions) { width: 100%; margin-left: 0; } .projects-toolbar__left { width: 100%; } .projects-toolbar__right { width: 100%; margin-left: 0; justify-content: space-between; } .projects-switcher { width: 100%; } .projects-tabs { width: 100%; } .projects-tabs button { flex: 1; padding: 0 10px; } .projects-context { flex-wrap: wrap; } .today-task { flex-wrap: wrap; } .today-task__project { margin-left: 34px; max-width: calc(100% - 34px); } }
+@media (max-width: 820px) { .projects-page :deep(.page-header) { align-items: flex-start; } .projects-page :deep(.page-header__actions) { width: 100%; margin-left: 0; } .projects-toolbar__left { width: 100%; } .projects-toolbar__right { width: 100%; margin-left: 0; justify-content: space-between; } .projects-switcher { width: 100%; } .projects-tabs { width: 100%; gap: var(--space-4); } .projects-context { flex-wrap: wrap; } .today-task { flex-wrap: wrap; } .today-task__project { margin-left: calc(var(--space-6) + var(--space-3)); max-width: calc(100% - var(--space-6) - var(--space-3)); } }
 </style>

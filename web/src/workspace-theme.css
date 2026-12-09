@@ -26,18 +26,27 @@
   --page-width-standard: var(--width-standard);
   --content-width-reading: var(--width-reading);
   --page-reading-width: var(--width-reading);
-  --page-header-gap: var(--space-6);
+  --page-header-gap: var(--space-8);
   --page-padding-top: var(--space-8); --page-padding-bottom: var(--space-12);
   --page-gutter: 32px;
-  --font-page-title: 30px; --font-section-title: 18px; --font-card-title: 16px;
-  --font-body: 16px; --font-meta: 14px; --font-caption: 14px; --font-reading: 16px;
+  /* 字号只有 5 档：34 页面标题 / 20 区块标题 / 16 正文与卡片标题 / 13 次级 / 12 微标。
+     页面里不要再出现 11.5 / 12.5 / 13.5 / 14.5 这类半档。 */
+  --font-page-title: 34px; --font-section-title: 20px; --font-card-title: 16px;
+  --font-body: 16px; --font-meta: 13px; --font-caption: 12px; --font-reading: 16px;
   /* Display scale belongs to the workspace home only; business pages stay on
      --font-page-title so no marketing-size heading leaks into task surfaces. */
   --font-home-display: 44px;
-  --card-padding: 28px; --control-height: 36px; --duration-fast: 150ms;
+  --card-padding: 24px; --control-height: 36px; --duration-fast: 150ms;
   /* 顶栏与页面同一侧向内距，切换路由时内容不再左右跳。 */
   --home-gutter: 32px;
   --el-font-family: var(--font-ui);
+  /* Element Plus 的字号档位映射到同一套 5 档：输入 / 表格 / 表单正文 16，按钮 13，标签 12。 */
+  --el-font-size-extra-large: var(--font-section-title);
+  --el-font-size-large: var(--font-section-title);
+  --el-font-size-medium: var(--font-body);
+  --el-font-size-base: var(--font-body);
+  --el-font-size-small: var(--font-caption);
+  --el-font-size-extra-small: var(--font-caption);
   --el-component-size: var(--control-height);
   --el-border-radius-base: var(--radius-control);
   --el-border-radius-small: 0px;
@@ -81,7 +90,7 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 }
 .nav-menu { display: grid; gap: var(--space-2); border: 0; background: transparent; }
 .nav-link { text-decoration: none; color: var(--text-secondary); font-size: 14px; font-weight: 500; }
-.mobile-menu-button { display: none; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid var(--border-default); border-radius: 9px; background: var(--bg-surface); color: var(--text-primary); cursor: pointer; }
+.mobile-menu-button { display: none; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid var(--border-default); border-radius: var(--radius-field); background: var(--bg-surface); color: var(--text-primary); cursor: pointer; }
 .mobile-menu-button svg { width: 20px; height: 20px; }
 /* 宽页宽度由 --width-wide 决定（见 PageShell），不再依赖根元素 gutter：
    html 上的 gutter 会让 position: fixed 的抽屉/浮层整体偏移一个滚动条宽度。 */
@@ -95,6 +104,16 @@ body { font-size: var(--font-body); line-height: 1.6; letter-spacing: normal; co
 .app-shell .el-button.is-text:not(.el-button--danger) { background: transparent; border-color: transparent; color: var(--text-secondary); }
 .app-shell .el-button.is-text:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .el-button { border-radius: var(--radius-button); font-weight: 500; }
+.app-shell .el-button { font-size: var(--font-meta); }
+.app-shell .el-button--small { font-size: var(--font-caption); }
+.app-shell .el-button--large { font-size: var(--font-section-title); }
+.app-shell .el-tag { font-size: var(--font-caption); }
+/* Element 的部分组件把字号写死成 14px；这里统一到同一套档位。 */
+.app-shell .el-select__wrapper,
+.app-shell .el-select__placeholder,
+.app-shell .el-select__selected-item { font-size: var(--font-body); }
+.app-shell .el-checkbox__label,
+.app-shell .el-radio-button__inner { font-size: var(--font-meta); }
 .app-shell .el-button--primary { box-shadow: none; }
 :root[data-theme='darkroom'] .el-button--primary.is-plain { --el-button-text-color: var(--color-link); }
 .app-shell .el-button--primary:hover { box-shadow: none; }

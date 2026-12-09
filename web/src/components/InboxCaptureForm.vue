@@ -33,11 +33,12 @@ async function submit() {
 defineExpose({ focus: () => input.value?.focus(), isSaving: () => saving.value, hasDraft: () => Boolean(content.value.trim()), discard: () => { content.value = ''; error.value = ''; captureKey.value = '' } })
 </script>
 <style scoped>
-.inbox-capture { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 18px; }
-.capture-label { display: block; margin-bottom: 6px; color: var(--text-secondary); font-size: var(--font-meta); }
+/* 快速记录：落画布的一行控件，输入与按钮都走控件圆角与档位字号。 */
+.inbox-capture { display: flex; gap: var(--space-3); align-items: flex-start; margin-bottom: var(--space-5); }
+.capture-label { display: block; margin-bottom: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-meta); }
 .capture-input { flex: 1; min-width: 0; }
-.inbox-capture :deep(.el-textarea__inner) { min-height: 42px !important; resize: none; border-radius: var(--radius-control); background: var(--bg-surface); color: var(--text-primary); }
+.inbox-capture :deep(.el-textarea__inner) { min-height: 42px !important; resize: none; border-radius: var(--radius-field); background: var(--color-surface); color: var(--color-text-primary); }
 .el-button { min-height: 42px; }
-.capture-error { margin: 7px 0 0; color: var(--color-danger); font-size: 13px; }
+.capture-error { margin: var(--space-2) 0 0; color: var(--color-danger); font-size: var(--font-meta); }
 @media(max-width:560px) { .inbox-capture { flex-wrap: wrap; } .capture-input { flex-basis: 100%; } .el-button { margin-left: auto; } }
 </style>

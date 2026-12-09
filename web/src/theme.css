@@ -251,7 +251,7 @@ time,
   /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
      半透明叠在画布色上，避免压住透明分区的文字 */
   --home-backdrop-image: url('/backgrounds/learnos-bg-botanical.jpg');
-  --home-backdrop-opacity: .5;
+  --home-backdrop-opacity: .1;
   --color-surface: #FAF8F4;
   --color-surface-subtle: #f7f4ef;
   --color-surface-hover: #f5f2ec;
@@ -278,7 +278,8 @@ time,
   --color-danger: #a82e24;
   --color-danger-soft: #fceded;
   --shadow-tint: 34 39 35;
-  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .04), 0 14px 34px -22px rgb(var(--shadow-tint) / .16);
+  /* 静态表面不抬升：阴影只留给 hover 与浮层（--studio-card-shadow-hover / --shadow-popover / --shadow-modal）。 */
+  --studio-card-shadow: none;
   --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .06), 0 22px 48px -22px rgb(var(--shadow-tint) / .22);
   --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .05), 0 18px 44px -18px rgb(var(--shadow-tint) / .28);
   --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .06), 0 30px 70px -22px rgb(var(--shadow-tint) / .34);
@@ -292,7 +293,7 @@ time,
   /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
      半透明叠在画布色上，避免压住透明分区的文字 */
   --home-backdrop-image: url('/backgrounds/learnos-bg-terracotta.jpg');
-  --home-backdrop-opacity: .5;
+  --home-backdrop-opacity: .1;
   --color-surface: #FCF9F5;
   --color-surface-subtle: #f8f4ee;
   --color-surface-hover: #f6f1ea;
@@ -319,7 +320,8 @@ time,
   --color-danger: #a82e24;
   --color-danger-soft: #fceded;
   --shadow-tint: 43 34 30;
-  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .04), 0 14px 34px -22px rgb(var(--shadow-tint) / .16);
+  /* 静态表面不抬升：阴影只留给 hover 与浮层（--studio-card-shadow-hover / --shadow-popover / --shadow-modal）。 */
+  --studio-card-shadow: none;
   --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .06), 0 22px 48px -22px rgb(var(--shadow-tint) / .22);
   --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .05), 0 18px 44px -18px rgb(var(--shadow-tint) / .28);
   --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .06), 0 30px 70px -22px rgb(var(--shadow-tint) / .34);
@@ -333,7 +335,7 @@ time,
   /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
      半透明叠在画布色上，避免压住透明分区的文字 */
   --home-backdrop-image: url('/backgrounds/learnos-bg-nordic.jpg');
-  --home-backdrop-opacity: .5;
+  --home-backdrop-opacity: .1;
   --color-surface: #F8FAFC;
   --color-surface-subtle: #f3f6f8;
   --color-surface-hover: #f0f3f6;
@@ -360,7 +362,8 @@ time,
   --color-danger: #a82e24;
   --color-danger-soft: #fceded;
   --shadow-tint: 30 41 51;
-  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .04), 0 14px 34px -22px rgb(var(--shadow-tint) / .16);
+  /* 静态表面不抬升：阴影只留给 hover 与浮层（--studio-card-shadow-hover / --shadow-popover / --shadow-modal）。 */
+  --studio-card-shadow: none;
   --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .06), 0 22px 48px -22px rgb(var(--shadow-tint) / .22);
   --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .05), 0 18px 44px -18px rgb(var(--shadow-tint) / .28);
   --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .06), 0 30px 70px -22px rgb(var(--shadow-tint) / .34);
@@ -374,7 +377,7 @@ time,
   /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
      半透明叠在画布色上，避免压住透明分区的文字 */
   --home-backdrop-image: url('/backgrounds/learnos-bg-plum.jpg');
-  --home-backdrop-opacity: .5;
+  --home-backdrop-opacity: .1;
   --color-surface: #FAF8FA;
   --color-surface-subtle: #f6f3f6;
   --color-surface-hover: #f4f0f3;
@@ -401,7 +404,8 @@ time,
   --color-danger: #a82e24;
   --color-danger-soft: #fceded;
   --shadow-tint: 42 33 40;
-  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .04), 0 14px 34px -22px rgb(var(--shadow-tint) / .16);
+  /* 静态表面不抬升：阴影只留给 hover 与浮层（--studio-card-shadow-hover / --shadow-popover / --shadow-modal）。 */
+  --studio-card-shadow: none;
   --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .06), 0 22px 48px -22px rgb(var(--shadow-tint) / .22);
   --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .05), 0 18px 44px -18px rgb(var(--shadow-tint) / .28);
   --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .06), 0 30px 70px -22px rgb(var(--shadow-tint) / .34);
@@ -415,7 +419,7 @@ time,
   /* 工作台首页铺底图：AppShell 的 .app-shell--home .app-content::before 消费，
      半透明叠在画布色上，避免压住透明分区的文字 */
   --home-backdrop-image: url('/backgrounds/learnos-bg-darkroom.jpg');
-  --home-backdrop-opacity: .5;
+  --home-backdrop-opacity: .1;
   --color-surface: #1D1F1C;
   --color-surface-subtle: #181a17;
   --color-surface-hover: #151714;
@@ -442,7 +446,7 @@ time,
   --color-danger: #f2a298;
   --color-danger-soft: #331e1d;
   --shadow-tint: 0 0 0;
-  --studio-card-shadow: 0 1px 2px rgb(var(--shadow-tint) / .4), 0 16px 36px -22px rgb(var(--shadow-tint) / .62);
+  --studio-card-shadow: none;
   --studio-card-shadow-hover: 0 2px 6px rgb(var(--shadow-tint) / .5), 0 24px 52px -22px rgb(var(--shadow-tint) / .74);
   --shadow-popover: 0 0 0 1px rgb(var(--shadow-tint) / .6), 0 18px 44px -18px rgb(var(--shadow-tint) / .8);
   --shadow-modal: 0 0 0 1px rgb(var(--shadow-tint) / .7), 0 30px 70px -22px rgb(var(--shadow-tint) / .86);

@@ -105,7 +105,7 @@ defineExpose({ close })
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--home-ink);
+  color: var(--color-text);
   overscroll-behavior: contain;
 }
 .home-mobile-capture-dialog::backdrop { background: rgb(0 0 0 / 40%); }
@@ -114,68 +114,68 @@ defineExpose({ close })
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: 100%;
   max-height: 100%;
-  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
-  border: 1px solid var(--home-card-border);
+  padding-inline: max(var(--space-4), env(safe-area-inset-left, 0px)) max(var(--space-4), env(safe-area-inset-right, 0px));
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-surface) var(--radius-surface) 0 0;
-  background: var(--home-card-bg);
+  background: var(--color-surface);
   box-shadow: var(--shadow-modal);
 }
-.home-mobile-capture-form header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px 4px; }
-.home-mobile-capture-form h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.home-mobile-capture-form header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2) var(--space-1); }
+.home-mobile-capture-form h2 { margin: 0; font-family: var(--font-display); font-size: var(--font-section-title); font-weight: 600; }
 .home-mobile-capture-close {
   min-width: 44px;
   min-height: 44px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--home-muted);
+  color: var(--color-text-muted);
   font: inherit;
   font-size: 22px;
 }
 .home-mobile-capture-close:disabled { opacity: .5; }
-.home-mobile-capture-fields { min-height: 0; overflow-y: auto; padding: 3px; }
+.home-mobile-capture-fields { min-height: 0; overflow-y: auto; padding: var(--space-1); }
 .home-mobile-capture-fields textarea {
   display: block;
   width: 100%;
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-field);
-  background: var(--home-card-bg);
-  color: var(--home-ink);
+  background: var(--color-surface);
+  color: var(--color-text);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--font-body);
   line-height: 1.5;
   resize: none;
 }
-.home-mobile-capture-fields textarea::placeholder { color: var(--home-muted); }
-.home-mobile-capture-fields p { margin: 8px 0 0; color: var(--color-danger); font-size: 13px; }
-.home-mobile-capture-form footer { display: flex; justify-content: end; padding-block: 10px max(12px, env(safe-area-inset-bottom, 0px)); }
+.home-mobile-capture-fields textarea::placeholder { color: var(--color-text-muted); }
+.home-mobile-capture-fields p { margin: var(--space-2) 0 0; color: var(--color-danger); font-size: var(--font-meta); }
+.home-mobile-capture-form footer { display: flex; justify-content: end; padding-block: var(--space-2) max(var(--space-3), env(safe-area-inset-bottom, 0px)); }
 .home-mobile-capture-form footer :deep(.el-button) { min-height: 44px; }
 .home-mobile-capture:focus-visible,
 .home-mobile-capture-close:focus-visible,
-.home-mobile-capture-fields textarea:focus-visible { outline: 2px solid var(--home-link); outline-offset: 1px; }
+.home-mobile-capture-fields textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 
 @media (max-width: 700px) {
   .home-mobile-capture {
     position: fixed;
     z-index: 20;
-    inset-inline-end: max(16px, env(safe-area-inset-right, 0px));
-    inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: max(var(--space-4), env(safe-area-inset-right, 0px));
+    inset-block-end: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     min-height: 44px;
-    padding-inline: 14px;
-    border: 1px solid transparent;
+    padding-inline: var(--space-4);
+    border: 0;
     border-radius: var(--radius-pill);
-    background: var(--home-primary);
-    color: var(--home-primary-text);
-    box-shadow: var(--home-card-shadow);
+    background: var(--color-accent);
+    color: var(--button-primary-text);
+    box-shadow: var(--shadow-popover);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: 600;
     cursor: pointer;
   }
-  .home-mobile-capture span { font-size: 18px; line-height: 1; }
+  .home-mobile-capture span { font-size: var(--font-section-title); line-height: 1; }
 }
 </style>

@@ -500,87 +500,104 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.challenge-unlock {
-  padding: 10px 12px;
-  border-left: 3px solid var(--border-strong);
-  background: var(--bg-subtle);
-}
+/* 学习页 · 视觉层
+   两级表面：学习流是本页唯一纸面，知识栏与折叠分区直接落在画布上。
+   字号只用 5 档（34 / 20 / 16 / 13 / 12），间距只取 --space-*，
+   圆角只留 --radius-surface / --radius-field / --radius-pill，动效只走 motion token。 */
 
-.evidence-list {
+.learning-page { --composer-reserve: calc(var(--space-12) * 4); position: relative; padding-bottom: var(--composer-reserve); }
+
+/* 双栏：主栏 + 260px 知识栏；窄屏回落单列。 */
+.learning-page .editorial-layout {
   display: grid;
-  gap: 10px;
-  margin-top: 14px;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: var(--space-8);
+  align-items: start;
+  min-height: 320px;
 }
 
-.evidence-list article {
-  padding: 12px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
-}
-
-.evidence-list article > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.evidence-list time,
-.evidence-list small {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.learning-page { position: relative; padding-bottom: 180px; }
-.learning-page .editorial-layout { display: block; min-height: 320px; max-width: var(--page-reading-width); margin-inline: auto; }
-.learning-context-header h1 { font-family: var(--font-display); font-size: var(--font-page-title); font-weight: 600; letter-spacing: -.025em; }
-.learning-context-header h1 small { font-family: var(--font-ui); font-size: 14px; font-weight: 400; margin-left: 12px; color: var(--text-secondary); }
-.lesson-notes { padding: 20px 0; border-bottom: 1px solid var(--border-default); }
-.notes-toggle { display: inline-flex; align-items: center; margin-bottom: 14px; padding: 4px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); cursor: pointer; font: inherit; font-size: 12px; font-weight: 500; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
-.notes-toggle:hover { border-color: var(--color-border-strong); background: var(--color-surface-subtle); color: var(--text-primary); }
-.lesson-copy, .guiding-question { font-size: var(--font-reading); white-space: pre-wrap; line-height: 1.85; max-width: 78ch; }
-.guiding-question {
-  margin: 18px 0 4px;
-  padding: 16px 20px;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
+/* 学习流：本页唯一焦点纸面。 */
+.learning-page .learning-main {
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--card-padding);
+  border-radius: var(--radius-surface);
   background: var(--color-surface);
-  box-shadow: var(--studio-card-shadow);
+}
+
+.learning-context-header h1 { font-family: var(--font-display); font-size: var(--font-page-title); font-weight: 600; letter-spacing: -.025em; }
+/* 进度计数：等宽数字裸排，不做药丸。 */
+.learning-context-header h1 small { font-family: var(--font-numeric); font-variant-numeric: tabular-nums; font-size: var(--font-meta); font-weight: 400; margin-left: var(--space-3); color: var(--text-secondary); }
+
+/* 课件：去掉分割线，靠留白分组。 */
+.lesson-notes { padding: var(--space-4) 0; }
+.notes-toggle { display: inline-flex; align-items: center; margin-bottom: var(--space-3); padding: var(--space-1) var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); cursor: pointer; font: inherit; font-size: var(--font-caption); font-weight: 500; transition: border-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
+.notes-toggle:hover { border-color: var(--control-border-hover); background: var(--color-surface-subtle); color: var(--text-primary); }
+.lesson-copy, .guiding-question { font-size: var(--font-reading); white-space: pre-wrap; line-height: 1.85; max-width: 78ch; }
+
+/* 「想一想」是语义标签，不是卡片：不再套描边、底色与阴影。 */
+.guiding-question {
+  margin: var(--space-5) 0 var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--text-primary);
 }
 .guiding-question strong {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--steep-peach);
-  color: var(--steep-sienna);
-  font-size: 11.5px;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--font-caption);
   font-weight: 600;
   letter-spacing: .02em;
-  margin-right: 10px;
+  margin-right: var(--space-2);
 }
-.conversation-stream { height: clamp(240px, 45dvh, 650px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 8px 20px 0; }
+
+/* 对话流：扁平两栏文本，用户与 AI 只靠标签区分，不再套气泡。 */
+.conversation-stream { height: clamp(240px, 45dvh, 650px); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4) 0 var(--space-5); }
 .conversation-stream.is-empty { height: auto; min-height: 100px; }
-.conversation-turn { margin-bottom: 24px; }
-.conversation-user, .conversation-assistant { font-size: var(--font-reading); display: flex; gap: 14px; white-space: pre-wrap; line-height: 1.8; }
-.conversation-turn strong { flex: 0 0 42px; font-size: 12px; color: var(--text-secondary); }
-.conversation-user { background: var(--bg-subtle); padding: 12px 16px; border-radius: 14px; }
-.conversation-assistant { padding: 8px 12px; }
-.learning-details { width: 100%; margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); }
-.supplemental-rail { width: 100%; max-width: var(--page-reading-width); margin: 12px auto; padding: 4px 18px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: var(--studio-card-shadow); color: var(--text-secondary); }
-.learning-details summary, .supplemental-rail summary { cursor: pointer; padding: 10px 0; font-size: 13.5px; font-weight: 500; transition: color var(--motion-fast) var(--motion-ease-standard); }
+.conversation-turn { margin-bottom: var(--space-6); }
+.conversation-user, .conversation-assistant { font-size: var(--font-reading); display: flex; gap: var(--space-3); margin: 0; white-space: pre-wrap; line-height: 1.8; max-width: 78ch; }
+.conversation-turn strong { flex: 0 0 auto; min-width: var(--space-8); font-size: var(--font-caption); font-weight: 600; color: var(--text-secondary); }
+
+/* 折叠分区：去掉顶部分割线，靠留白分组。 */
+.learning-details { width: 100%; margin: var(--space-4) 0 0; padding-top: 0; border-top: 0; color: var(--text-secondary); }
+.learning-details summary, .supplemental-rail summary { cursor: pointer; padding: var(--space-3) 0; font-size: var(--font-meta); font-weight: 500; transition: color var(--motion-fast) var(--motion-ease-standard); }
 .learning-details summary:hover, .supplemental-rail summary:hover { color: var(--text-primary); }
-.learning-composer { position: fixed; z-index: 20; bottom: 16px; left: calc(var(--sidebar-width) + var(--page-gutter)); right: var(--page-gutter); max-width: var(--width-lesson); margin-inline: auto; padding: 16px 20px; background: var(--bg-surface); border: 1px solid var(--control-border); border-radius: 20px; box-shadow: var(--shadow-popover); }
+
+/* 知识栏：不再画卡片壳，直接落在画布上。 */
+.supplemental-rail { width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--text-secondary); }
+.knowledge-rail { background: transparent; border: 0; box-shadow: none; }
+
+/* 输入条是浮层：保留浮层阴影，静态不再有描边。 */
+.learning-composer { position: fixed; z-index: 20; bottom: var(--space-4); left: calc(var(--sidebar-width) + var(--page-gutter)); right: var(--page-gutter); max-width: var(--width-lesson); margin-inline: auto; padding: var(--space-4); background: var(--color-surface); border: 0; border-radius: var(--radius-surface); box-shadow: var(--shadow-popover); }
 .learning-composer form { max-width: 940px; margin: auto; }
-.composer-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-.composer-actions > span { flex: 1; font-size: 12px; }
+.composer-actions { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.composer-actions > span { flex: 1; font-size: var(--font-caption); }
 .composer-actions small { font-size: inherit; }
+
+/* 挑战与证据：靠留白分组，不再套卡片。 */
+.challenge-unlock { padding: var(--space-3) var(--space-4); border-left: 0; border-radius: var(--radius-field); background: var(--bg-subtle); }
+.evidence-list { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.evidence-list article { padding: 0; border: 0; border-radius: 0; }
+.evidence-list article > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.evidence-list time, .evidence-list small { color: var(--text-secondary); font-size: var(--font-caption); }
+/* 日期：等宽数字裸排。 */
+.evidence-list time { font-family: var(--font-numeric); font-variant-numeric: tabular-nums; }
+
 @media (max-width: 820px) {
-  .learning-composer { left: 12px; right: 12px; bottom: max(8px, env(safe-area-inset-bottom)); padding: 10px; }
+  .learning-page .editorial-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .learning-page .learning-main { padding: var(--space-4); }
+  .learning-composer { left: var(--space-3); right: var(--space-3); bottom: max(var(--space-2), env(safe-area-inset-bottom)); padding: var(--space-3); }
   .composer-actions { flex-wrap: wrap; }
   .composer-actions > span { flex-basis: 100%; }
-  .learning-page { padding-bottom: 210px; }
-  .conversation-user, .conversation-assistant { gap: 8px; }
+  .learning-page { --composer-reserve: calc(var(--space-12) * 4 + var(--space-6)); }
+  .conversation-user, .conversation-assistant { gap: var(--space-2); }
 }
 </style>

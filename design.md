@@ -51,7 +51,7 @@
 
 LifeOS / LearnOS 是每天使用的个人长期学习与生活管理工作台。整体定调为**森系胶片 · 实体手账风**：
 
-- **层级靠明度差、留白与极轻环境阴影**，不靠描边与分割线。画布与卡片只差几个明度级；悬停是柔和的底色变化。
+- **层级靠明度差、留白与字阶**，不靠描边、分割线与静态阴影。画布与卡片只差几个明度级；**表面只有两级**：静态纸面（无框无阴影）与浮层（弹窗/抽屉/浮层/输入条）。**阴影与 `-2px` 位移只作为交互（hover）与浮层的语言**，静态内容一律不抬升。
 - **实体胶片质感**：全局一层极弱颗粒，让纯色表面有纸感。
 - **杂志排版**：大标题用衬线（Newsreader + Noto Serif SC），正文用无衬线；日期、序号、金额、统计数字用等宽 + `tabular-nums`。
 - **物理感交互**：统一弹簧曲线，按钮按压回弹、导航滑块、勾选、拖拽落位、弹窗展开共用。
@@ -92,7 +92,7 @@ LifeOS / LearnOS 是每天使用的个人长期学习与生活管理工作台。
 - `--color-border` = `color-mix(in srgb, var(--color-text) 9%, transparent)`（暗房 10%）
 - `--control-border` = `color-mix(in srgb, var(--color-text) 16%, transparent)`
 - `--control-border-hover` = `color-mix(in srgb, var(--color-accent) 46%, transparent)`（暗房 50%）
-- 阴影用 `--shadow-tint`（正文色 RGB，暗房为 `0 0 0`）拼 `rgb(var(--shadow-tint) / α)`：卡片静止 `0 1px 2px / .04` + `0 14px 34px -22px / .16`；悬停略强；浮层与弹窗再加一层极淡描边环。
+- 阴影用 `--shadow-tint`（正文色 RGB，暗房为 `0 0 0`）拼 `rgb(var(--shadow-tint) / α)`：**`--studio-card-shadow` 恒为 `none`（静态表面不抬升）**；hover 用 `--studio-card-shadow-hover`（`0 2px 6px / .06` + `0 22px 48px -22px / .22`）；浮层与弹窗用 `--shadow-popover` / `--shadow-modal`，并保留一层极淡描边环。
 - 别名、材质角色、首页 token、`--el-*` 映射全部在共享 `:root` 块里用 `var()` 引用上表，**不在主题块里重复**。
 - `--color-accent-2`（辅助点缀）目前只作装饰色，**不要当文字色用**：botanical / nordic / plum 的 `#B85D43` 在卡片上只有约 4.2:1，低于 4.5:1 文字红线。
 
@@ -129,21 +129,26 @@ LifeOS / LearnOS 是每天使用的个人长期学习与生活管理工作台。
 ### 3.6 全站铺底图
 
 - **所有已登录路由共用**：`AppShell.vue` 的 `.app-shell .app-content::before`，`position: fixed; inset: 0; z-index: -1; pointer-events: none`。`app-content` 已 `isolation: isolate`，所以它落在画布底色之上、内容之下，不需要额外 DOM。登录页不经过 `AppShell`，不铺。
-- **token**：每套主题在 `theme.css` 给 `--home-backdrop-image`（`/backgrounds/learnos-bg-<theme>.jpg`）与 `--home-backdrop-opacity`（全部 `.5`）。
+- **token**：每套主题在 `theme.css` 给 `--home-backdrop-image`（`/backgrounds/learnos-bg-<theme>.jpg`）与 `--home-backdrop-opacity`（全部 `.1`，2026-12-09 从 `.5` 降下来）。**不要调回 `.5`**：`.5` 下暗房主题的亮斑会让正文色文字也跌破 4.5:1（实测最低 1.78:1），换任何文字色都救不回来，只能靠降低不透明度。
 - **全屏铺底，不加遮罩**：每套主题各用各的主体，全部极低对比、没有物体和文字，主体不进入阅读区。botanical 是棉纸上的无色压花叶脉浮雕，terracotta 是石灰灰泥墙加一道柔和弧形光，plum 是淡紫灰亚麻织物的柔软褶皱，nordic / darkroom 是纸面加虚化的窗影枝影。
 - **出图提示词**：只用图像模型出图，提示词写英文、不写否定式约束，并且避开「笔记本 / 纸本 / workspace / cards」这类词——模型会据此画出带假文字的 UI 卡片。开头用 `Plain background texture: an empty, uninterrupted …` 描述整幅底面，并写明画面中央几乎均匀。
-- **落在画布上的文字一律用正文色**：这是铺底图的前置条件，不是可选项。铺底纹理会吃掉次要色 / 弱化色 / 强调色的余量——放开到全站后逐路由实测有 169 处跌破 4.5:1（最低 1.15:1）。`styles.css` 末尾有一层全局规则，把页头描述、`eyebrow`、面包屑、页头操作区链接与文字按钮、收集箱页签与计数、看板的添加 / 更多按钮、项目工具栏统计、课程结构页签、学习页面包屑与 `muted-text`、媒体页的筛选下拉 / 视图切换 / 复选框标签、空态文案统一设为 `--color-text`；首页另有 `WorkspaceHomeView.vue` 末尾的 `--home-ink` 规则。选中态仍靠字重、下划线条与底色区分，卡片内文字不受影响（卡片不透明）。**新增直接落在画布上的文字时，必须一并改成正文色并重测。**
+- **落在画布上的文字以实测为准**：铺底纹理会吃掉次要色 / 弱化色 / 强调色的余量——`.5` 透明度下逐路由实测有 169 处跌破 4.5:1（最低 1.15:1），降到 `.1` 后 7 个业务页 272 处测量 0 失败。`styles.css` 末尾仍保留一层全局规则，把页头描述、`eyebrow`、面包屑、页头操作区链接与文字按钮、收集箱页签与计数、看板的添加 / 更多按钮、项目工具栏统计、课程结构页签、学习页面包屑与 `muted-text`、媒体页的筛选下拉 / 视图切换 / 复选框标签、空态文案统一设为 `--color-text`；首页另有 `WorkspaceHomeView.vue` 末尾的 `--home-ink` 规则。**新增直接落在画布上的文字时，必须按下面「验证口径」重测，不达标就改成正文色。**
 - **加载遮罩不铺底色**：`.el-loading-mask` 背景为 `transparent`，只留 spinner 并延迟 180ms 显影。画布色遮罩会在纹理上显出一块平板，加载时看起来像「白色闪一下」。
 - **资源**：Web 版 2560×1440 JPEG 在 `web/public/backgrounds/`（botanical 879 KB、terracotta 399 KB、nordic 590 KB、plum 997 KB、darkroom 703 KB；织物纹理密度高，plum 用质量 70、其余用 82 压缩），4K 原图与历史版本在未跟踪的 `backgrounds/`。
 - **验证口径**：对比度按「真实笔画像素」量（同一区域截两次图，一次正常、一次隐藏文字，差分出笔画位置），不用文字包围盒的最差像素——后者会把没有笔画的深色像素也算进去。逐路由脚本是未提交的临时文件 `.tmp/backdrop-routes-audit.mjs`（`AUDIT_BASE` / `AUDIT_ROUTES` / `AUDIT_THEMES` 可配），报告写 `.tmp/backdrop-routes/routes-audit.json`。
-- **实测余量**：全路由 1440 视口 × botanical / plum / darkroom，21 条路由共 457 处测量 **0 失败**，最差 4.71:1（plum，`/domains/new`）；首页另有 5 主题 × 1440 / 390 的审计，最差 4.68:1（darkroom 390）。**未覆盖**：`/settings` 在 mock 下未渲染出来；多数页面只测了空态 / 骨架态，有数据的列表态没有逐页覆盖；nordic 与 terracotta 只在首页测过。压花叶脉和亚麻纹理铺满整个画布，余量比其余主题薄，再调高不透明度前必须重测。
+- **实测余量**：2026-12-09 在 `.1` 透明度下重测 7 个业务页（工作台 / 项目 / 生活 / 财务 / 收集箱 / 资料库 / 单课学习页）× botanical / darkroom × 1440，共 272 处画布文字 **0 失败**；390 只做了结构与溢出检查，没有逐字量对比度。**未覆盖**：terracotta / nordic / plum 在 `.1` 下没有重测；`/settings` 与媒体中心等页未纳入本轮；数据来自 fixture（当前账号没有课程，单课页用 mock 渲染）。再调高不透明度前必须重测。
 
 ## 4. 排版、比例与响应式布局
 
 - **字体角色**：`--font-serif`（Newsreader + Noto Serif SC + Georgia）用于 `h1` / `h2` 与 `--font-display` / `--font-editorial`；`--font-sans` 用于正文与 `--font-ui`；`--font-mono` / `--font-numeric` 用于数字。
 - **数字排版**：`body` 全局 `font-variant-numeric: tabular-nums`；等宽字体已应用到 `time`、`.num`、`.tabular` 与一批已核实的纯数字类名（`.life-event-date`、`.kanban-column__count`、`.project-row__counts`、`.coverage-summary strong`、`.graph-stats strong` 等）。**其余数字位点在阶段二/三逐组件补齐**，不要用 `[class*='__meta']` 这类宽泛选择器硬套——`__meta` 里混有正文散文。
 - **业务页宽度**：`PageShell` 标准/宽页上限 `1360px`，项目看板 `1248px`，阅读栏 `760px`；4K 屏幕保留 `2200px+` / `3200px+` 渐进拓宽。**阶段二收敛到内容区 `max-width: 1120px`**（token `--content-max-width` 已在 `theme.css` 备好）。
-- **圆角阶**：`--radius-surface: 20px`、`--radius-field: 14px`、`--radius-pill: 999px`。
+- **圆角阶**：`--radius-surface: 20px`（容器）、`--radius-field: 14px`（输入）、`--radius-pill: 999px`（控件与药丸）。页面里不要再出现 5 / 8 / 9 / 10 / 12 / 16 / 18px 这类零散圆角；行 hover 的底色块统一用 `--radius-field`（14px）。
+- **字号只有 5 档**：`--font-page-title: 34px`（页面标题，衬线）/ `--font-section-title: 20px`（区块标题，衬线）/ `--font-card-title` 与 `--font-body`: 16px / `--font-meta: 13px` / `--font-caption: 12px`。**禁止 11.5 / 12.5 / 13.5 / 14.5px 半档**；同语义必须同规格（例如任务标题在看板与今日视图一致）。
+- **Element Plus 也要落在这 5 档里**：`workspace-theme.css` 把 `--el-font-size-base / medium` 映射到 16px、`small / extra-small` 到 12px、`large / extra-large` 到 20px；按钮 13px、标签 12px、下拉与输入 16px、复选框与单选 13px（Element 把这些写死成 14px，必须显式覆盖）。顶栏品牌字 19px / 11px 是外壳既有规格，与 demo 一致，不受页面 5 档约束。
+- **间距只用 `--space-*`**（4/8/12/16/20/24/28/32/40/48）；卡片内边距统一 `--card-padding: 24px`，页头与内容间距 `--page-header-gap: 32px`。
+- **药丸只表示状态**（今天、逾期、里程碑、筛选条件）；计数、时长、金额、占比一律等宽数字（`--font-numeric` + `tabular-nums`）裸排。
+- **动效**：时长与曲线只来自 `web/src/motion/tokens.css`；卡片 hover = 底色 + `translateY(-2px)` + hover 阴影（`--motion-spring` / `--ease-spring`），列表行 hover 只变底色不位移。禁止写死 140/150/160/180ms。
 
 ## 5. 动效与交互
 

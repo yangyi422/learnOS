@@ -153,27 +153,44 @@ onBeforeUnmount(() => { ++loadSequence })
 </script>
 
 <style scoped>
-
-.inbox-page :deep(.page-header) { margin-bottom:20px; }
-.inbox-tabs { display:flex; gap:18px; border-bottom:1px solid var(--border-subtle); }
-.inbox-tabs button { display:flex; align-items:center; gap:8px; position:relative; min-height:var(--control-height); padding:0 3px; border:0; background:transparent; color:var(--text-secondary); font-size:14px; cursor:pointer; }
-.inbox-tabs button.active { color:var(--color-primary); font-weight:650; }
+/* 收集箱：列表是唯一焦点块（纸面由共享层给出），条目之间靠留白分组，不再画分割线。 */
+.inbox-page :deep(.page-header) { margin-bottom: var(--space-5); }
+.inbox-tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--color-border); }
+.inbox-tabs button {
+  display: flex; align-items: center; gap: var(--space-2); position: relative;
+  min-height: var(--control-height); margin-bottom: -1px; padding: 0 3px;
+  border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--color-text-secondary); font-size: var(--font-body); cursor: pointer;
+}
+/* 选中态：底部 2px 强调线 + 文字色变化。 */
+.app-shell .main-content .inbox-page .inbox-tabs button { color: var(--color-text-secondary) !important; }
+.app-shell .main-content .inbox-page .inbox-tabs button.active {
+  border-bottom-color: var(--color-primary); color: var(--color-primary) !important; font-weight: 600;
+}
 .inbox-tabs button:focus-visible, .inbox-item__content:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.inbox-tabs button.active::after { position:absolute; right:0; bottom:-1px; left:0; height:2px; background:var(--color-primary); content:''; }
-.inbox-tabs span { color:var(--text-tertiary); font-size:12px; }
-.inbox-list { min-height:180px; }
-.inbox-detail { max-height:60dvh; overflow-y:auto; }
-.inbox-detail-actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
-.inbox-detail-actions :deep(.el-button) { margin-left:0; }
-.inbox-day-group { margin-top:20px; }
-.inbox-day-group h2 { margin:0; padding-bottom:8px; color:var(--text-tertiary); font-size:13px; font-weight:600; }
-.inbox-item { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding:18px 4px; border-bottom:1px solid var(--border-subtle); }
-.inbox-item__main { min-width:0; flex:1; }
-.inbox-item__content { width:100%; padding:0; border:0; background:none; text-align:left; cursor:pointer; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:0; color:var(--text-primary); font-size:15px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
-.inbox-item__meta { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:9px; color:var(--text-tertiary); font-size:12px; }
-.inbox-item__meta a { color:var(--text-secondary); }
-.inbox-item__actions { display:flex; flex:none; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
-.inbox-item__actions :deep(.el-button) { color:var(--text-secondary); }
-.inbox-item__actions :deep(.delete-action) { color:var(--color-danger); }
-@media(max-width:760px){.inbox-item{flex-direction:column;gap:8px}.inbox-item__actions{justify-content:flex-start;margin-left:-10px}}
+.inbox-tabs span { color: var(--color-text-muted); font-family: var(--font-numeric); font-size: var(--font-caption); font-variant-numeric: tabular-nums; }
+.app-shell .main-content .inbox-page .inbox-tabs button span { color: var(--color-text-muted) !important; }
+.inbox-list { min-height: 180px; }
+.inbox-detail { max-height: 60dvh; overflow-y: auto; }
+.inbox-detail-actions { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
+.inbox-detail-actions :deep(.el-button) { margin-left: 0; }
+.inbox-day-group { margin-top: var(--space-6); }
+.inbox-day-group h2 { margin: 0 0 var(--space-2); color: var(--color-text-primary); font-size: var(--font-section-title); font-weight: 600; }
+.inbox-item {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-5);
+  padding: var(--space-3); margin-inline: calc(-1 * var(--space-3));
+  border: 0; border-radius: var(--radius-field); background: transparent;
+  transition: background-color var(--motion-base) var(--motion-ease-standard);
+}
+.inbox-item:hover { background: var(--color-surface-hover); }
+.inbox-item__main { min-width: 0; flex: 1; }
+.inbox-item__content { width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; color: var(--color-text-primary); font-size: var(--font-body); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inbox-item__meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); color: var(--color-text-muted); font-size: var(--font-caption); }
+/* 状态标签用药丸表示；时间与计数保持裸排（外链控件本身不是状态标签）。 */
+.inbox-item__meta span:not(.external-link) { padding: 1px var(--space-2); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-primary); }
+.inbox-item__meta a { color: var(--color-text-secondary); }
+.inbox-item__actions { display: flex; flex: none; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.inbox-item__actions :deep(.el-button) { color: var(--color-text-secondary); }
+.inbox-item__actions :deep(.delete-action) { color: var(--color-danger); }
+@media(max-width:760px){ .inbox-item { flex-direction: column; gap: var(--space-2); } .inbox-item__actions { justify-content: flex-start; margin-left: -10px; } }
 </style>

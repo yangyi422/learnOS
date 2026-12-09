@@ -127,26 +127,29 @@ watch(() => [props.context, props.date], () => { pickerOpen.value = false; resch
 onBeforeUnmount(() => { candidateRequest?.abort(); clearTimeout(searchTimer) })
 </script>
 <style scoped>
-.inline-action { min-height:36px; padding:0; border:0; background:transparent; color:var(--home-link); font:inherit; cursor:pointer; }
-.inline-action:focus-visible,.plan-reminders summary:focus-visible { outline:2px solid var(--home-link); outline-offset:3px; }
-.plan-summary { margin:0 0 10px; font-size:12.5px; line-height:1.6; color:var(--home-muted); }
-.plan-reminders { margin-top:6px; padding-top:12px; border-top:1px solid var(--home-edge); }
-.plan-reminders summary { padding:6px 0; color:var(--home-secondary); cursor:pointer; font-size:13px; font-weight:500; }
-.plan-reminders h3 { margin:18px 0 0; font-size:13px; color:var(--home-secondary); font-weight:600; }
-.plan-reminders h3 span { margin-left:8px; color:var(--home-muted); font-weight:400; }
-.plan-feedback,.plan-error { margin:12px 0 0; font-size:13px; line-height:1.7; overflow-wrap:anywhere; }
-.plan-feedback { color:var(--home-secondary); }
-.plan-error { color:var(--color-danger); }
-.plan-expand { min-height:36px; margin-top:8px; }
-.plan-dialog-copy { color:var(--text-secondary); font-size:14px; line-height:1.7; overflow-wrap:anywhere; }
-.plan-candidates { min-height:200px; max-height:48dvh; overflow:auto; margin-top:16px; }
-.plan-candidate { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; padding:14px 4px; border:0; border-bottom:1px solid var(--border-subtle); background:transparent; color:var(--text-primary); text-align:left; cursor:pointer; font:inherit; }
-.plan-candidate strong { font-size:14px; font-weight:500; overflow-wrap:anywhere; }
-.plan-candidate small { grid-column:1; font-size:12px; line-height:1.7; color:var(--text-secondary); overflow-wrap:anywhere; }
-.plan-candidate > span { grid-column:2; grid-row:1 / span 2; align-self:center; font-size:12px; color:var(--color-link); }
-.plan-candidate:hover { background:var(--home-tint); }
-.plan-candidate:focus-visible { outline:2px solid var(--color-focus); outline-offset:-2px; }
-.plan-candidate:disabled { cursor:default; opacity:.6; }
-.plan-picker-footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.inline-action { min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--color-link); font: inherit; cursor: pointer; }
+.inline-action:focus-visible,
+.plan-reminders summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.daily-plan :deep(.section-header .el-button) { font-size: var(--font-meta); color: var(--color-text-secondary); }
+.plan-summary { margin: 0 0 var(--space-3); font-size: var(--font-meta); line-height: 1.6; color: var(--color-text-muted); }
+.plan-reminders { margin-top: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.plan-reminders summary { padding: var(--space-2) 0; color: var(--color-text-secondary); cursor: pointer; font-size: var(--font-meta); font-weight: 500; }
+.plan-reminders h3 { margin: var(--space-4) 0 0; font-size: var(--font-meta); color: var(--color-text-secondary); font-weight: 600; }
+.plan-reminders h3 span { margin-left: var(--space-2); font-family: var(--font-numeric); font-variant-numeric: tabular-nums; color: var(--color-text-muted); font-weight: 400; }
+.plan-feedback,
+.plan-error { margin: var(--space-3) 0 0; font-size: var(--font-meta); line-height: 1.7; overflow-wrap: anywhere; }
+.plan-feedback { color: var(--color-text-secondary); }
+.plan-error { color: var(--color-danger); }
+.plan-expand { min-height: 36px; margin-top: var(--space-2); }
+.plan-dialog-copy { color: var(--text-secondary); font-size: var(--font-body); line-height: 1.7; overflow-wrap: anywhere; }
+.plan-candidates { min-height: 200px; max-height: 48dvh; overflow: auto; margin-top: var(--space-4); }
+.plan-candidate { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-1); border: 0; border-bottom: 1px solid var(--border-subtle); background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; font: inherit; }
+.plan-candidate strong { font-size: var(--font-body); font-weight: 600; overflow-wrap: anywhere; }
+.plan-candidate small { grid-column: 1; font-size: var(--font-caption); line-height: 1.7; color: var(--text-secondary); overflow-wrap: anywhere; }
+.plan-candidate > span { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: var(--font-caption); color: var(--color-link); }
+.plan-candidate:hover { background: var(--color-surface-hover); }
+.plan-candidate:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.plan-candidate:disabled { cursor: default; opacity: .6; }
+.plan-picker-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); }
 @media(max-width:700px) { .plan-expand,.plan-reminders summary,.inline-action { min-height:44px; } .daily-plan :deep(.section-header .el-button),.plan-picker-footer :deep(.el-button) { min-height:44px; } }
 </style>

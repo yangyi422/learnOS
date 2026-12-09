@@ -4,8 +4,8 @@
   text-decoration: none;
 }
 .library-muted {
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-meta);
   line-height: 1.6;
 }
 .library-markdown {
@@ -93,72 +93,94 @@
 .library-entries {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  gap: 16px;
-  margin-block: 12px 22px;
+  gap: var(--space-6);
+  margin-block: var(--space-3) var(--space-6);
   align-items: stretch;
 }
-.library-entry-card {
+/* 工具分区落画布：没有卡壳、没有描边、没有阴影，靠留白与字阶分组。 */
+.app-shell .page-shell.library-page .library-entry-card {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
-  padding: 18px 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-surface);
-  background: var(--color-surface);
-  box-shadow: var(--studio-card-shadow);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .library-entry-card h2 { margin: 0; font-size: var(--font-section-title); font-weight: 600; }
-.library-entry-card p { margin: 0; color: var(--text-secondary); font-size: var(--font-meta); line-height: 1.7; }
+.library-entry-card p { margin: 0; color: var(--color-text-secondary); font-size: var(--font-meta); line-height: 1.7; }
 /* 入口卡标题与说明统一由 .library-entry-head / .library-entry-desc 表达。 */
-.library-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: auto; padding-top: 12px; }
+.library-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: auto; padding-top: var(--space-4); }
 .library-entry-link { color: var(--color-link); font-size: var(--font-meta); text-decoration: none; }
 .library-entry-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .library-entry-link.is-primary {
-  padding: 7px 14px; border-radius: var(--radius-pill); border: 1px solid var(--home-edge);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--home-edge);
   background: var(--home-tint); color: var(--color-link); font-weight: 500;
 }
 .library-entry-link.is-primary:hover { border-color: var(--home-reflection); text-decoration: none; }
 
-/* 媒体中心入口卡：信息量最大的一级内容区 */
-.library-entry-card--media { gap: 10px; }
-.library-entry-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.library-entry-desc { margin: 0; color: var(--text-secondary); font-size: var(--font-meta); line-height: 1.7; }
-.library-entry-body { display: grid; gap: 8px; align-content: start; min-height: 92px; margin-top: 4px; }
-.library-entry-item { display: grid; gap: 4px; padding: 12px 14px; text-decoration: none; color: inherit;
-  border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-subtle); }
+/* 媒体中心是这一页唯一的焦点块：纸面 + 20px 圆角，静态无阴影。 */
+.app-shell .page-shell.library-page .library-entry-card--media {
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-8);
+  border-radius: var(--radius-surface);
+  background: var(--color-surface);
+  box-shadow: none;
+  transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-spring) var(--ease-spring), transform var(--motion-spring) var(--ease-spring);
+}
+@media (hover: hover) {
+  .app-shell .page-shell.library-page .library-entry-card--media:hover {
+    background: var(--color-surface-hover);
+    box-shadow: var(--studio-card-shadow-hover);
+    transform: translateY(-2px);
+  }
+}
+.library-entry-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.library-entry-desc { margin: 0; color: var(--color-text-secondary); font-size: var(--font-meta); line-height: 1.7; }
+.library-entry-body { display: grid; gap: var(--space-2); align-content: start; min-height: 92px; margin-top: var(--space-1); }
+/* 工具条目：卡内不再画卡，改成无框无底的一行。 */
+.library-entry-item {
+  display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3);
+  text-decoration: none; color: inherit;
+  border: 0; border-radius: var(--radius-field); background: transparent;
+  transition: background-color var(--motion-base) var(--motion-ease-standard);
+}
 .library-entry-item strong { font-size: var(--font-card-title); font-weight: 600; }
-.library-entry-item span { color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
-.library-entry-item:hover { border-color: var(--control-border-hover); }
+.library-entry-item span { color: var(--color-text-secondary); font-size: var(--font-meta); line-height: 1.6; }
+.library-entry-item:hover { background: var(--color-surface-hover); }
+/* 计数裸排：等宽数字 + 文字，药丸只留给状态。 */
 .library-entry-badge {
-  flex: none; padding: 3px 10px; border-radius: var(--radius-pill);
-  border: 0; background: var(--steep-peach);
-  color: var(--steep-sienna); font-size: 12px; font-weight: 600; white-space: nowrap;
+  flex: none; padding: 0; border: 0; border-radius: 0; background: transparent;
+  color: var(--color-text-secondary); font-family: var(--font-numeric);
+  font-size: var(--font-meta); font-weight: 500;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.library-media-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+/* 统计药丸不再在卡内画卡：改成「数字 + 标签」的裸排。 */
+.library-media-stats { display: flex; flex-wrap: wrap; gap: var(--space-6); margin-top: var(--space-1); }
 .library-media-stats span {
-  display: inline-flex; align-items: baseline; gap: 6px;
-  padding: 6px 10px; border-radius: 10px;
-  border: 1px solid var(--color-border); background: var(--color-surface-subtle);
-  color: var(--text-secondary); font-size: 12px;
+  display: inline-flex; align-items: baseline; gap: var(--space-2);
+  padding: 0; border: 0; border-radius: 0; background: transparent;
+  color: var(--color-text-secondary); font-size: var(--font-meta);
 }
-.library-media-stats strong { color: var(--text-primary); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.library-media-stats span.is-reserved { color: var(--text-tertiary); }
-.library-media-covers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.library-media-stats strong { color: var(--color-text-primary); font-size: var(--font-card-title); font-weight: 600; font-variant-numeric: tabular-nums; }
+.library-media-stats span.is-reserved { color: var(--color-text-muted); }
+.library-media-covers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
 .library-media-covers img,
 .library-media-skeleton__cover,
 .library-media-cover-fallback {
   width: 100%; aspect-ratio: 2 / 3; object-fit: cover;
-  border-radius: 8px; border: 1px solid var(--material-surface-edge); background: var(--color-surface);
+  border: 0; border-radius: var(--radius-surface); background: var(--color-surface);
 }
 .library-media-skeleton__cover { background: var(--color-surface-subtle); }
 .library-media-cover-fallback { background: var(--color-surface-subtle); }
-.library-media-recent { color: var(--text-tertiary) !important; font-size: 12px !important; }
+.library-media-recent { color: var(--color-text-muted) !important; font-size: var(--font-caption) !important; }
 .library-entry-actions { justify-content: space-between; }
-.library-media-empty { display: grid; justify-items: center; gap: 4px; padding: 14px 10px 6px; text-align: center; }
-.library-media-empty__icon { width: 30px; height: 30px; color: var(--text-tertiary); }
-.library-media-empty h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.library-media-empty p { max-width: 360px; font-size: 13px; }
+.library-media-empty { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-2) var(--space-1); text-align: center; }
+.library-media-empty__icon { width: 30px; height: 30px; color: var(--color-text-muted); }
+.library-media-empty h3 { margin: 0; font-size: var(--font-card-title); font-weight: 600; }
+.library-media-empty p { max-width: 360px; font-size: var(--font-meta); }
 
 /* ===== 媒体中心：概览、分区、工具栏、画廊 ===== */
 
@@ -209,6 +231,7 @@
 }
 @media (max-width: 700px) {
   .library-entries { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .page-shell.library-page .library-entry-card--media { padding: var(--space-5) var(--space-4); }
   .library-media-covers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .media-toolbar .el-select { flex: 1 1 140px; }
   .media-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

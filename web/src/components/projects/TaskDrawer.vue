@@ -259,52 +259,54 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 </script>
 
 <style>
-.task-drawer.el-drawer.rtl { top: 12px; right: 12px; height: calc(100dvh - 24px); border: 1px solid var(--drawer-edge); border-radius: 12px; background: var(--drawer-bg); color: var(--text-primary); box-shadow: var(--drawer-shadow); overflow: hidden; transition: transform var(--motion-base) var(--motion-ease-standard); }
+/* 抽屉是浮层：无描边，圆角与全局 --radius-panel 对齐。 */
+.task-drawer.el-drawer.rtl { top: var(--space-3); right: var(--space-3); height: calc(100dvh - var(--space-6)); border: 0; border-radius: var(--radius-surface); background: var(--drawer-bg); color: var(--text-primary); box-shadow: var(--drawer-shadow); overflow: hidden; transition: transform var(--motion-base) var(--motion-ease-standard); }
 .task-drawer .el-drawer__body { display: flex; min-height: 0; padding: 0; overflow: hidden; }
 .task-drawer__workspace { display: flex; width: 100%; min-height: 0; flex-direction: column; }
-.task-drawer__header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 22px 14px; border-bottom: 1px solid var(--border-subtle); }
-.task-drawer__header h2 { margin: 0; color: var(--text-primary); font-size: var(--font-section-title); font-weight: 600; line-height: 1.4; }
-.task-drawer__close { display: grid; width: 32px; height: 32px; flex: none; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard); }
-.task-drawer__close:hover { border-color: var(--border-default); background: var(--drawer-control); color: var(--text-primary); }
+.task-drawer__header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-6) var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.task-drawer__header h2 { margin: 0; color: var(--text-primary); font-size: var(--font-card-title); font-weight: 600; line-height: 1.4; }
+.task-drawer__close { display: grid; width: var(--space-8); height: var(--space-8); flex: none; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard); }
+.task-drawer__close:hover { background: var(--drawer-control); color: var(--text-primary); }
+.task-drawer__close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .task-drawer__close svg { width: 16px; height: 16px; }
-.task-drawer__content { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 24px 26px 30px; scrollbar-color: var(--border-default) transparent; }
+.task-drawer__content { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-6) var(--space-6) var(--space-8); scrollbar-color: var(--border-default) transparent; }
 .task-drawer__form { min-width: 0; }
-.task-drawer__reading h3 { margin: 0 0 20px; overflow-wrap: anywhere; color: var(--text-primary); font-size: 24px; line-height: 1.5; }
-.task-drawer__metadata { display: flex; flex-wrap: wrap; gap: 12px 18px; margin: 0 0 24px; color: var(--text-secondary); font-size: 12px; }
+.task-drawer__reading h3 { margin: 0 0 var(--space-6); overflow-wrap: anywhere; color: var(--text-primary); font-size: var(--font-section-title); font-weight: 600; line-height: 1.4; }
+.task-drawer__metadata { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: 0 0 var(--space-6); color: var(--text-secondary); font-size: var(--font-meta); }
 .task-drawer__metadata div { min-width: 0; }
-.task-drawer__metadata dt { color: var(--text-tertiary); margin-bottom: 4px; }
+.task-drawer__metadata dt { color: var(--text-tertiary); margin-bottom: var(--space-1); }
 .task-drawer__metadata dd { margin: 0; overflow-wrap: anywhere; }
-.task-drawer__read-description { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); font-size: 14px; line-height: 1.85; }
-.task-drawer__empty-description { color: var(--text-tertiary); font-size: 13px; }
-.task-drawer__field-label { display: block; margin-bottom: 4px; color: var(--text-tertiary); font-size: 12px; }
-.task-drawer__title-field { margin-bottom: 24px; }
-.task-drawer__title-field .el-input__wrapper { margin: 0 -7px; padding: 7px 7px 10px; border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: transparent; box-shadow: none !important; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
+.task-drawer__read-description { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); font-size: var(--font-body); line-height: 1.8; }
+.task-drawer__empty-description { color: var(--text-tertiary); font-size: var(--font-meta); }
+.task-drawer__field-label { display: block; margin-bottom: var(--space-1); color: var(--text-tertiary); font-size: var(--font-caption); }
+.task-drawer__title-field { margin-bottom: var(--space-6); }
+.task-drawer__title-field .el-input__wrapper { margin: 0 calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2) var(--space-2); border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-field); background: transparent; box-shadow: none !important; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__title-field .el-input__wrapper:hover { border-color: var(--drawer-control-border-hover); background: var(--drawer-attribute-bg); }
 .task-drawer__title-field .el-input__wrapper:focus-within { border-color: var(--color-primary); box-shadow: 0 1px 0 var(--color-primary) !important; }
-.task-drawer__title-field .el-input__inner { height: auto; color: var(--text-primary); font-size: 23px; font-weight: 650; line-height: 1.45; }
+.task-drawer__title-field .el-input__inner { height: auto; color: var(--text-primary); font-size: var(--font-section-title); font-weight: 600; line-height: 1.4; }
 .task-drawer__title-field .el-input__inner::placeholder { color: var(--text-tertiary); opacity: .8; }
-.task-drawer__attributes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; padding: 16px 18px 2px; border-radius: 9px; background: var(--drawer-attribute-bg); }
-.task-drawer__attributes .el-form-item { min-width: 0; margin-bottom: 14px; }
-.task-drawer__attributes .el-form-item__label, .task-drawer__description .el-form-item__label { margin-bottom: 6px; color: var(--text-tertiary); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.task-drawer__attributes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-3); padding: var(--space-4) var(--space-4) var(--space-1); border-radius: var(--radius-surface); background: var(--drawer-attribute-bg); }
+.task-drawer__attributes .el-form-item { min-width: 0; margin-bottom: var(--space-3); }
+.task-drawer__attributes .el-form-item__label, .task-drawer__description .el-form-item__label { margin-bottom: var(--space-1); color: var(--text-tertiary); font-size: var(--font-caption); font-weight: 500; line-height: 1.4; }
 .task-drawer__attribute--wide { grid-column: 1 / -1; }
 .task-drawer__attributes .el-select, .task-drawer__attributes .el-date-editor, .task-drawer__attributes .el-config-provider { width: 100%; }
-.task-drawer__attributes .el-select__wrapper, .task-drawer__attributes .el-input__wrapper { min-height: 37px; border-radius: var(--radius-control); background: var(--drawer-control); box-shadow: 0 1px 0 var(--drawer-control-border); transition: box-shadow var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
+.task-drawer__attributes .el-select__wrapper, .task-drawer__attributes .el-input__wrapper { min-height: var(--control-height); border-radius: var(--radius-field); background: var(--drawer-control); box-shadow: 0 1px 0 var(--drawer-control-border); transition: box-shadow var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__attributes .el-select__wrapper:hover, .task-drawer__attributes .el-input__wrapper:hover { box-shadow: 0 1px 0 var(--drawer-control-border-hover); }
-.task-drawer__attributes .el-select__selected-item, .task-drawer__attributes .el-input__inner { color: var(--text-primary); font-size: 13px; }
-.task-drawer__description { margin: 22px 0 0; }
-.task-drawer__description .el-textarea__inner { min-height: 154px; max-height: 326px; padding: 13px 14px 27px; overflow-y: hidden; border: 0; border-bottom: 1px solid var(--drawer-control-border); border-radius: var(--radius-control); background: var(--drawer-control); box-shadow: none; color: var(--text-primary); font-size: 14px; line-height: 1.65; resize: none; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
+.task-drawer__attributes .el-select__selected-item, .task-drawer__attributes .el-input__inner { color: var(--text-primary); font-size: var(--font-meta); }
+.task-drawer__description { margin: var(--space-6) 0 0; }
+.task-drawer__description .el-textarea__inner { min-height: 154px; max-height: 326px; padding: var(--space-3) var(--space-4) var(--space-6); overflow-y: hidden; border: 0; border-bottom: 1px solid var(--drawer-control-border); border-radius: var(--radius-field); background: var(--drawer-control); box-shadow: none; color: var(--text-primary); font-size: var(--font-body); line-height: 1.65; resize: none; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__description .el-textarea__inner:hover { border-color: var(--drawer-control-border-hover); }
 .task-drawer__description .el-textarea__inner:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--focus-ring); }
-.task-drawer__description .el-input__count { right: 11px; bottom: 7px; background: var(--drawer-control); color: var(--text-tertiary); opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
+.task-drawer__description .el-input__count { right: var(--space-3); bottom: var(--space-1); background: var(--drawer-control); color: var(--text-tertiary); opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__description:focus-within .el-input__count, .task-drawer__description.is-near-limit .el-input__count { opacity: 1; }
-.task-drawer__activity { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--border-subtle); color: var(--text-tertiary); font-size: 12px; }
+.task-drawer__activity { margin-top: var(--space-6); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); color: var(--text-tertiary); font-size: var(--font-caption); }
 .task-drawer__activity summary { color: var(--text-secondary); cursor: pointer; transition: color var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer__activity summary:hover { color: var(--text-primary); }
-.task-drawer__activity div { padding: 11px 0 0 18px; }
-.task-drawer__activity p { margin: 0 0 6px; }
-.task-drawer__actions { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--border-subtle); background: var(--drawer-bg); box-shadow: var(--drawer-footer-shadow); }
-.task-drawer__actions-main { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-left: auto; }
-.task-drawer__actions .el-button { min-height: 36px; margin-left: 0; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
+.task-drawer__activity div { padding: var(--space-2) 0 0 var(--space-4); }
+.task-drawer__activity p { margin: 0 0 var(--space-1); }
+.task-drawer__actions { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-top: 1px solid var(--border-subtle); background: var(--drawer-bg); box-shadow: var(--drawer-footer-shadow); }
+.task-drawer__actions-main { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
+.task-drawer__actions .el-button { min-height: var(--control-height); margin-left: 0; transition: border-color var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .task-drawer-overlay.el-overlay { background: var(--task-overlay); }
 .task-drawer-overlay.el-drawer-fade-enter-active, .task-drawer-overlay.el-drawer-fade-leave-active { transition: background-color var(--motion-base) var(--motion-ease-standard), opacity var(--motion-base) var(--motion-ease-standard); }
 .task-select-popper.el-popper, .task-date-popper.el-popper { border-color: var(--drawer-control-border); background: var(--bg-raised); color: var(--text-primary); box-shadow: var(--shadow-popover); }
@@ -318,9 +320,9 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 .el-message-box__message { color: var(--text-secondary); }
 @media (max-width: 820px) {
   .task-drawer.el-drawer.rtl { top: 0; right: 0; height: 100dvh; border: 0; border-radius: 0; }
-  .task-drawer__header { padding: 14px 18px; }
-  .task-drawer__content { padding: 20px 18px 28px; }
-  .task-drawer__actions { flex-wrap: wrap; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .task-drawer__header { padding: var(--space-3) var(--space-4); }
+  .task-drawer__content { padding: var(--space-5) var(--space-4) var(--space-7); }
+  .task-drawer__actions { flex-wrap: wrap; padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .task-drawer.el-drawer.rtl { transition: none; }
