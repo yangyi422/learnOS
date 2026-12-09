@@ -1,3 +1,5 @@
+import { steamGameCoverCandidates } from '../api/steamGames'
+
 export type MediaKind = 'all' | 'book' | 'movie' | 'series' | 'game'
 
 export interface MediaKindOption {
@@ -37,6 +39,25 @@ export function mediaSubtitle(item: { Type: string; Source: string; Year?: numbe
 export function recentMediaNames(items: { Title: string }[], limit = 2): string {
   return items.slice(0, limit).map(item => item.Title).join('、')
 }
+// 游戏入口卡：最多 6 张封面，每款取候选里的第一张（自定义封面 → 竖版封面 → 横幅）。
+export function steamPreviewCovers(
+  games: { app_id: number; cover_url?: string; header_url?: string; custom_cover_url?: string }[],
+  limit = 6,
+): string[] {
+  return games
+    .slice(0, limit)
+    .map(game => steamGameCoverCandidates(game)[0]?.url ?? '')
+    .filter(url => url !== '')
+}
+
+// 游戏入口卡的统计行：款数在前，有成就数据时再补一段累计解锁进度。
+export function steamEntrySummary(games: { achievement_count: number; unlocked_count: number }[]): string {
+  const unlocked = games.reduce((sum, game) => sum + game.unlocked_count, 0)
+  const total = games.reduce((sum, game) => sum + game.achievement_count, 0)
+  const count = `${games.length} 款`
+  return total > 0 ? `${count} · 已解锁 ${unlocked} / ${total}` : count
+}
+
 export type MediaCategoryKind = 'book' | 'movie' | 'series' | 'game'
 
 // 首页四张入口卡 → 各自分类详情页。

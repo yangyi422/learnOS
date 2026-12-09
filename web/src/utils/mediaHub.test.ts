@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatEpisodeCode, formatRuntime, mediaCategoryByRoute, mediaCategoryRoutes, mediaCountLabel, mediaKindBadges, mediaKindName, mediaKindOptions, mediaSortOptions, mediaSources, mediaStatusLabel, mediaSubtitle, recentMediaNames, seasonLabel, sortMediaItems } from './mediaHub'
+import { formatEpisodeCode, formatRuntime, mediaCategoryByRoute, mediaCategoryRoutes, mediaCountLabel, mediaKindBadges, mediaKindName, mediaKindOptions, mediaSortOptions, mediaSources, mediaStatusLabel, mediaSubtitle, recentMediaNames, seasonLabel, sortMediaItems, steamEntrySummary, steamPreviewCovers } from './mediaHub'
 
 describe('media hub kinds', () => {
   it('lists the four media entries in order', () => {
@@ -61,6 +61,31 @@ describe('media categories', () => {
     expect(sortMediaItems(rows, 'year').map(row => row.id)).toEqual([1, 3, 2])
     expect(sortMediaItems(rows, 'title').map(row => row.Title)).toEqual(['没有年份', '沙丘', '深度工作'].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN')))
     expect(rows.map(row => row.id)).toEqual([1, 3, 2])
+  })
+})
+describe('steam entry card', () => {
+  it('takes the first cover candidate per game and caps the preview', () => {
+    const games = [
+      { app_id: 1, cover_url: 'https://cdn/1-600x900.jpg', header_url: 'https://cdn/1-header.jpg' },
+      { app_id: 2, custom_cover_url: 'https://cdn/2-custom.jpg', cover_url: 'https://cdn/2-600x900.jpg' },
+      { app_id: 3 },
+    ]
+    expect(steamPreviewCovers(games)).toEqual([
+      'https://cdn/1-600x900.jpg',
+      'https://cdn/2-custom.jpg',
+      'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3/library_600x900.jpg',
+    ])
+    expect(steamPreviewCovers(Array.from({ length: 9 }, (_, index) => ({ app_id: index })), 2)).toHaveLength(2)
+    expect(steamPreviewCovers([])).toEqual([])
+  })
+
+  it('summarises game count and cumulative achievement progress', () => {
+    expect(steamEntrySummary([
+      { achievement_count: 10, unlocked_count: 4 },
+      { achievement_count: 5, unlocked_count: 5 },
+    ])).toBe('2 款 · 已解锁 9 / 15')
+    expect(steamEntrySummary([{ achievement_count: 0, unlocked_count: 0 }])).toBe('1 款')
+    expect(steamEntrySummary([])).toBe('0 款')
   })
 })
 describe('episode presentation', () => {

@@ -215,9 +215,9 @@
 }
 
 /* ===== 媒体中心首页：四类内容入口 ===== */
-.media-entry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block: 12px 20px; }
+.media-entry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-block: 14px 20px; }
 .media-entry-card {
-  display: grid; min-width: 0; text-decoration: none; color: inherit;
+  display: grid; grid-template-rows: auto 1fr; min-width: 0; text-decoration: none; color: inherit;
   border: 0; border-radius: var(--radius-surface);
   background: var(--color-surface);
   box-shadow: var(--studio-card-shadow);
@@ -228,18 +228,25 @@
 }
 .media-entry-card:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 /* 预览区高度跟视口走：2×2 卡片在常见桌面高度内不产生页面滚动条。 */
-.media-entry-preview { position: relative; height: clamp(132px, 19vh, 208px); overflow: hidden; border-radius: var(--radius-surface) var(--radius-surface) 0 0; background: var(--material-reading-fill); }
-.media-entry-mosaic { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: 100%; }
-.media-entry-mosaic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.media-entry-placeholder { position: absolute; inset: 0; display: grid; place-items: center; gap: 8px; align-content: center; color: var(--text-tertiary); }
-.media-entry-placeholder svg { width: 34px; height: 34px; }
+.media-entry-preview { position: relative; height: clamp(150px, 21vh, 216px); overflow: hidden; border-radius: var(--radius-surface) var(--radius-surface) 0 0; background: var(--color-surface-subtle); }
+/* 封面架：桌面单行 6 格，竖版封面几乎完整可见；缺位与坏图用浅底格补齐。窄屏改 3×2。 */
+.media-entry-mosaic { display: grid; grid-auto-flow: column; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; height: 100%; padding: 2px; box-sizing: border-box; background: var(--color-surface); }
+.media-entry-mosaic img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 3px; }
+.media-entry-mosaic__filler { border-radius: 3px; background: var(--color-surface-subtle); }
+.media-entry-placeholder { position: absolute; inset: 0; display: grid; place-items: center; gap: 10px; align-content: center; color: var(--color-text-muted); }
+.media-entry-placeholder__glyph { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-secondary); }
+.media-entry-placeholder svg { width: 26px; height: 26px; }
 .media-entry-placeholder em { font-style: normal; font-size: 12px; letter-spacing: .04em; }
-.media-entry-body { display: grid; gap: 2px; padding: 12px 18px 14px; }
-.media-entry-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.media-entry-title h2 { margin: 0; font-size: var(--font-section-title); font-weight: 600; }
-.media-entry-status { flex: none; padding: 2px 10px; border-radius: var(--radius-pill); border: 1px solid var(--home-edge); background: var(--home-tint); color: var(--color-link); font-size: 12px; }
+.media-entry-body { display: grid; gap: 8px; align-content: start; padding: 14px 18px 16px; }
+.media-entry-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.media-entry-glyph { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+.media-entry-glyph svg { width: 18px; height: 18px; }
+.media-entry-title h2 { margin: 0; min-width: 0; font-size: var(--font-section-title); font-weight: 600; }
+.media-entry-status { flex: none; margin-left: auto; padding: 2px 10px; border-radius: var(--radius-pill); border: 1px solid var(--home-edge); background: var(--home-tint); color: var(--color-link); font-size: 12px; }
 .media-entry-status.is-reserved,
 .media-entry-status.is-unavailable { border-color: var(--border-subtle); background: transparent; color: var(--text-tertiary); }
+/* 来源在左、数量在右同一基线：卡片高度收紧，数量用等宽数字对齐。 */
+.media-entry-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
 .media-hub__notice {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   margin-block: 12px 4px; padding: 12px 16px;
@@ -247,8 +254,8 @@
   background: var(--color-surface); box-shadow: var(--studio-card-shadow);
 }
 .media-hub__notice p { margin: 0; color: var(--color-text-secondary); font-size: var(--font-meta); }
-.media-entry-source { margin: 0; color: var(--text-secondary); font-size: var(--font-meta); }
-.media-entry-count { margin: 0; color: var(--text-tertiary); font-size: 12px; }
+.media-entry-source { margin: 0; min-width: 0; color: var(--text-secondary); font-size: var(--font-meta); }
+.media-entry-count { margin: 0; flex: none; color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* 分类详情页：视图切换与列表视图 */
 .media-view-toggle { display: inline-flex; border: 1px solid var(--material-surface-edge); border-radius: var(--radius-pill); overflow: hidden; }
@@ -262,6 +269,7 @@
 .media-list__cover { flex: none; width: 44px; height: 64px; object-fit: cover; border-radius: 6px; background: var(--color-surface); }
 .media-list__text { display: grid; gap: 2px; min-width: 0; }
 @media (max-width: 900px) { .media-entry-grid { grid-template-columns: minmax(0, 1fr); } .media-entry-preview { height: clamp(150px, 26vh, 220px); } }
+@media (max-width: 700px) { .media-entry-mosaic { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); } }
 /* 专题空状态：紧凑横排，避免整页被一张大插画撑长。 */
 /* 分类页工具栏：无边框输入与紧凑排序，弱化控件存在感，只留一条基线。 */
 .media-toolbar .el-input__wrapper,

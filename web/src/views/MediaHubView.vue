@@ -21,29 +21,48 @@
       >
         <div class="media-entry-preview" :class="{ 'is-empty': !entry.covers.length }">
           <div v-if="entry.covers.length" class="media-entry-mosaic">
-            <img
-              v-for="(cover, index) in entry.covers"
-              :key="cover + index"
-              :src="cover"
-              alt=""
-              loading="lazy"
-              decoding="async"
+            <template v-for="(cover, index) in entry.covers" :key="cover + index">
+              <img
+                v-if="!failedCovers.has(cover)"
+                :src="cover"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+                @error="failedCovers.add(cover)"
+              />
+              <span v-else class="media-entry-mosaic__filler" aria-hidden="true" />
+            </template>
+            <span
+              v-for="slot in Math.max(0, MEDIA_PREVIEW_LIMIT - entry.covers.length)"
+              :key="'slot-' + slot"
+              class="media-entry-mosaic__filler"
+              aria-hidden="true"
             />
           </div>
           <span v-else class="media-entry-placeholder">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path :d="entry.icon" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
-            </svg>
-            <em v-if="entry.kind !== 'game'">{{ entry.placeholder }}</em>
+            <span class="media-entry-placeholder__glyph" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path :d="entry.icon" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+              </svg>
+            </span>
+            <em>{{ entry.placeholder }}</em>
           </span>
         </div>
         <div class="media-entry-body tilt-holo__depth">
           <div class="media-entry-title">
+            <span class="media-entry-glyph" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path :d="entry.icon" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+              </svg>
+            </span>
             <h2>{{ entry.label }}</h2>
             <span class="media-entry-status" :class="{ 'is-unavailable': entry.unavailable }">{{ entry.status }}</span>
           </div>
-          <p class="media-entry-source">{{ entry.source }}</p>
-          <p v-if="entry.kind !== 'game'" class="media-entry-count">{{ entry.count }}</p>
+          <div class="media-entry-foot">
+            <p class="media-entry-source">{{ entry.source }}</p>
+            <p class="media-entry-count">{{ entry.count }}</p>
+          </div>
         </div>
       </RouterLink>
     </div>
@@ -51,17 +70,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import PageHeader from "../components/PageHeader.vue";
 import PageShell from "../components/PageShell.vue";
-import { loadMediaOverview, mediaCoverURL, type MediaOverview } from "@/api/media";
+import { loadMediaOverview, MEDIA_PREVIEW_LIMIT, mediaCoverURL, type MediaOverview } from "@/api/media";
 import { listShelf, shelfCoverURL, type ShelfBook } from "@/api/bookshelf";
+import { listSteamGames, type SteamCatalog } from "@/api/steamGames";
 import {
   mediaCategoryRoutes,
   mediaCountLabel,
   mediaKindBadges,
   mediaSources,
   mediaStatusLabel,
+  steamEntrySummary,
+  steamPreviewCovers,
   type MediaCategoryKind,
 } from "@/utils/mediaHub";
 import "@/library.css";
@@ -75,26 +97,31 @@ const ICONS: Record<MediaCategoryKind, string> = {
 
 const overview = ref<MediaOverview | null>(null);
 const shelfOverview = ref<{ total: number; items: ShelfBook[] } | null>(null);
+const steamCatalog = ref<SteamCatalog | null>(null);
 const loading = ref(true);
 const mediaFailed = ref(false);
 const shelfFailed = ref(false);
+const steamFailed = ref(false);
+// 封面地址可能失效（Steam 外链被拦截、封面已下架）：坏图换占位格，不留破碎图标。
+const failedCovers = reactive(new Set<string>());
 let shelfRequest: AbortController | undefined;
 let requestSeq = 0;
+const games = computed(() => steamCatalog.value?.games ?? []);
 const entries = computed(() =>
   mediaKindBadges.map(badge => {
     const kind = badge.value as MediaCategoryKind;
     const isGame = kind === "game";
     const isBook = kind === "book";
     const covers = isGame
-      ? []
+      ? steamPreviewCovers(games.value, MEDIA_PREVIEW_LIMIT)
       : isBook
         ? (shelfOverview.value
-            ? shelfOverview.value.items.filter(item => Boolean(item.cover_mime)).slice(0, 6).map(item => shelfCoverURL(item.id))
+            ? shelfOverview.value.items.filter(item => Boolean(item.cover_mime)).slice(0, MEDIA_PREVIEW_LIMIT).map(item => shelfCoverURL(item.id))
             : [])
         : (overview.value?.previews[kind as "movie" | "series"] ?? [])
             .map(item => item.cover_id)
             .filter((id): id is string => Boolean(id))
-            .slice(0, 6)
+            .slice(0, MEDIA_PREVIEW_LIMIT)
             .map(id => mediaCoverURL(id));
     const count = isGame
       ? undefined
@@ -103,7 +130,7 @@ const entries = computed(() =>
         : overview.value?.counts[kind as "movie" | "series"];
     // 读取失败要显示成失败，不能伪装成「没有内容」。
     const failed = isGame
-      ? false
+      ? steamFailed.value
       : isBook
         ? shelfFailed.value
         : mediaFailed.value && overview.value?.counts[kind as "movie" | "series"] === undefined;
@@ -115,19 +142,27 @@ const entries = computed(() =>
       source: mediaSources[kind],
       status: failed ? "统计暂不可用" : mediaStatusLabel(kind),
       covers,
-      count: failed ? "—" : `${mediaCountLabel(count)} 件`,
+      count: failed ? "—" : isGame ? steamEntrySummary(games.value) : `${mediaCountLabel(count)} 件`,
       unavailable: failed,
-      placeholder: failed ? "统计暂不可用" : loading.value ? "读取中…" : "暂无封面",
+      placeholder: failed
+        ? "统计暂不可用"
+        : loading.value
+          ? "读取中…"
+          : isGame
+            ? "还没有添加游戏"
+            : "暂无封面",
     };
   }),
 );
 
 const loadNotice = computed(() => {
   if (loading.value) return "";
-  if (mediaFailed.value && shelfFailed.value) return "媒体中心统计暂时无法读取，请重试。";
-  if (mediaFailed.value) return "部分媒体统计暂时无法读取，请重试。";
-  if (shelfFailed.value) return "电子书统计暂时无法读取，请重试。";
-  return "";
+  const parts: string[] = [];
+  if (mediaFailed.value) parts.push("电影与电视剧");
+  if (shelfFailed.value) parts.push("电子书");
+  if (steamFailed.value) parts.push("游戏");
+  if (!parts.length) return "";
+  return `${parts.join("、")}统计暂时无法读取，请重试。`;
 });
 
 async function load() {
@@ -135,12 +170,14 @@ async function load() {
   loading.value = true;
   mediaFailed.value = false;
   shelfFailed.value = false;
+  steamFailed.value = false;
   shelfRequest?.abort();
   const controller = new AbortController();
   shelfRequest = controller;
-  const [mediaResult, shelfResult] = await Promise.allSettled([
+  const [mediaResult, shelfResult, steamResult] = await Promise.allSettled([
     loadMediaOverview(),
     listShelf(new URLSearchParams({ view: "shelf", page: "1" }), controller.signal),
+    listSteamGames(controller.signal),
   ]);
   if (seq !== requestSeq) return;
   if (mediaResult.status === "fulfilled") {
@@ -154,6 +191,11 @@ async function load() {
     shelfOverview.value = { total: shelfResult.value.total, items: shelfResult.value.items };
   } else {
     shelfFailed.value = true;
+  }
+  if (steamResult.status === "fulfilled" && Array.isArray(steamResult.value?.games)) {
+    steamCatalog.value = steamResult.value;
+  } else {
+    steamFailed.value = true;
   }
   loading.value = false;
 }
