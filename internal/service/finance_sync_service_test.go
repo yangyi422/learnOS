@@ -48,7 +48,7 @@ func TestFinanceSyncLifecycle(t *testing.T) {
 		t.Fatal("missing transaction", err)
 	}
 	detail, err := archive.Transaction(ctx, 1, a.Record.LedgerID, row.ID)
-	if err != nil || detail.Raw["账户1"] != "卡" || detail.Raw["来源"] != "iOS快捷指令" || detail.Source != "主账本" {
+	if err != nil || detail.Raw["账户1"] != "卡" || detail.Raw["来源"] != "iOS快捷指令" || detail.Source != "iOS快捷指令" {
 		t.Fatal("missing raw details", err)
 	}
 	totals, err := archive.Summary(ctx, 1, a.Record.LedgerID, filter)

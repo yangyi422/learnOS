@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -16,7 +17,7 @@ import (
 func financeError(c *gin.Context, e error) {
 	status, msg := 500, "财务数据暂时无法读取或保存，请重试。"
 	if errors.Is(e, service.ErrFinanceInput) {
-		status, msg = 400, "请检查文件、来源账本、完整导出日期范围和确认选项。"
+		status, msg = 400, "请检查交易字段、账本或导入参数。"
 	} else if errors.Is(e, repository.ErrFinanceConflict) {
 		status, msg = 409, "数据已变化或预览已过期，请重新预览；撤销需从最近的有效批次开始。"
 	} else if errors.Is(e, gorm.ErrRecordNotFound) {
@@ -187,4 +188,46 @@ func (h *Handler) FinanceBatches(c *gin.Context) {
 	}
 	a, e := h.finance.Batches(c.Request.Context(), u, l)
 	financeData(c, a, e)
+}
+
+func (h *Handler) WriteFinanceTransaction(c *gin.Context) {
+	user, ok := projectUserID(c)
+	if !ok {
+		return
+	}
+	ledger, ok := projectPathID(c, "ledger")
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	var id uint
+	if c.Request.Method != http.MethodPost {
+		id, ok = projectPathID(c, "id")
+		if !ok {
+			return
+		}
+	}
+	if c.Request.Method == http.MethodDelete {
+		err := h.finance.DeleteTransaction(ctx, user, ledger, id)
+		financeData(c, gin.H{"deleted": true}, err)
+		return
+	}
+	var in service.FinanceTransactionInput
+	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&in) != nil || decoder.Decode(new(any)) != io.EOF {
+		financeError(c, service.ErrFinanceInput)
+		return
+	}
+	if c.Request.Method == http.MethodPost {
+		a, err := h.finance.CreateTransaction(ctx, user, ledger, in)
+		if err != nil {
+			financeError(c, err)
+			return
+		}
+		c.JSON(http.StatusCreated, gin.H{"data": a})
+		return
+	}
+	a, err := h.finance.UpdateTransaction(ctx, user, ledger, id, in)
+	financeData(c, a, err)
 }

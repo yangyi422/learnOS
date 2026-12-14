@@ -63,7 +63,7 @@ func financeDiff(rows, old []model.FinanceTransaction, b *model.FinanceBatch) {
 	}
 	if b.CompleteScope {
 		for _, a := range old {
-			if isSyncTransaction(a) {
+			if protectedFinanceTransaction(a) {
 				continue
 			}
 			d := a.OccurredAt[:10]
@@ -190,7 +190,7 @@ func (r *FinanceRepository) Import(ctx context.Context, user, id uint, remove bo
 			a.LedgerID = l.ID
 			a.BatchID = b.ID
 			prev, ok := m[a.ExternalID]
-			if ok && isSyncTransaction(prev) {
+			if ok && protectedFinanceTransaction(prev) {
 				return ErrFinanceConflict
 			}
 			if ok && prev.ContentHash == a.ContentHash {
@@ -213,7 +213,7 @@ func (r *FinanceRepository) Import(ctx context.Context, user, id uint, remove bo
 		}
 		if remove {
 			for _, a := range old {
-				if isSyncTransaction(a) {
+				if protectedFinanceTransaction(a) {
 					continue
 				}
 				d := a.OccurredAt[:10]
@@ -359,4 +359,52 @@ type FinanceExportRow = financeStoredRow
 
 func NewFinanceExportRow(a model.FinanceTransaction) FinanceExportRow {
 	return financeStoredRow{a, a.RawJSON, a.TagsJSON, a.ContentHash}
+}
+
+func (r *FinanceRepository) writeTransaction(ctx context.Context, user, ledger uint, write func(*gorm.DB) error) error {
+	return r.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		// Claim the ledger first. A failed write rolls back the revision too.
+		result := db.Model(&model.FinanceLedger{}).Where("user_id = ? AND id = ?", user, ledger).Update("revision", gorm.Expr("revision + 1"))
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return write(db)
+	})
+}
+
+func (r *FinanceRepository) CreateTransaction(ctx context.Context, user, ledger uint, a model.FinanceTransaction) (model.FinanceTransaction, error) {
+	a.ID, a.LedgerID = 0, ledger
+	err := r.writeTransaction(ctx, user, ledger, func(db *gorm.DB) error { return db.Create(&a).Error })
+	return a, err
+}
+
+func (r *FinanceRepository) UpdateTransaction(ctx context.Context, user, ledger, id uint, a model.FinanceTransaction) (model.FinanceTransaction, error) {
+	err := r.writeTransaction(ctx, user, ledger, func(db *gorm.DB) error {
+		var current model.FinanceTransaction
+		if err := db.Where("ledger_id = ? AND id = ?", ledger, id).First(&current).Error; err != nil {
+			return err
+		}
+		if !current.UpdatedAt.Equal(a.UpdatedAt) || current.ExternalID != a.ExternalID {
+			return ErrFinanceConflict
+		}
+		a.ID, a.LedgerID, a.BatchID, a.CreatedAt = id, ledger, current.BatchID, current.CreatedAt
+		return db.Save(&a).Error
+	})
+	return a, err
+}
+
+func (r *FinanceRepository) DeleteTransaction(ctx context.Context, user, ledger, id uint) error {
+	return r.writeTransaction(ctx, user, ledger, func(db *gorm.DB) error {
+		result := db.Where("ledger_id = ? AND id = ?", ledger, id).Delete(&model.FinanceTransaction{})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
 }

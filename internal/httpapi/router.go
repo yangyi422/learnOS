@@ -205,6 +205,9 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 		api.GET("/finance/ledgers/:ledger/summary", handler.FinanceSummary)
 		api.GET("/finance/ledgers/:ledger/transactions", handler.FinanceTransactions)
 		api.GET("/finance/ledgers/:ledger/transactions/:id", handler.FinanceTransaction)
+api.POST("/finance/ledgers/:ledger/transactions",handler.WriteFinanceTransaction)
+api.PUT("/finance/ledgers/:ledger/transactions/:id",handler.WriteFinanceTransaction)
+api.DELETE("/finance/ledgers/:ledger/transactions/:id",handler.WriteFinanceTransaction)
 		api.GET("/finance/ledgers/:ledger/batches", handler.FinanceBatches)
 		api.GET("/life/events", handler.ListLifeEvents)
 		if handler.lifeCalendar != nil {

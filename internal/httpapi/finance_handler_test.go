@@ -17,7 +17,7 @@ import (
 	"testing/fstest"
 )
 
-func TestFinanceAPIUploadAuthenticationAndReadonly(t *testing.T) {
+func TestFinanceAPIUploadAuthenticationAndValidation(t *testing.T) {
 	db, e := database.Open(config.Config{DatabasePath: filepath.Join(t.TempDir(), "api.db")})
 	if e != nil {
 		t.Fatal(e)
@@ -81,7 +81,7 @@ func TestFinanceAPIUploadAuthenticationAndReadonly(t *testing.T) {
 	if !strings.Contains(result, `"amount_minor":"1234"`) || !strings.Contains(result, `"raw"`) || !strings.Contains(result, "私人备注") {
 		t.Fatal(result)
 	}
-	call("PUT", "/api/v1/finance/ledgers/1/transactions/1", `{"amount_minor":"0"}`, 404)
+	call("PUT", "/api/v1/finance/ledgers/1/transactions/1", `{"amount_minor":"0"}`, 400)
 	if result = call("GET", "/api/v1/finance/ledgers/1/transactions?tag=日常", "", 200); !strings.Contains(result, `"total":1`) {
 		t.Fatal(result)
 	}

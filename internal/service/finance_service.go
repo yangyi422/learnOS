@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"learnos/internal/model"
 	"learnos/internal/repository"
@@ -36,8 +37,15 @@ type FinanceTransactionView struct {
 	Source string            `json:"source"`
 }
 
-func transactionView(a model.FinanceTransaction, name string, raw bool) FinanceTransactionView {
-	v := FinanceTransactionView{FinanceTransaction: a, Tags: []string{}, Source: name}
+func transactionView(a model.FinanceTransaction, raw bool) FinanceTransactionView {
+	source := "钱迹"
+	switch {
+	case strings.HasPrefix(a.ExternalID, "sync_"):
+		source = "iOS快捷指令"
+	case strings.HasPrefix(a.ExternalID, "manual_"):
+		source = "手工记账"
+	}
+	v := FinanceTransactionView{FinanceTransaction: a, Tags: []string{}, Source: source}
 	_ = json.Unmarshal([]byte(a.TagsJSON), &v.Tags)
 	if raw {
 		_ = json.Unmarshal([]byte(a.RawJSON), &v.Raw)
@@ -66,7 +74,7 @@ func (s *FinanceService) Preview(ctx context.Context, user uint, input FinancePr
 		if i == 5 {
 			break
 		}
-		out.Sample = append(out.Sample, transactionView(a, name, false))
+		out.Sample = append(out.Sample, transactionView(a, false))
 	}
 	if b.Missing > 0 {
 		out.Warnings = append(out.Warnings, "完整范围声明仅由你确认，CSV 本身不能证明导出完整；缺失交易默认保留。")
@@ -153,7 +161,7 @@ func (s *FinanceService) Transactions(ctx context.Context, user, ledger uint, f 
 	if e := f.Validate(); e != nil {
 		return out, e
 	}
-	l, e := s.repo.Ledger(ctx, user, ledger)
+	_, e := s.repo.Ledger(ctx, user, ledger)
 	if e != nil {
 		return out, e
 	}
@@ -163,20 +171,16 @@ func (s *FinanceService) Transactions(ctx context.Context, user, ledger uint, f 
 	}
 	out.Total = total
 	for _, a := range rows {
-		out.Items = append(out.Items, transactionView(a, l.Name, false))
+		out.Items = append(out.Items, transactionView(a, false))
 	}
 	return out, nil
 }
 func (s *FinanceService) Transaction(ctx context.Context, user, ledger, id uint) (FinanceTransactionView, error) {
-	l, e := s.repo.Ledger(ctx, user, ledger)
-	if e != nil {
-		return FinanceTransactionView{}, e
-	}
 	a, e := s.repo.Transaction(ctx, user, ledger, id)
 	if e != nil {
 		return FinanceTransactionView{}, e
 	}
-	return transactionView(a, l.Name, true), nil
+	return transactionView(a, true), nil
 }
 
 type FinanceAmount struct {
@@ -370,4 +374,97 @@ func MoneyExact(n int64) string {
 		n = -n
 	}
 	return sign + strconv.FormatInt(n/100, 10) + "." + strconv.FormatInt(n%100+100, 10)[1:]
+}
+
+type FinanceTransactionInput struct {
+	OccurredAt  string   `json:"occurred_at"`
+	Kind        string   `json:"kind"`
+	Amount      string   `json:"amount"`
+	Currency    string   `json:"currency"`
+	Category    string   `json:"category"`
+	Subcategory string   `json:"subcategory"`
+	Account     string   `json:"account"`
+	Note        string   `json:"note"`
+	Tags        []string `json:"tags"`
+}
+
+func (in FinanceTransactionInput) apply(a *model.FinanceTransaction) error {
+	occurred, err := financeTime(strings.TrimSpace(in.OccurredAt))
+	if err != nil {
+		return ErrFinanceInput
+	}
+	kind := strings.TrimSpace(in.Kind)
+	switch kind {
+	case "支出":
+		kind = "expense"
+	case "收入":
+		kind = "income"
+	case "转账":
+		kind = "transfer"
+	}
+	label := map[string]string{"expense": "支出", "income": "收入", "transfer": "转账"}[kind]
+	category := strings.TrimSpace(in.Category)
+	if in.Currency == "" {
+		in.Currency = "CNY"
+	}
+	amount, err := FinanceMoney(in.Amount)
+	if err != nil || amount == 0 || label == "" || !syncCurrency.MatchString(in.Currency) || (kind != "transfer" && category == "") {
+		return ErrFinanceInput
+	}
+	raw := map[string]string{}
+	if a.ID == 0 {
+		raw["来源"] = "手工记账"
+	} else if err := json.Unmarshal([]byte(a.RawJSON), &raw); err != nil || raw == nil {
+		return repository.ErrFinanceConflict
+	}
+	for _, key := range FinanceHeaders {
+		if _, ok := raw[key]; !ok {
+			raw[key] = ""
+		}
+	}
+	tags := financeTags(strings.Join(in.Tags, "#"))
+	a.OccurredAt, a.Kind, a.AmountMinor, a.Currency = occurred, kind, amount, in.Currency
+	a.Category, a.Subcategory, a.Note = category, strings.TrimSpace(in.Subcategory), in.Note
+	raw["ID"], raw["时间"], raw["类型"], raw["金额"], raw["币种"] = a.ExternalID, occurred, label, strings.TrimSpace(in.Amount), a.Currency
+	raw["分类"], raw["二级分类"], raw["账户1"], raw["备注"], raw["标签"] = category, a.Subcategory, in.Account, a.Note, strings.Join(tags, "#")
+	for _, v := range raw {
+		if len(v) > 65536 || strings.ContainsRune(v, 0) {
+			return ErrFinanceInput
+		}
+	}
+	data, _ := json.Marshal(raw)
+	tagData, _ := json.Marshal(tags)
+	a.RawJSON, a.TagsJSON, a.ContentHash = string(data), string(tagData), hashFinance(data)
+	return nil
+}
+
+func (s *FinanceService) CreateTransaction(ctx context.Context, user, ledger uint, in FinanceTransactionInput) (FinanceTransactionView, error) {
+	a := model.FinanceTransaction{ExternalID: "manual_" + rand.Text()}
+	if err := in.apply(&a); err != nil {
+		return FinanceTransactionView{}, err
+	}
+	saved, err := s.repo.CreateTransaction(ctx, user, ledger, a)
+	if err != nil {
+		return FinanceTransactionView{}, err
+	}
+	return transactionView(saved, true), nil
+}
+
+func (s *FinanceService) UpdateTransaction(ctx context.Context, user, ledger, id uint, in FinanceTransactionInput) (FinanceTransactionView, error) {
+	a, err := s.repo.Transaction(ctx, user, ledger, id)
+	if err != nil {
+		return FinanceTransactionView{}, err
+	}
+	if err = in.apply(&a); err != nil {
+		return FinanceTransactionView{}, err
+	}
+	saved, err := s.repo.UpdateTransaction(ctx, user, ledger, id, a)
+	if err != nil {
+		return FinanceTransactionView{}, err
+	}
+	return transactionView(saved, true), nil
+}
+
+func (s *FinanceService) DeleteTransaction(ctx context.Context, user, ledger, id uint) error {
+	return s.repo.DeleteTransaction(ctx, user, ledger, id)
 }

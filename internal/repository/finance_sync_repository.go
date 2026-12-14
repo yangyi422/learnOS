@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-func isSyncTransaction(a model.FinanceTransaction) bool {
-	return a.BatchID == 0 && strings.HasPrefix(a.ExternalID, "sync_")
+func protectedFinanceTransaction(a model.FinanceTransaction) bool {
+	return strings.HasPrefix(a.ExternalID, "manual_") || strings.HasPrefix(a.ExternalID, "sync_")
 }
 
 func (r *FinanceRepository) SyncConfig(ctx context.Context, user uint) (model.FinanceSyncConfig, error) {
