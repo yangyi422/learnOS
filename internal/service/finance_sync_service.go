@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"learnos/internal/ai"
 	"learnos/internal/model"
@@ -204,7 +205,18 @@ func (s *FinanceSyncService) Sync(ctx context.Context, user uint, in FinanceSync
 	}
 	var row *model.FinanceTransaction
 	if err != nil {
-		a.ErrorMessage = "AI 未能解析，请人工核对"
+		switch {
+		case errors.Is(err, ai.ErrNotConfigured):
+			a.ErrorMessage = "未配置 AI 模型，请先在系统设置中配置"
+		case errors.Is(err, ai.ErrTimeout):
+			a.ErrorMessage = "AI 请求超时，请稍后重试或人工核对"
+		case errors.Is(err, ai.ErrRateLimited):
+			a.ErrorMessage = "AI 请求频率受限，请稍后重试"
+		case errors.Is(err, ai.ErrInvalidResponse), errors.Is(err, ai.ErrEmptyContent):
+			a.ErrorMessage = "AI 返回格式异常，请人工核对"
+		default:
+			a.ErrorMessage = "AI 解析失败，请人工核对"
+		}
 		data, _ := json.Marshal(d)
 		a.ParsedJSON = string(data)
 		a.UnclearReason = d.UnclearReason

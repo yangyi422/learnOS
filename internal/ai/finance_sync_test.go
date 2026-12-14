@@ -13,7 +13,7 @@ func TestFinanceSyncDecode(t *testing.T) {
 			t.Fatal(d, err)
 		}
 	}
-	for _, bad := range []string{"", "{", "{}", "null", "[]", body + body, "```json\n" + body, `{"amount":28.5}`, `{"amount":"1","amount":"2"}`, `{"kind":"购物"}`, `{"confidence":"sure"}`, `{"tags":[null]}`, `{"unknown":true}`} {
+	for _, bad := range []string{"", "{", "{}", "null", "[]", body + body, "```json\n" + body, `{"amount":true}`, `{"note":14}`, `{"amount":"1","amount":"2"}`, `{"kind":"购物"}`, `{"confidence":"sure"}`, `{"tags":[null]}`, `{"unknown":true}`} {
 		if _, err := decodeFinanceSync(bad); !errors.Is(err, ErrInvalidResponse) {
 			t.Errorf("invalid JSON accepted: %q", bad)
 		}
@@ -33,6 +33,15 @@ func TestFinanceSyncMock(t *testing.T) {
 		d, meta, err := p.ParseFinanceSync(t.Context(), FinanceSyncParseRequest{SourceText: "sample"})
 		if err != nil || meta.Provider != "mock" || meta.RawResponse != "" || d.Confidence != "low" || d.UnclearReason == "" {
 			t.Fatal("unsafe mock result", err)
+		}
+	}
+}
+
+func TestFinanceSyncDecodeVariants(t *testing.T) {
+	for raw, want := range map[string]string{"14.5": "14.5", "14": "14", "14.00": "14.00", `" ￥ 14.00 ¥ "`: "14.00"} {
+		d, err := decodeFinanceSync(`{"kind":"支出","extra":{"a":[1]},"category":"餐饮","amount":` + raw + `,"note":null,"account":null,"tags":null,"confidence":"high"}`)
+		if err != nil || d.Amount != want || d.Note != "" || d.Account != "" || d.Tags == nil || len(d.Tags) != 0 || d.Confidence != "high" {
+			t.Errorf("amount %s: %+v, %v", raw, d, err)
 		}
 	}
 }
