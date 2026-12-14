@@ -63,6 +63,9 @@ func financeDiff(rows, old []model.FinanceTransaction, b *model.FinanceBatch) {
 	}
 	if b.CompleteScope {
 		for _, a := range old {
+			if isSyncTransaction(a) {
+				continue
+			}
 			d := a.OccurredAt[:10]
 			if d >= b.ScopeFrom && d <= b.ScopeTo && !seen[a.ExternalID] {
 				b.Missing++
@@ -187,6 +190,9 @@ func (r *FinanceRepository) Import(ctx context.Context, user, id uint, remove bo
 			a.LedgerID = l.ID
 			a.BatchID = b.ID
 			prev, ok := m[a.ExternalID]
+			if ok && isSyncTransaction(prev) {
+				return ErrFinanceConflict
+			}
 			if ok && prev.ContentHash == a.ContentHash {
 				continue
 			}
@@ -207,6 +213,9 @@ func (r *FinanceRepository) Import(ctx context.Context, user, id uint, remove bo
 		}
 		if remove {
 			for _, a := range old {
+				if isSyncTransaction(a) {
+					continue
+				}
 				d := a.OccurredAt[:10]
 				if d < b.ScopeFrom || d > b.ScopeTo || seen[a.ExternalID] {
 					continue

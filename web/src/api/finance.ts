@@ -6,6 +6,41 @@ export interface Preview { batch: Batch | null; parse: { total: number; invalid:
 export interface Amount { name: string; amount_minor: string; count: number; children?: Amount[] }
 export interface Summary { count: number; income_minor: string; expense_minor: string; difference_minor: string; currency: string; coverage_from: string; coverage_to: string; last_import: string | null; years: string[]; currencies: string[]; all_tags: string[]; all_categories: string[]; months: { month: string; income_minor: string; expense_minor: string; count: number }[]; categories: Amount[]; tags: Amount[] }
 export interface TransactionPage { items: Transaction[]; total: number; page: number; page_size: number }
+export interface FinanceSyncCategoryOption { category: string; subcategory: string }
+export interface FinanceSyncConfig { default_ledger_name: string; rules_text: string; updated_at: string; known_categories: FinanceSyncCategoryOption[] }
+export interface FinanceSyncParsed { kind?: string; amount?: string; currency?: string; occurred_at?: string; category?: string; subcategory?: string; account?: string; note?: string; tags?: string[]; confidence?: string; unclear_reason?: string }
+export type FinanceSyncStatus = 'auto_recorded' | 'needs_review' | 'confirmed' | 'ignored'
+export interface FinanceSyncRecord {
+  id: number
+  ledger_id: number
+  ledger_name: string
+  transaction_id: number | null
+  external_id: string
+  idempotency_key: string
+  source_text: string
+  source_hash: string
+  status: FinanceSyncStatus | string
+  confidence: string
+  unclear_reason: string
+  parsed_json: string
+  error_message: string
+  captured_at: string
+  created_at: string
+  updated_at: string
+}
+export interface FinanceSyncPage { items: FinanceSyncRecord[]; total: number; needs_review_count: number; page: number; page_size: number }
+export interface FinanceSyncCorrection {
+  ledger_name: string
+  kind: string
+  amount: string
+  currency: string
+  occurred_at: string
+  category: string
+  subcategory: string
+  account: string
+  note: string
+  tags: string[]
+}
 export const financeHeaders = ['ID', '时间', '分类', '二级分类', '类型', '金额', '币种', '账户1', '账户2', '备注', '已报销', '手续费', '优惠券', '记账者', '账单标记', '标签', '账单图片', '关联账单']
 async function data<T>(path: string, init?: RequestInit) { return (await request<{ data: T }>(`/api/v1/finance${path}`, init)).data }
 export const listLedgers = () => data<Ledger[]>('/ledgers')
@@ -16,6 +51,28 @@ export const listBatches = (ledger: number) => data<Batch[]>(`/ledgers/${ledger}
 export const getSummary = (ledger: number, params: URLSearchParams) => data<Summary>(`/ledgers/${ledger}/summary?${params}`)
 export const listTransactions = (ledger: number, params: URLSearchParams) => data<TransactionPage>(`/ledgers/${ledger}/transactions?${params}`)
 export const getTransaction = (ledger: number, id: number) => data<Transaction>(`/ledgers/${ledger}/transactions/${id}`)
+export const getFinanceSyncConfig = () => data<FinanceSyncConfig>('/sync/config')
+export const updateFinanceSyncConfig = (input: { default_ledger_name: string; rules_text: string }) => data<FinanceSyncConfig>('/sync/config', { method: 'PUT', body: JSON.stringify(input) })
+export const listFinanceSyncRecords = (params: { status?: string; page?: number; page_size?: number } = {}) => {
+  const query = new URLSearchParams()
+  if (params.status) query.set('status', params.status)
+  if (params.page) query.set('page', String(params.page))
+  if (params.page_size) query.set('page_size', String(params.page_size))
+  const qs = query.toString()
+  return data<FinanceSyncPage>(`/sync/records${qs ? `?${qs}` : ''}`)
+}
+export const confirmFinanceSyncRecord = (id: number, input: FinanceSyncCorrection) => data<FinanceSyncRecord>(`/sync/records/${id}/confirm`, { method: 'POST', body: JSON.stringify(input) })
+export const ignoreFinanceSyncRecord = (id: number) => data<FinanceSyncRecord>(`/sync/records/${id}/ignore`, { method: 'POST', body: '{}' })
+export function parseFinanceSyncDraft(raw: string): FinanceSyncParsed {
+  if (!raw?.trim()) return {}
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed as FinanceSyncParsed : {}
+  } catch {
+    return {}
+  }
+}
+export const syncStatusLabel = (status: string) => ({ auto_recorded: '已自动入账', needs_review: '待核对', confirmed: '已确认入账', ignored: '已忽略' })[status as FinanceSyncStatus] ?? status
 export function financeMoney(value: string) { const n = BigInt(value); const a = n < 0n ? -n : n; return `${n < 0n ? '-' : ''}${(a / 100n).toLocaleString('zh-CN')}.${String(a % 100n).padStart(2, '0')}` }
 export function financeShare(value: string, total: string) { const v = BigInt(value), t = BigInt(total); return t > 0n ? `${Number(v * 1000n / t) / 10}%` : '—' }
 export const kindLabel = (kind: string) => ({ income: '收入', expense: '支出', transfer: '转账' })[kind as 'income'] ?? kind

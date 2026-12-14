@@ -11,6 +11,7 @@ import (
 
 	"learnos/internal/config"
 	"learnos/internal/middleware"
+	"learnos/internal/model"
 	"learnos/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -46,6 +47,7 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 
 	// Quick capture accepts capture-scoped credentials or the web session.
 	if userService != nil {
+		router.POST("/api/v1/finance/sync", middleware.TokenOrSession(userService.AuthenticateSession, handler.AuthenticateAPIToken), middleware.RequireScope(model.TokenScopeFinanceSync), handler.financeSync)
 		capture := router.Group("/api/v1/capture")
 		capture.Use(
 			middleware.TokenOrSession(userService.AuthenticateSession, handler.AuthenticateAPIToken),
@@ -190,6 +192,12 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 		api.POST("/value-items/:id/lifecycle", handler.TransitionValueItem)
 		api.PUT("/value-items/:id", handler.SaveValueItem)
 		api.DELETE("/value-items/:id", handler.DeleteValueItem)
+		syncGroup := api.Group("/finance/sync")
+		syncGroup.GET("/config", handler.financeSyncConfig)
+		syncGroup.PUT("/config", handler.financeSyncConfig)
+		syncGroup.GET("/records", handler.financeSyncRecords)
+		syncGroup.POST("/records/:id/confirm", handler.financeSyncConfirm)
+		syncGroup.POST("/records/:id/ignore", handler.financeSyncIgnore)
 		api.GET("/finance/ledgers", handler.FinanceLedgers)
 		api.POST("/finance/preview", handler.PreviewFinance)
 		api.POST("/finance/batches/:id/import", handler.ImportFinance)

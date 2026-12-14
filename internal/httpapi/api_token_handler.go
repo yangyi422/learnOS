@@ -51,6 +51,8 @@ func (h *Handler) CreateAPIToken(c *gin.Context) {
 	create := h.apiTokens.Create
 	switch input.Scope {
 	case "", model.TokenScopeCaptureInbox:
+	case model.TokenScopeFinanceSync:
+		create = h.apiTokens.CreateFinanceSync
 	case model.TokenScopeMediaSync:
 		create = h.apiTokens.CreateMedia
 	case model.TokenScopeBookshelfRead:

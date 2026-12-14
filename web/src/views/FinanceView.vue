@@ -2,7 +2,7 @@
   <PageShell class="finance-page" variant="standard">
 
     <PageHeader title="财务档案" description="保存收支历史与资产快照，回顾变化并追溯原始记录。"><template #breadcrumbs><nav class="life-breadcrumb" aria-label="当前位置"><RouterLink :to="lifeReturn">生活</RouterLink><span>/</span><span>财务档案</span><span>/</span><span aria-current="page">{{ tabs.find(t => t[0] === tab)?.[1] }}</span></nav></template><template #actions><RouterLink class="finance-back" :to="lifeReturn">返回生活</RouterLink><el-button type="primary" @click="switchTab('imports')">导入钱迹 CSV</el-button></template></PageHeader>
-    <nav class="life-tabs finance-tabs" aria-label="财务视图" role="tablist"><button v-for="item in tabs" :key="item[0]" role="tab" type="button" :aria-selected="tab === item[0]" @click="switchTab(item[0])">{{ item[1] }}</button></nav>
+    <nav class="life-tabs finance-tabs" aria-label="财务视图" role="tablist"><button v-for="item in tabs" :key="item[0]" role="tab" type="button" :aria-selected="tab === item[0]" @click="switchTab(item[0])">{{ item[1] }}<span v-if="item[0] === 'sync' && syncNeedsReviewCount > 0" class="finance-tab-badge">{{ syncNeedsReviewCount }}</span></button></nav>
     <el-alert v-if="error && !isIndependentTab" :title="error" type="error" :closable="false" show-icon><el-button text @click="refresh">重试读取</el-button></el-alert>
     <div class="finance-filters finance-querybar" v-if="ledgers.length && tab !== 'imports' && !isIndependentTab">
       <div class="finance-period" role="group" aria-label="统计期间">
@@ -35,6 +35,7 @@
     <div v-loading="loading && !isIndependentTab" class="finance-content">
       <AssetArchive v-if="tab === 'assets'" />
       <ValueItemsArchive v-else-if="tab === 'value-items'" />
+      <FinanceSyncPanel v-else-if="tab === 'sync'" :ledgers="ledgers" @needs-review-change="syncNeedsReviewCount = $event" @transaction-recorded="loadLedgers" />
       <EmptyState v-else-if="!loading && !error && !ledgers.length && tab !== 'imports'" title="还没有财务历史" description="从钱迹导出 UTF-8 CSV，先预览，再确认导入。" action-label="导入账本" @action="tab = 'imports'" />
       <template v-else-if="tab === 'overview' && summary && !error">
         <p class="finance-muted">{{ coverageLabel }}<span v-if="summary.last_import"> · 最近导入 {{ localTime(summary.last_import) }}<span v-if="latestBatch"> · {{ latestBatch.filename }}（{{ latestBatch.row_count }} 条）</span></span></p>
@@ -88,6 +89,7 @@ import { useArchiveScroll } from '@/composables/useArchiveScroll'
 import PageHeader from '@/components/PageHeader.vue'
 import AssetArchive from '@/components/finance/AssetArchive.vue'
 import ValueItemsArchive from '@/components/finance/ValueItemsArchive.vue'
+import FinanceSyncPanel from '@/components/finance/FinanceSyncPanel.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { financeHeaders, financeMoney, financeShare, getSummary, getTransaction, importFinance, kindLabel, listBatches, listLedgers, listTransactions, monthIncomplete, previewFinance, undoFinance, type Batch, type Ledger, type Preview, type Summary, type Transaction, type TransactionPage } from '@/api/finance'
 import '@/life.css'
@@ -96,9 +98,9 @@ const route = useRoute(), router = useRouter()
 const restoreScroll = useArchiveScroll()
 const lifeReturn = computed(() => ({ path: '/life', query: { goal: typeof route.query.return_goal === 'string' ? route.query.return_goal : undefined, view: route.query.life_view === 'goals' ? 'goals' : undefined, domain: typeof route.query.life_domain === 'string' ? route.query.life_domain : undefined, milestones: route.query.life_milestones === 'true' ? 'true' : undefined } }))
 const noCategory = '\u0000'
-const tabs = [['overview', '财务概览'], ['analysis', '分类与标签'], ['transactions', '账目明细'], ['assets', '资产档案'], ['imports', '数据导入'], ['value-items', '物品价值']] as const
-const tab = ref<typeof tabs[number][0]>('overview'), ledgers = ref<Ledger[]>([]), ledgerID = ref<number>(), summary = ref<Summary>(), pageData = ref<TransactionPage>(), batches = ref<Batch[]>([]), error = ref(''), loading = ref(false), busy = ref(false)
-const isIndependentTab = computed(() => tab.value === 'assets' || tab.value === 'value-items')
+const tabs = [['overview', '财务概览'], ['analysis', '分类与标签'], ['transactions', '账目明细'], ['assets', '资产档案'], ['sync', '快捷同步'], ['imports', '数据导入'], ['value-items', '物品价值']] as const
+const tab = ref<typeof tabs[number][0]>('overview'), ledgers = ref<Ledger[]>([]), ledgerID = ref<number>(), summary = ref<Summary>(), pageData = ref<TransactionPage>(), batches = ref<Batch[]>([]), error = ref(''), loading = ref(false), busy = ref(false), syncNeedsReviewCount = ref(0)
+const isIndependentTab = computed(() => tab.value === 'assets' || tab.value === 'value-items' || tab.value === 'sync')
 const year = ref(''), month = ref(''), currency = ref(''), dateRange = ref<string[] | null>(null), page = ref(1), keywordInput = ref(''), subcategoryInput = ref('')
 const filters = reactive({ kind: '', category: '', subcategory: '', tag: '', keyword: '', category_empty: '', subcategory_empty: '' })
 const file = ref<File>(), fileInput = ref<HTMLInputElement>(), ledgerName = ref('钱迹个人账本'), complete = ref(false), scope = ref<string[] | null>(null), previewData = ref<Preview>(), removeMissing = ref(false)
@@ -196,13 +198,14 @@ watch(year, () => { if (!year.value) month.value = '' })
 watch([ledgerID, year, month, currency, dateRange, filters], () => { if (restoring || !ready) return; page.value = 1; void syncRoute() }, { deep: true, flush: 'post' })
 watch(page, () => { if (restoring || !ready) return; void syncRoute() }, { flush: 'post' })
 watch(() => route.fullPath, () => { if (routeWriting) return; readQuery(); if (ready) void refresh() })
-onMounted(async () => { try { if (!isIndependentTab.value) { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { restoring = true; routeWriting = true; try { await router.replace({ query: currentQuery() }); readQuery() } finally { await nextTick(); restoring = false; routeWriting = false } } } else { ready = true } } catch (e) { ready = true; error.value = message(e) } })
+onMounted(async () => { try { if (!isIndependentTab.value) { await loadLedgers(); await refresh(); ready = true; if (ledgerID.value) { restoring = true; routeWriting = true; try { await router.replace({ query: currentQuery() }); readQuery() } finally { await nextTick(); restoring = false; routeWriting = false } } } else { if (tab.value === 'sync') await loadLedgers().catch(() => {}); ready = true } } catch (e) { ready = true; error.value = message(e) } })
 onBeforeUnmount(() => { ++sequence; ++detailSequence; if (subcategoryTimer) clearTimeout(subcategoryTimer) })
 </script>
 
 <style scoped>
 /* 筛选条落画布：统计期间不再是带描边与阴影的小卡，控件保留描边与焦点环。 */
 .finance-page .finance-tabs { margin-bottom: 0; align-items: center; }
+.finance-tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-primary); color: #fff; font-size: 11px; line-height: 1; }
 .finance-page .finance-querybar { align-items: flex-end; gap: var(--space-3); padding: var(--space-4) 0; }
 .finance-period { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); min-width: 0; }
 .finance-period-label { color: var(--color-text-secondary); font-size: var(--font-meta); }

@@ -185,3 +185,10 @@ func toAPITokenView(token model.APIToken) APITokenView {
 		Expired:    !token.ExpiresAt.IsZero() && !time.Now().UTC().Before(token.ExpiresAt),
 	}
 }
+
+func (s *APITokenService) CreateFinanceSync(ctx context.Context, userID uint, name string, expiresInDays int) (*CreatedAPIToken, error) {
+	if strings.TrimSpace(name) == "" {
+		name = "iOS 快捷记账"
+	}
+	return s.create(ctx, userID, name, expiresInDays, model.TokenScopeFinanceSync)
+}

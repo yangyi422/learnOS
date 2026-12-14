@@ -1,49 +1,63 @@
-# Steam 全成就典藏视觉与游戏随笔计划
+# iOS 快捷指令账单同步与 AI 规则自学习计划
 
 ## 目标
-1. **100% 达成视觉重塑**：移除游戏卡片、列表行与详情标题旁的中文「全成就」胶囊，改用 **精装典藏画框（香槟金双层细边：外细边 + 封面内嵌金线）+ 无文字几何八角星芒勋章 SVG 微标**，贴合 `design.md` 暖白/深炭纸面系统，拒绝大面积光晕。
-2. **个人评分与游戏随笔**：详情页新增单篇随笔与 `1–10` 分个人评分（置于 Hero 下方、成就列表上方；空态收敛为单行引导条，支持轻量 Markdown 渲染与 `Ctrl/Cmd+S` 保存）；外层游戏库卡片/列表联动显示「`X 分`」微标并支持按个人评分排序。
-3. **全成就详情默认体验**：100% 游戏进入详情页时，默认激活「已解锁」标签而非空白的「未解锁 0」。
+1. **脱离钱迹的极简记账闭环**：历史账目通过钱迹 CSV 一次性导入后，后续只需 iOS 快捷指令截屏 OCR 提取 `source_text` 推送给 LifeOS，后端结合用户主账本已有分类与个人专属规则调用内置 AI 解析，自动无缝续写到同一主账本的 `finance_transactions`。
+2. **清晰自动入账 + 疑问待核对反哺**：AI 高置信度且通过 Go 侧严格校验（整数分金额、枚举类型、日期格式）的账单自动入账（`auto_recorded`）；解析不清楚、低置信度或 AI 失败的记录暂存为待核对（`needs_review`），保留原始 `source_text` 与 AI 草稿供人工修正并持续迭代个人匹配规则。
+3. **安全隔离与幂等防重**：复用现有 `api_tokens` 体系新增独立 scope `finance:sync`；路由落在 `/api/v1/finance/*` 自动继承跳过访问日志的隐私保护；支持可选 `idempotency_key` 及 5 分钟内相同 `source_text` 哈希去重。
 
 ---
 
 ## 阶段 1 (后端)
-- [x] **数据模型与迁移**（`internal/model/steam_game.go`、`internal/model/system.go`）：`SteamGame` 新增 `Rating *int`（`json:"rating,omitempty"`，`1..10` 或 `nil`）、`Notes string`（`json:"notes" gorm:"type:text"`）、`NotesUpdatedAt *time.Time`（`json:"notes_updated_at,omitempty"`），`CurrentSchemaVersion` 升至 `42` 触发自动备份与幂等 `AutoMigrate`。
-- [x] **仓储持久化与同步保留**（`internal/repository/steam_game.go`）：
-  - `Save` 的 `OnConflict` 不覆盖 `rating` / `notes` / `notes_updated_at`，并在 `clause.Returning` 中一并返回这三列，确保同步成就后评分与随笔不丢失。
-  - 新增 `UpdateReview(ctx, user, appID, rating, notes, updatedAt)`，清空随笔与评分时正确置空，内容变更时更新 `notes_updated_at`。
-- [x] **服务与 API 路由**（`internal/service/steam_game.go`、`internal/httpapi/steam_game.go`、`internal/httpapi/router.go`）：
-  - 校验 `rating`（允许 `nil` 或 `1..10` 整数）与 `notes`（上限 `10000` 字符，请求体限制 `64KB`）。
-  - 注册 `PUT /api/v1/library/steam-games/:appID/review` 并返回更新后的 `SteamGame`（错误码 `STEAM_INVALID_REVIEW`）。
-- [x] **后端单测**（`internal/database/database_test.go`、`internal/service/steam_game_test.go`、`internal/httpapi/steam_game_test.go`）：覆盖迁移列断言、评分/随笔保存、清空、非法分值拦截及 `Sync` 后保留随笔与评分，`verify-local.ps1`（`go vet` + `go test`）全部通过。
+- [x] **数据模型与迁移**（`internal/model/finance.go`、`internal/model/api_token.go`、`internal/model/system.go`、`internal/database/database.go`）：
+  - `api_token.go` 新增 `TokenScopeFinanceSync = "finance:sync"`，同步支持凭证创建接口勾选/指定该 scope。
+  - 新增 `FinanceSyncConfig` 表（`user_id` 唯一索引、`default_ledger_name`、`rules_text` 自然语言个人规则、`updated_at`）。
+  - 新增 `FinanceSyncRecord` 表（`user_id`、`ledger_id`、`transaction_id` 可空、`external_id`、`idempotency_key`、`source_text`、`source_hash`、`status` [`auto_recorded` / `needs_review` / `confirmed` / `ignored`]、`confidence`、`unclear_reason`、`parsed_json`、`error_message`、`captured_at`、`created_at`、`updated_at`）。
+  - `CurrentSchemaVersion` 升至 `43`，纳入幂等 `AutoMigrate` 与 SQLite 备份覆盖范围。
+- [x] **AI 解析器与结构校验**（`internal/ai/` 新增账单解析接口与实现）：
+  - 输入：`source_text`、`captured_at`（缺省用服务器本地时间）、目标账本已有的一级/二级分类列表、用户 `rules_text`。
+  - 输出严格结构化校验：类型（`支出`/`收入`/`转账`）、十进制金额转整数分（`AmountMinor`）、币种（默认 `CNY`）、时间（`YYYY-MM-DD HH:mm:ss` 本地时间）、一级/二级分类、账户、备注、标签、`confidence`（`high`/`medium`/`low`）、`unclear_reason`。
+  - 凡金额缺失/非法、类型不明、AI 返回 `low`/非空 `unclear_reason` 或 AI 调用失败，一律不强行入账，落为 `needs_review`。
+- [x] **仓储与业务服务**（`internal/repository/finance_repository.go`、`internal/service/finance_sync_service.go`）：
+  - 幂等防重：优先按 `(user_id, idempotency_key)` 命中返回；未传时对 5 分钟内同 `source_hash` 返回已有记录（标记 `deduplicated: true`）。
+  - 自动入账与人工确认均在事务内写入 `finance_transactions`（使用 `sync_<uuid/hash>` 作为稳定 `ExternalID`，递增 `FinanceLedger.Revision`，填充完整 `RawJSON`/`TagsJSON`/`ContentHash`）并回填 `FinanceSyncRecord.TransactionID`。
+  - 提供配置读写、账本已有分类提取、同步记录分页/按状态查询、人工修正确认（`confirm`）与忽略（`ignore`）。
+- [x] **HTTP 路由与后端单测**（`internal/httpapi/finance_sync_handler.go`、`internal/httpapi/router.go`）：
+  - `POST /api/v1/finance/sync`（Bearer `finance:sync` 或会话，返回简洁状态、解析摘要与可读消息供 iOS 通知提示；受 `privateFinancePath` 隐私日志保护）。
+  - 会话保护的管理接口：`GET/PUT /api/v1/finance/sync/config`、`GET /api/v1/finance/sync/records`、`POST /api/v1/finance/sync/records/:id/confirm`、`POST /api/v1/finance/sync/records/:id/ignore`。
+  - 覆盖单测：Schema 43 迁移、Token scope 鉴权隔离（非 `finance:sync` 拒绝）、高置信自动入账、低置信/AI 失败转 `needs_review`、幂等防重、人工确认入库与主账本统计一致性、`go vet` 与 `go test` 通过。
 
 ## 阶段 2 (前端)
-- [x] **API 类型与方法**（`web/src/api/steamGames.ts`）：`SteamGame` 补充 `rating`、`notes`、`notes_updated_at`，新增 `updateSteamGameReview(appId, { rating, notes }, signal)`。
-- [x] **典藏画框与几何星芒微标**（`web/src/components/media/SteamPerfectSeal.vue` + 局部 scoped CSS）：
-  - `web/src/views/SteamGamesView.vue`：移除 `.steam-perfect-badge` / `.steam-perfect-pill` 的中文「全成就」，100% 游戏卡片加 `.is-perfect` 香槟金双层细边（外框细金边 + 封面内嵌 1px 微亮金线）与几何八角星芒微标；已评分游戏显示 `X 分` 微标；排序新增「按个人评分」。
-  - `web/src/views/SteamGameDetailView.vue`：Hero 卡片及封面在 `isPerfect` 时应用同款双层香槟金细线与标题旁星芒微标；当 `unlocked_count >= achievement_count` 时初始筛选默认设为 `'unlocked'`。
-- [x] **详情页个人评分与随笔卡**（`web/src/views/SteamGameDetailView.vue`）：
-  - 位于 Hero 下方、成就列表上方；空态显示单行轻量入口「记录个人评分与游玩想法…」，点击展开编辑（`1–10` 分点选胶囊可再次点击取消 + 多行文本框支持 `Ctrl/Cmd+S`）；已填写态展示评分徽标、最后更新时间及经 `DOMPurify` + `marked`（复用 `libraryMarkdown.ts`）净化的轻量 Markdown 正文。
-- [x] **前端静态与单测验证**：新增 `web/src/api/steamGames.test.ts` 并同步更新 `web/e2e/steam-games.spec.ts`，在 `web/` 执行 `npm run typecheck`、`npm run test`、`npm run build:check` 全部通过（且已在改动前保存 `.tmp/steam-before` 基线截图）。
+- [x] **API 凭证支持 `finance:sync`**（设置页凭证管理组件与 `web/src/api/`）：支持生成与展示 `finance:sync` 作用域的 Bearer Token，附简明 iOS 快捷指令请求示例。
+- [x] **财务页「快捷同步」面板/视图**（`/life/finance`）：
+  - 展示待核对记录（`needs_review`）列表与徽标计数：展开可见原始 OCR `source_text`、AI 解析字段与 `unclear_reason`，支持直接编辑金额/类型/分类/时间/备注后一键「确认入账」或「忽略」。
+  - 提供「个人记账规则与默认账本」编辑区（选择现有主账本 + 编辑自然语言规则文本并保存），支持在核对待确认账单时顺手补充规则。
+- [x] **前端静态与单测验证**：补齐 API/组件单元测试，执行 `npm --prefix web run typecheck`、`npm --prefix web run test`、`npm --prefix web run build:check` 全部通过。
 
 ## 阶段 3 (部署收尾)
-- [x] **浏览器视觉验收**：运行 `e2e/steam-games.spec.ts` 全量 15 项测试全部通过，逐张审阅 `light / dark` × `1440 / 1024 / 390` 渲染截图（并完成 1 轮修正：以局部 `color-mix` 修复深色行内星芒圆章底色、优化 `390px` 手机端随笔头部按钮对齐），确认零水平溢出与对比度合规。
-- [x] **文档同步**：更新 `docs/ROADMAP.md` 中 Steam 游戏成就典藏视觉与个人评分随笔（Schema 42）说明。
-- [x] **本机部署与核验**：重新构建嵌入静态资源与 `bin\learnos.exe`（自动生成迁移前备份 `learnos-20261203-082059.390628800.zip` 并完成 Schema 42 迁移），以 `.data\prod` 启动本机服务，核验 `http://127.0.0.1:8080/health` 返回 `200 {"status":"ok"}` 且线上加载新包 `assets/index-Ci-6Oj9a.js`（含 `SteamGamesView-BTUxTJEa.js` 与 `SteamGameDetailView-DYuCiPWv.js`）。
+- [x] **集成验证与上线核验**：已完成 Go 端到端 HTTP 鉴权/同步/核对单测与前端单测/生产构建，重启本机服务后核验 `/health` 返回 `200 {"status":"ok"}`、未认证 API 返回 `401`，首页加载最新嵌入资源 `assets/index-BrSXIMW8.js`（含 `FinanceView-pQzMnOXN.js` 与 `SettingsView-g9wlnSQS.js`）。
+- [x] **文档同步**：更新 `docs/FINANCE_ARCHIVE.md` 与 `docs/ROADMAP.md` 中关于 Schema 43、iOS 快捷指令同步接口及待核对/规则闭环的说明。
+- [x] **本机部署与核验**：重新构建嵌入静态资源与 `bin\learnos.exe`，自动生成迁移前备份 `learnos-20261214-044913.813244100.zip` 并完成 `.data\prod` 的 Schema 43 迁移，本机服务已启动（`http://127.0.0.1:8080`，PID `32776`）。
 
 ---
 
 ## 阶段交接记录
-- **2026-12-03（/grill-me 定稿）**：完成需求对齐并生成三阶段极简计划，尚未开始代码修改。等待指令启动 **阶段 1 (后端)**。
-- **2026-12-03（阶段 1 完成）**：
-  - 完成 `SteamGame` 个人评分/随笔字段迁移（Schema `42`）、仓储 `UpdateReview` 与同步 `Returning` 保留机制，以及 `PUT /api/v1/library/steam-games/:appID/review` 接口（请求体 `{ rating: number | null, notes: string }`，返回 `{ data: SteamGame }`）。
-  - 通过 `go vet` 与 `database` / `repository` / `service` / `httpapi` 单元测试。
-  - 下一阶段（阶段 2 前端）可直接对接 `rating?: number`、`notes: string`、`notes_updated_at?: string` 与 `PUT .../review`，并实施精装典藏画框、几何星芒微标与随笔卡片。等待指令启动 **阶段 2 (前端)**。
-- **2026-12-03（阶段 2 完成）**：
-  - 已在修改前采集 `.tmp/steam-before` 基线截图；完成 `SteamPerfectSeal.vue`、`SteamGamesView.vue`、`SteamGameDetailView.vue`、`steamGames.ts`、`steamGames.test.ts` 与 `e2e/steam-games.spec.ts` 全部前端改造。
-  - 通过 `npm --prefix web run typecheck`、`npm --prefix web run test`（25 文件 / 80 用例）与 `npm --prefix web run build:check`。
-  - 下一阶段（阶段 3 部署收尾）将执行 `e2e/steam-games.spec.ts` 全量断言与 `.tmp/steam-after` 截图亲自审阅对比、同步更新 `docs/ROADMAP.md`，并按本机 Windows 流程重启部署（`-DataDir .data\prod`）与核实 `/health` 和线上 JS/CSS 版本。等待指令启动 **阶段 3 (部署收尾)**。
-- **2026-12-03（阶段 3 完成 · 全部收尾）**：
-  - 完成真实浏览器 E2E 全量 15 项测试与深浅多尺寸截图视觉复核（截图留存于 `.tmp/steam-before` 与 `.tmp/steam-after-r1`），修复了深色行内星芒圆章底色及 `390px` 随笔卡片标题行换行细节。
-  - 同步更新 `docs/ROADMAP.md`。
-  - 完成本机 Windows 生产数据（`.data\prod`）打包迁移与服务部署，核验 `/health` 200 OK 及线上资源 `assets/index-Ci-6Oj9a.js` 生效。
+- **2026-12-14（/grill-me 定稿）**：完成需求对齐并生成三阶段极简计划（Schema 43，主账本无缝续写 + `finance:sync` 独立凭证 + AI 规则自学习与待核对闭环），尚未开始代码修改。等待指令启动 **阶段 1 (后端)**。
+- **2026-12-14（阶段 1 完成）**：
+  - 由 Codex 分三批实现并经本机实测验收通过：
+    - 模型与迁移：Schema `42 -> 43`（[system.go](file:///d:/Project/Self/learnOS/internal/model/system.go)），新增 `FinanceSyncConfig` / `FinanceSyncRecord`（[finance.go](file:///d:/Project/Self/learnOS/internal/model/finance.go)）与 `TokenScopeFinanceSync = "finance:sync"`（[api_token.go](file:///d:/Project/Self/learnOS/internal/model/api_token.go)），纳入 `AutoMigrate`（[database.go](file:///d:/Project/Self/learnOS/internal/database/database.go)）。
+    - AI 与业务层：新增 `FinanceSyncParserProvider` 及 `DeepSeekProvider`/`RuntimeProvider`/`MockProvider` 实现（[finance_sync.go](file:///d:/Project/Self/learnOS/internal/ai/finance_sync.go)）；新增 [finance_sync_repository.go](file:///d:/Project/Self/learnOS/internal/repository/finance_sync_repository.go)、[finance_sync_service.go](file:///d:/Project/Self/learnOS/internal/service/finance_sync_service.go)，并在 [finance_repository.go](file:///d:/Project/Self/learnOS/internal/repository/finance_repository.go) 增加保护防止 CSV 导入误删快捷同步交易。
+    - 对外接口（[finance_sync_handler.go](file:///d:/Project/Self/learnOS/internal/httpapi/finance_sync_handler.go)、[router.go](file:///d:/Project/Self/learnOS/internal/httpapi/router.go)、[api_token_handler.go](file:///d:/Project/Self/learnOS/internal/httpapi/api_token_handler.go)）：
+      - `POST /api/v1/api-tokens` 支持 `scope: "finance:sync"`。
+      - `POST /api/v1/finance/sync`（Bearer `finance:sync` 或会话，新建 `201` / 去重 `200`，返回 `{ data: { record, deduplicated, message } }`）。
+      - 会话保护管理接口：`GET/PUT /api/v1/finance/sync/config`、`GET /api/v1/finance/sync/records`、`POST /api/v1/finance/sync/records/:id/confirm`、`POST /api/v1/finance/sync/records/:id/ignore`。
+  - 验证结果：`go vet ./...`、`go build ./...`、`internal/ai`（`TestFinanceSyncDecode`/`TestFinanceSyncMock`）、`internal/database`（`TestFinanceSyncMigration43`）、`internal/service`（`TestFinanceSyncLifecycle`/`TestFinanceSyncReview`/`TestFinanceSyncValidation`）、`internal/httpapi`（`TestFinanceSyncHTTP` 及全部现有 `TestFinance*` 回归）全部通过。
+  - 下一阶段（阶段 2 前端）可直接对接上述接口，完成设置页 `finance:sync` 凭证生成与 `/life/finance` 待核对账单审核及个人规则编辑面板。等待指令启动 **阶段 2 (前端)**。
+- **2026-12-14（阶段 2 完成）**：
+  - 凭证管理：更新 [apiTokens.ts](file:///d:/Project/Self/learnOS/web/src/api/apiTokens.ts)、[IntegrationTokens.vue](file:///d:/Project/Self/learnOS/web/src/views/IntegrationTokens.vue) 与 [SettingsView.vue](file:///d:/Project/Self/learnOS/web/src/views/SettingsView.vue)，支持创建、复制与撤销 `finance:sync` 令牌，并提供同步接口地址复制。
+  - 财务页快捷同步：在 [finance.ts](file:///d:/Project/Self/learnOS/web/src/api/finance.ts) 新增同步配置/记录/确认/忽略 API 与草稿解析工具；新增 [FinanceSyncPanel.vue](file:///d:/Project/Self/learnOS/web/src/components/finance/FinanceSyncPanel.vue) 并作为独立标签页「快捷同步」接入 [FinanceView.vue](file:///d:/Project/Self/learnOS/web/src/views/FinanceView.vue)（含待核对徽标计数、原始 OCR 文本展开、核对入账弹窗、忽略操作、默认账本与个人规则 `Ctrl/Cmd+S` 保存、已有分类预览及 iOS 快捷指令接入示例）。
+  - 验证结果：补充 [finance.test.ts](file:///d:/Project/Self/learnOS/web/src/api/finance.test.ts) 单测，`vue-tsc --noEmit`、`vitest run src/api/finance.test.ts`（3/3 PASS）与 `vite build --outDir ../.tmp/dist-check` 全部通过。
+  - 下一阶段（阶段 3 部署收尾）将同步更新文档、重建嵌入静态资源与本机可执行文件，按本机 Windows 流程部署并核验 `/health`、Schema 43 迁移与线上页面。等待指令启动 **阶段 3 (部署收尾)**。
+- **2026-12-14（阶段 3 完成 · 全部收尾）**：
+  - 同步更新 [FINANCE_ARCHIVE.md](file:///d:/Project/Self/learnOS/docs/FINANCE_ARCHIVE.md) 与 [ROADMAP.md](file:///d:/Project/Self/learnOS/docs/ROADMAP.md)。
+  - 重新构建前端嵌入产物（`internal/webassets/dist`）与 `bin\learnos.exe`，以 `.data\prod` 启动本机服务（`http://127.0.0.1:8080`，PID `32776`），自动生成迁移前备份 `backups/learnos-20261214-044913.813244100.zip` 并完成 Schema 43 迁移。
+  - 核验 `/health` 返回 `200 {"status":"ok"}`，未认证 API 返回 `401`，首页加载新资源 `assets/index-BrSXIMW8.js`（含 `FinanceView-pQzMnOXN.js` 与 `SettingsView-g9wlnSQS.js`）。未执行真实浏览器多主题截图，你可在页面直接点击核对。

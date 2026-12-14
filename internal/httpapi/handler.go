@@ -18,40 +18,41 @@ import (
 )
 
 type Handler struct {
-	valueItems     *service.ValueItemService
-	media          *service.MediaService
-	steamGames     *service.SteamGameService
-	shelf          *service.ShelfService
-	lifeCalendar   *service.LifeCalendarService
-	recent         *service.WorkspaceRecentService
-	images         *service.LibraryImageService
-	library        *service.LibraryService
-	reviews        *service.MonthlyReviewService
-	courses        *service.CourseService
-	graph          *service.KnowledgeGraphService
-	cognitive      *service.CognitiveStateService
-	challenges     *service.ChallengeService
-	misconceptions *service.MisconceptionService
-	exploration    *service.ExplorationService
-	curriculum     *service.CurriculumService
-	backups        *service.BackupService
-	databaseHealth *service.DatabaseHealthService
-	export         *service.ExportService
-	consistency    *service.ConsistencyService
-	domainInit     *service.DomainInitializationService
-	aiConfig       *service.AIConfigurationService
-	nextLesson     *service.NextLessonService
-	users          *service.UserService
-	projects       *service.ProjectService
-	inbox          *service.InboxService
-	assets         *service.AssetService
-	finance        *service.FinanceService
-	life           *service.LifeService
-	records        *service.RecordService
-	workspace      *service.WorkspaceService
-	dailyFocus     *service.DailyFocusService
-	toolStates     *service.ToolStateService
-	apiTokens      *service.APITokenService
+	valueItems         *service.ValueItemService
+	media              *service.MediaService
+	steamGames         *service.SteamGameService
+	shelf              *service.ShelfService
+	lifeCalendar       *service.LifeCalendarService
+	recent             *service.WorkspaceRecentService
+	images             *service.LibraryImageService
+	library            *service.LibraryService
+	reviews            *service.MonthlyReviewService
+	courses            *service.CourseService
+	graph              *service.KnowledgeGraphService
+	cognitive          *service.CognitiveStateService
+	challenges         *service.ChallengeService
+	misconceptions     *service.MisconceptionService
+	exploration        *service.ExplorationService
+	curriculum         *service.CurriculumService
+	backups            *service.BackupService
+	databaseHealth     *service.DatabaseHealthService
+	export             *service.ExportService
+	consistency        *service.ConsistencyService
+	domainInit         *service.DomainInitializationService
+	aiConfig           *service.AIConfigurationService
+	nextLesson         *service.NextLessonService
+	users              *service.UserService
+	projects           *service.ProjectService
+	inbox              *service.InboxService
+	assets             *service.AssetService
+	finance            *service.FinanceService
+	financeSyncService *service.FinanceSyncService
+	life               *service.LifeService
+	records            *service.RecordService
+	workspace          *service.WorkspaceService
+	dailyFocus         *service.DailyFocusService
+	toolStates         *service.ToolStateService
+	apiTokens          *service.APITokenService
 }
 
 func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphService, optional ...interface{}) *Handler {
@@ -75,6 +76,7 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 	var reviewService *service.MonthlyReviewService
 	var assetService *service.AssetService
 	var financeService *service.FinanceService
+	var financeSyncService *service.FinanceSyncService
 	var valueItemService *service.ValueItemService
 	var lifeService *service.LifeService
 	var recordService *service.RecordService
@@ -123,6 +125,8 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 			assetService = value
 		case *service.ValueItemService:
 			valueItemService = value
+		case *service.FinanceSyncService:
+			financeSyncService = value
 		case *service.FinanceService:
 			financeService = value
 		case *service.LifeService:
@@ -143,7 +147,7 @@ func NewHandler(courses *service.CourseService, graph *service.KnowledgeGraphSer
 			apiTokenService = value
 		}
 	}
-	return &Handler{recent: recentService, images: imageService, library: libraryService, reviews: reviewService, courses: courses, graph: graph, cognitive: cognitiveService, challenges: challengeService, misconceptions: misconceptionService, exploration: explorationService, curriculum: curriculumService, backups: backupService, databaseHealth: databaseHealthService, export: exportService, consistency: consistencyService, domainInit: domainInitService, aiConfig: aiConfigurationService, nextLesson: nextLessonService, users: userService, projects: projectService, inbox: inboxService, life: lifeService, assets: assetService, finance: financeService, valueItems: valueItemService, records: recordService, workspace: workspaceService, dailyFocus: dailyFocusService, toolStates: toolStateService, apiTokens: apiTokenService}
+	return &Handler{recent: recentService, images: imageService, library: libraryService, reviews: reviewService, courses: courses, graph: graph, cognitive: cognitiveService, challenges: challengeService, misconceptions: misconceptionService, exploration: explorationService, curriculum: curriculumService, backups: backupService, databaseHealth: databaseHealthService, export: exportService, consistency: consistencyService, domainInit: domainInitService, aiConfig: aiConfigurationService, nextLesson: nextLessonService, users: userService, projects: projectService, inbox: inboxService, life: lifeService, assets: assetService, finance: financeService, financeSyncService: financeSyncService, valueItems: valueItemService, records: recordService, workspace: workspaceService, dailyFocus: dailyFocusService, toolStates: toolStateService, apiTokens: apiTokenService}
 }
 
 // AuthenticateAPIToken is the middleware hook for bearer credentials. It is a

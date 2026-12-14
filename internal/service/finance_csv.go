@@ -181,15 +181,7 @@ func ParseFinanceCSV(data []byte) FinanceParse {
 		if bad {
 			continue
 		}
-		tags := []string{}
-		tagSeen := map[string]bool{}
-		for _, v := range strings.Split(row[15], "#") {
-			v = strings.TrimSpace(v)
-			if v != "" && !tagSeen[v] {
-				tags = append(tags, v)
-				tagSeen[v] = true
-			}
-		}
+		tags := financeTags(row[15])
 		raw := map[string]string{}
 		for i, h := range FinanceHeaders {
 			raw[h] = row[i]
@@ -217,4 +209,17 @@ func ParseFinanceCSV(data []byte) FinanceParse {
 		fail(2, "文件没有交易记录")
 	}
 	return out
+}
+
+func financeTags(value string) []string {
+	tags := []string{}
+	tagSeen := map[string]bool{}
+	for _, v := range strings.Split(value, "#") {
+		v = strings.TrimSpace(v)
+		if v != "" && !tagSeen[v] {
+			tags = append(tags, v)
+			tagSeen[v] = true
+		}
+	}
+	return tags
 }

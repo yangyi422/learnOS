@@ -76,3 +76,11 @@
 
 
 V0.2-B 在同一财务空间加入独立资产档案，原四个视图和钱迹计算不变。资产快照不参与收支差额，不以收支推算余额；参见 [ASSET_ARCHIVE.md](ASSET_ARCHIVE.md)。
+
+## iOS 快捷指令同步与 AI 规则自学习（Schema 43）
+
+历史账目可通过钱迹 CSV 一次性迁入主账本；后续日常记账可通过 iOS 快捷指令截屏 OCR 提取 `source_text` 推送至 `POST /api/v1/finance/sync`，无缝续写到同一主账本的 `finance_transactions`。
+
+- **鉴权与隐私**：复用 `api_tokens` 体系新增独立作用域 `finance:sync`（可在设置页「快捷记账同步令牌」生成与撤销），路由位于 `/api/v1/finance/*`，沿用跳过 Gin 访问日志与静默恢复的隐私保护。
+- **AI 解析与待核对闭环**：新增 `finance_sync_configs`（默认写入账本、自然语言个人匹配规则）与 `finance_sync_records`（原始 `source_text`、解析草稿、置信度、疑问原因与状态）。调用内置 AI 时自动注入目标账本已有的一级/二级分类与个人规则，Go 侧执行整数分金额与字段严格校验；高置信且校验通过直接事务入账（`auto_recorded`），低置信、缺失关键字段或 AI 异常一律暂存待核对（`needs_review`），在 `/life/finance` 的「快捷同步」标签页人工修正入账或忽略并持续补充个人规则。
+- **防重与共存**：支持可选 `idempotency_key` 幂等，未传时对 5 分钟内相同 `source_text` 哈希自动去重；快捷同步交易使用 `sync_` 前缀 `ExternalID`，受保护不被钱迹 CSV 导入误删或覆盖。

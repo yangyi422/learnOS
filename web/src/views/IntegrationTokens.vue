@@ -9,6 +9,13 @@
       </div>
     </template>
     <p v-else-if="kind === 'ical'">供手机或桌面系统自带日历只读订阅提醒（仅输出克制的「贴心周期提醒」与生日/纪念日，不含任何亲密记录），有效期为 365 天。</p>
+    <template v-else-if="kind === 'finance'">
+      <p>供 iOS 快捷指令推送截屏 OCR 文本自动解析并写入财务主账本，权限为 <code>finance:sync</code>，有效期为 365 天。</p>
+      <div class="opds-address">
+        <code>POST {{ financeSyncURL }}</code>
+        <el-button text @click="copy(financeSyncURL, '同步接口地址')">复制接口地址</el-button>
+      </div>
+    </template>
     <p v-else>供 LifeOS Media Agent 同步媒体使用，权限为 <code>media:sync</code>，有效期为 90 天。</p>
     <form class="media-token-actions" @submit.prevent="create">
       <el-input v-model="name" maxlength="60" :aria-label="panel.inputLabel" />
@@ -40,7 +47,7 @@ import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createAPIToken, revokeAPIToken, type APITokenView } from '@/api/apiTokens'
 
-const props = defineProps<{ kind: 'media' | 'opds' | 'ical'; tokens: APITokenView[] }>()
+const props = defineProps<{ kind: 'media' | 'opds' | 'ical' | 'finance'; tokens: APITokenView[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const panels = {
   media: {
@@ -58,9 +65,15 @@ const panels = {
     inputLabel: '日历订阅名称', client: '手机系统日历', scope: 'calendar:ical', days: 365,
     revokeMessage: '撤销后，订阅该地址的日历客户端将停止同步提醒。', revokeTitle: '撤销日历订阅',
   },
+  finance: {
+    id: 'finance-token-title', title: '快捷记账同步令牌', name: 'iOS 快捷指令记账',
+    inputLabel: '快捷记账令牌名称', client: ' iOS 快捷指令（Authorization: Bearer <令牌>）', scope: 'finance:sync', days: 365,
+    revokeMessage: '撤销后，使用该令牌的 iOS 快捷指令将无法推送账单。', revokeTitle: '撤销快捷记账令牌',
+  },
 } as const
 const panel = panels[props.kind]
 const catalogURL = new URL('/api/v1/library/bookshelf/opds', window.location.origin).href
+const financeSyncURL = new URL('/api/v1/finance/sync', window.location.origin).href
 const name = ref<string>(panel.name)
 const creating = ref(false)
 const created = ref<{ id: number; token: string } | null>(null)

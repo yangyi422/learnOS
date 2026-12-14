@@ -51,7 +51,8 @@ func New(cfg config.Config) (*App, error) {
 	reviewService := service.NewMonthlyReviewService(repository.NewMonthlyReviewRepository(db))
 	assetService := service.NewAssetService(repository.NewAssetRepository(db))
 	valueItemService := service.NewValueItemService(repository.NewValueItemRepository(db))
-	financeService := service.NewFinanceService(repository.NewFinanceRepository(db))
+	financeRepo := repository.NewFinanceRepository(db)
+	financeService := service.NewFinanceService(financeRepo)
 	lifeService := service.NewLifeService(repository.NewLifeRepository(db))
 	recordService := service.NewRecordService(repository.NewRecordRepository(db))
 	inboxService := service.NewInboxService(repository.NewInboxRepository(db), projectRepository)
@@ -92,6 +93,7 @@ func New(cfg config.Config) (*App, error) {
 		)
 	}
 	runtimeProvider := ai.NewRuntimeProvider(provider)
+	financeSyncService := service.NewFinanceSyncService(financeRepo, runtimeProvider)
 	aiConfigurationRepository := repository.NewAIConfigurationRepository(db)
 	aiConfigurationService := service.NewAIConfigurationService(aiConfigurationRepository, cfg, runtimeProvider)
 	if err := aiConfigurationService.LoadPersisted(context.Background()); err != nil {
@@ -135,7 +137,7 @@ func New(cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("load embedded web assets: %w", err)
 	}
 
-	handler := httpapi.NewHandler(courseService, knowledgeGraphService, cognitiveStateService, challengeService, misconceptionService, explorationService, curriculumService, backupService, databaseHealthService, exportService, consistencyService, domainInitializationService, aiConfigurationService, nextLessonService, userService, projectService, inboxService, recordService, workspaceService, recentService, lifeService, financeService, valueItemService, assetService, reviewService, libraryService, imageService, dailyFocusService, toolStateService, apiTokenService)
+	handler := httpapi.NewHandler(courseService, knowledgeGraphService, cognitiveStateService, challengeService, misconceptionService, explorationService, curriculumService, backupService, databaseHealthService, exportService, consistencyService, domainInitializationService, aiConfigurationService, nextLessonService, userService, projectService, inboxService, recordService, workspaceService, recentService, lifeService, financeService, financeSyncService, valueItemService, assetService, reviewService, libraryService, imageService, dailyFocusService, toolStateService, apiTokenService)
 	handler.SetMedia(service.NewMediaService(repository.NewMediaRepository(db)))
 	handler.SetSteamGames(service.NewSteamGameService(repository.NewSteamGameRepository(db), repository.NewSteamCredentialsRepository(cfg.DataDir), cfg.SteamWebAPIKey, cfg.SteamID64))
 	handler.SetShelf(service.NewShelfService(repository.NewShelfRepository(db)))

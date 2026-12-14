@@ -1,5 +1,12 @@
 # LearnOS Roadmap
 
+## 财务档案 · iOS 快捷指令同步与 AI 规则自学习（2026-12-14，Schema 43）
+
+- [x] **脱离钱迹的极简记账闭环**：历史账目一次性通过钱迹 CSV 迁入主账本，后续日常消费由 iOS 快捷指令截屏 OCR 提取 `source_text` 直推 `POST /api/v1/finance/sync`，自动续写同一主账本的 `finance_transactions`（`sync_` 前缀 `ExternalID`，防 CSV 导入误删）。
+- [x] **独立凭证与隐私保护**：`api_tokens` 新增独立作用域 `finance:sync`，设置页新增「快捷记账同步令牌」管理卡片；同步路由继承 `/api/v1/finance/` 跳过 Gin 访问日志与静默恢复的隐私策略，支持 `idempotency_key` 及 5 分钟同原文哈希防重。
+- [x] **AI 解析 + 待核对反哺**：新增 `FinanceSyncConfig` 与 `FinanceSyncRecord`（Schema 43），调用内置 `FinanceSyncParserProvider` 时自动注入主账本已有分类与个人自然语言规则，经 Go 侧整数分金额与结构严格校验后，高置信直接入账（`auto_recorded`），不清楚或 AI 异常暂存待核对（`needs_review`）。
+- [x] **前端审核与规则界面**：`/life/finance` 新增「快捷同步」独立标签页（带待核对徽标计数、原始 OCR 文本展开、核对入账弹窗、忽略操作、默认账本与个人规则 `Ctrl/Cmd+S` 保存、已有分类预览与快捷指令请求示例）。
+
 ## 森系胶片 · 实体手账风重构（2026-12-07，进行中）
 
 阶段一（主题层）、阶段二（布局与导航）、阶段三（3D 与动效）与阶段四（命令面板、记录热力图与看板优化）已全部完成并部署；旧版 Playwright E2E 套件已按确认移除。规范见 [design.md](../design.md)。
@@ -17,6 +24,7 @@
 - [x] **全站铺底图（2026-12-08 → 12-09）**：5 套色系各一张 16:9 铺底图（`web/public/backgrounds/`，2560×1440），由 `AppShell.vue` 的 `.app-shell .app-content::before` 在所有已登录路由全屏铺放，token 在 `theme.css`。各主题各用各的主体：botanical 压花叶脉、terracotta 灰泥墙弧光、plum 亚麻褶皱、nordic / darkroom 纸面窗影枝影。直接落在画布上的文字统一提到正文色（`styles.css` 末尾的全局规则 + 首页的 `--home-ink`），因为放开全站后实测有 169 处跌破 4.5:1；`.el-loading-mask` 改为透明，修掉加载时的「白色闪一下」。按真实笔画像素量，全路由 1440 × 3 主题 457 处测量 0 失败（最差 4.71:1），首页 5 主题 × 1440 / 390 最差 4.68:1。**未验证**：`/settings`、有数据的列表态、nordic / terracotta 的非首页路由。
 - [x] **媒体中心入口页：游戏卡接入 Steam 数据 + 卡片版式重做（2026-12-09）**：入口页此前对游戏硬编码空封面、不显示数量（`MediaHubView.vue` 的 `covers = isGame ? [] : …` 与 `v-if="entry.kind !== 'game'"`），游戏卡只剩一个图标。现在与电子书 / 影视一起并行读取 `GET /api/v1/library/steam-games`，取前 6 款的首选封面（自定义 → 竖版封面 → 横幅 → 默认路径）并显示「N 款 · 已解锁 X / Y」；读取失败降级为「统计暂不可用」并在页头提示，不伪装成「没有内容」。卡片版式改为单行 6 格「封面架」（窄屏 3×2），封面之间留卡面色细缝、缺位与坏图用浅底格补齐；正文收敛为「图标 + 标题 + 状态」与「来源 + 数量」两行，数量用等宽数字。新增纯函数 `steamPreviewCovers` / `steamEntrySummary`（`utils/mediaHub.ts`）与 2 个用例；`typecheck` / `test`（22 文件 77 用例）/ `build:check` 通过，已部署本机环境并对已部署构建复核（botanical / darkroom × 1440 / 390，含 Steam 读取失败与坏封面场景，0 处溢出、0 处破图）。
 - [x] **七页视觉重构落地（2026-12-09）**：把已确认的「森系胶片 · 实体手账」重构后方案落到真实代码。共享层：5 套主题的 `--studio-card-shadow` 全部改为 `none`（静态表面不抬升，阴影只留给 hover 与浮层）、卡片 hover 补 `translateY(-2px)` + hover 阴影、字号收敛为 34 / 20 / 16 / 13 / 12 五档并把 Element Plus 字号映射到同一套档位（按钮 13、输入与下拉 16、标签 12、复选框与单选 13）、`--card-padding: 24px`、行 hover 底色块统一 `--radius-field`、铺底图不透明度 `.5` → `.1`（`.5` 下暗房主题连正文色都跌破 4.5:1）。页面：工作台（`WorkspaceHomeView.vue` + `workspace/{DailyPlanPanel,PlanningTaskRow,CheckinHeatmap,MobileHomeCapture}.vue`）、项目（`ProjectsView.vue`、`KanbanBoard.vue`、`TaskDrawer.vue`）、单课学习页（`LearningView.vue`，以及 `styles.css` 里的 `.challenge-box` / `.knowledge-rail*` / `.learning-context-header` / `.misconception-followup`）、生活（`LifeView.vue`、`life.css`、`life/{LifeCalendarPanel,LifeNotesPanel,ReviewRecordList}.vue`）、财务（`FinanceView.vue`、`finance.css`）、收集箱（`InboxView.vue`、`InboxCaptureForm.vue`）、资料库（`LibraryView.vue`、`library.css`）。规则：每页最多一块焦点纸面、禁止卡片套卡片、药丸只表示状态（计数 / 时长 / 金额一律等宽数字裸排）。
+- [x] **项目页看板卡去「白块感」（2026-12-10）**：用户反馈项目页卡片在画布上仍过于明显。`KanbanBoard.vue` 的任务卡静态底色由实心 `--color-surface` 改为 `color-mix(in srgb, var(--color-surface) 25%, transparent)`、圆角 `--radius-surface` → `--radius-field`、列内间距 `--space-2` → `--space-3`；hover 才浮成实心纸面（保留共享层的阴影与 `-2px`），`ProjectsView.vue` 的 `.projects-context` 同步改为 25% 半透。实测与画布的亮度差从 9–10 降到 0–2（nordic / botanical / darkroom，1440 与 390）。验证：`typecheck` / `test`（22 文件 77 用例）/ `build:check` 通过；`/projects` 三主题 × 1440 / 390 结构审计 0 处 `backdrop-filter`、0 处静态卡片阴影（6 处阴影全部来自主题色点）、0 处非档位字号与圆角、0 溢出、0 控制台错误，画布文字对比度 54 处测量 0 失败（最差 4.68:1）；已实拍 hover 态确认浮起为实心纸面 + 阴影。**未覆盖**：项目列表视图的 `.project-list-card` 未改；390 只做结构与溢出检查。
 - [x] **本轮验证**：`typecheck` / `test`（22 文件 77 用例）/ `build:check` 通过；Playwright 1440 + 390 × botanical / darkroom 跑上述 7 页：0 处 `backdrop-filter`、0 处静态卡片阴影、0 处非档位字号与圆角、0 处横向溢出、0 控制台错误；画布文字对比度 272 处测量 0 失败（按真实笔画像素量）。已部署本机环境。
 - [ ] 本轮未验证：terracotta / nordic / plum 在 `.1` 铺底下的对比度；`/learn` 学习总览页（`DashboardView.vue`）不在已确认的 7 页范围内，仍是旧排版；媒体中心 / 书架 / Steam / 设置等页未纳入；390 视口只做了结构与溢出检查，没有逐字量对比度；截图数据为 fixture（当前账号没有课程，单课学习页用 mock 渲染）。
 - [ ] 未验证：Safari / Firefox 与真实触屏设备；工作台与各业务页的 5 主题截图（留到阶段二一起做，避免为截图捏造业务数据）；E2E 重写后的全量回归。

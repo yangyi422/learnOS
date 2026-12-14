@@ -58,3 +58,39 @@ type FinanceChange struct {
 	BeforeJSON    string `json:"before_json" gorm:"type:text"`
 	AfterJSON     string `json:"after_json" gorm:"type:text"`
 }
+
+type FinanceSyncConfig struct {
+	ID                uint      `json:"id"`
+	UserID            uint      `json:"-" gorm:"uniqueIndex"`
+	DefaultLedgerName string    `json:"default_ledger_name"`
+	RulesText         string    `json:"rules_text" gorm:"type:text"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+const (
+	FinanceSyncAutoRecorded = "auto_recorded"
+	FinanceSyncNeedsReview  = "needs_review"
+	FinanceSyncConfirmed    = "confirmed"
+	FinanceSyncIgnored      = "ignored"
+)
+
+type FinanceSyncRecord struct {
+	ID             uint      `json:"id"`
+	UserID         uint      `json:"-" gorm:"index;uniqueIndex:idx_sync_key,where:idempotency_key<>''"`
+	LedgerID       uint      `json:"ledger_id"`
+	LedgerName     string    `json:"ledger_name"`
+	TransactionID  *uint     `json:"transaction_id"`
+	ExternalID     string    `json:"external_id"`
+	IdempotencyKey string    `json:"idempotency_key" gorm:"index;uniqueIndex:idx_sync_key,where:idempotency_key<>''"`
+	SourceText     string    `json:"source_text" gorm:"type:text"`
+	SourceHash     string    `json:"source_hash" gorm:"index"`
+	Status         string    `json:"status" gorm:"index"`
+	Confidence     string    `json:"confidence"`
+	UnclearReason  string    `json:"unclear_reason" gorm:"type:text"`
+	ParsedJSON     string    `json:"parsed_json" gorm:"type:text"`
+	ErrorMessage   string    `json:"error_message" gorm:"type:text"`
+	CapturedAt     string    `json:"captured_at"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}

@@ -8,6 +8,7 @@ import (
 // Each credential is scoped to a single integration.
 const (
 	TokenScopeMediaSync     = "media:sync"
+	TokenScopeFinanceSync   = "finance:sync"
 	TokenScopeCaptureInbox  = "capture:inbox"
 	TokenScopeBookshelfRead = "bookshelf:read"
 	TokenScopeCalendarICal  = "calendar:ical"

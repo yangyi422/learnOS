@@ -86,7 +86,7 @@ func Open(cfg config.Config) (*gorm.DB, error) {
 		&model.MonthlyReview{}, &model.MonthlyReviewFacts{},
 		&model.LibraryImage{}, &model.LibraryCollection{}, &model.LibrarySection{}, &model.LibraryPage{},
 		&model.ValueItem{}, &model.ValueItemEvent{},
-		&model.FinanceLedger{}, &model.FinanceTransaction{}, &model.FinanceBatch{}, &model.FinanceChange{},
+		&model.FinanceLedger{}, &model.FinanceTransaction{}, &model.FinanceBatch{}, &model.FinanceChange{}, &model.FinanceSyncRecord{}, &model.FinanceSyncConfig{},
 		// Schema 32: per-user state documents for standalone library tools.
 		&model.ToolState{},
 		// Schema 33: scoped capture credentials (hashed, revocable, expiring).
