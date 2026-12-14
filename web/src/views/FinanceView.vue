@@ -1426,11 +1426,22 @@ onBeforeUnmount(() => {
 }
 
 .journal-card {
+  position: relative;
   background: var(--color-surface);
   border: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
   border-radius: var(--radius-card);
-  box-shadow: inset 3px 0 0 var(--color-accent);
   overflow: hidden;
+}
+.journal-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--color-accent);
+  pointer-events: none;
+  z-index: 1;
 }
 .journal-list { list-style: none; margin: 0; padding: 0; }
 .journal-list li + li {
