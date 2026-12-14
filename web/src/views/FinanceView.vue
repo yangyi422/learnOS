@@ -120,13 +120,13 @@
         <section v-if="summary" class="finance-hero">
           <div class="finance-hero__main">
             <p class="finance-hero__label">
-              {{ selectedLedger }} · {{ periodLabel }} 支出<template v-if="summary.currency"> · {{ summary.currency }}</template>
+              {{ selectedLedger }} · {{ periodLabel }} {{ heroLabelText }}<template v-if="summary.currency"> · {{ summary.currency }}</template>
             </p>
             <button
               type="button"
               class="finance-hero__value"
-              :class="{ 'is-active': filters.kind === 'expense' }"
-              @click="toggleKindFilter('expense')"
+              :class="{ 'is-active': filters.kind === heroKind, 'is-income': heroKind === 'income' }"
+              @click="toggleKindFilter(heroKind)"
             >
               <span class="finance-hero__currency">¥</span><span
                 v-for="(ch, i) in heroDigits"
@@ -135,20 +135,32 @@
                 :style="{ animationDelay: i * 16 + 'ms' }"
               >{{ ch }}</span>
             </button>
-            <div v-if="heroSlices.length" class="finance-hero__bar" aria-hidden="true">
-              <i v-for="s in heroSlices" :key="s.key" :class="`seg-${s.index}`" :style="{ width: s.width }" />
+            <p v-if="heroComparison" class="finance-hero__compare">{{ heroComparison }}</p>
+            <div v-if="showHeroBreakdown" class="finance-hero__bar" aria-hidden="true">
+              <i
+                v-for="s in heroSlices"
+                :key="s.key"
+                :class="[`seg-${s.index}`, { 'is-selected': isSelectedCategorySlice(s.category), 'is-dimmed': hasCategoryFilter && !isSelectedCategorySlice(s.category) }]"
+                :style="{ width: s.width }"
+              />
             </div>
-            <ul v-if="heroSlices.length" class="finance-hero__legend">
+            <ul v-if="showHeroBreakdown" class="finance-hero__legend">
               <li v-for="s in heroSlices" :key="s.key">
                 <button
                   v-if="s.category !== undefined"
                   type="button"
                   class="finance-hero__legend-item"
+                  :class="{ 'is-selected': isSelectedCategorySlice(s.category), 'is-dimmed': hasCategoryFilter && !isSelectedCategorySlice(s.category) }"
+                  :aria-pressed="isSelectedCategorySlice(s.category)"
                   @click="drillFromHero(s.category)"
                 >
                   <i class="dot" :class="`seg-${s.index}`" />{{ s.name }} <b>{{ s.share }}</b>
                 </button>
-                <span v-else class="finance-hero__legend-item is-static">
+                <span
+                  v-else
+                  class="finance-hero__legend-item is-static"
+                  :class="{ 'is-dimmed': hasCategoryFilter }"
+                >
                   <i class="dot" :class="`seg-${s.index}`" />{{ s.name }} <b>{{ s.share }}</b>
                 </span>
               </li>
@@ -163,7 +175,7 @@
                   class="finance-hero__stat is-income"
                   :class="{ 'is-active': filters.kind === 'income' }"
                   @click="toggleKindFilter('income')"
-                >+{{ financeMoney(summary.income_minor) }}</button>
+                >+{{ financeMoney(displayIncomeMinor) }}</button>
               </dd>
             </div>
             <div>
@@ -173,7 +185,7 @@
                   type="button"
                   class="finance-hero__stat"
                   @click="toggleKindFilter('')"
-                >{{ financeMoney(summary.difference_minor) }}</button>
+                >{{ financeMoney(displayDifferenceMinor) }}</button>
               </dd>
             </div>
             <div>
@@ -595,18 +607,6 @@ const periodDays = computed(() => {
   return 0
 })
 
-const dailyExpense = computed(() => {
-  if (!summary.value || !periodDays.value) return ''
-  return financeMoney((BigInt(summary.value.expense_minor) / BigInt(periodDays.value)).toString())
-})
-
-const periodLabel = computed(() => {
-  if (dateRange.value?.length === 2) return `${dateRange.value[0]} 至 ${dateRange.value[1]}`
-  if (year.value && month.value) return `${year.value} 年 ${Number(month.value)} 月`
-  if (year.value) return `${year.value} 全年`
-  return '全部时间'
-})
-
 const activeFilters = computed(() => [
   filters.kind && kindLabel(filters.kind),
   filters.category_empty && '仅未分类',
@@ -617,11 +617,80 @@ const activeFilters = computed(() => [
   filters.keyword && `搜索：${filters.keyword}`,
 ].filter(Boolean) as string[])
 
+const hasDetailFilters = computed(() => activeFilters.value.length > 0)
+const hasCategoryFilter = computed(() => Boolean(filters.category_empty || (filters.category && filters.category !== noCategory)))
 const activeFilterCount = computed(() => activeFilters.value.length + (dateRange.value?.length === 2 ? 1 : 0))
 
-/* 主数字按位拆开，切换期间时逐位滚动；key 随数值变化，动画才会重放。 */
-const heroDigits = computed(() => financeMoney(summary.value?.expense_minor ?? '0').split(''))
-const heroKey = computed(() => `${periodLabel.value}-${summary.value?.expense_minor ?? '0'}`)
+const heroKind = computed<'expense' | 'income' | 'transfer'>(() => {
+  if (filters.kind === 'income') return 'income'
+  if (filters.kind === 'transfer') return 'transfer'
+  return 'expense'
+})
+
+const displayExpenseMinor = computed(() => (hasDetailFilters.value && pageData.value ? pageData.value.expense_minor : (summary.value?.expense_minor ?? '0')))
+const displayIncomeMinor = computed(() => (hasDetailFilters.value && pageData.value ? pageData.value.income_minor : (summary.value?.income_minor ?? '0')))
+const displayDifferenceMinor = computed(() => (hasDetailFilters.value && pageData.value ? pageData.value.difference_minor : (summary.value?.difference_minor ?? '0')))
+
+const heroAmountMinor = computed(() => {
+  if (hasDetailFilters.value && pageData.value) {
+    if (heroKind.value === 'income') return pageData.value.income_minor
+    if (heroKind.value === 'transfer') return pageData.value.transfer_minor
+    return pageData.value.expense_minor
+  }
+  return summary.value?.expense_minor ?? '0'
+})
+
+const heroLabelText = computed(() => (hasDetailFilters.value ? `筛选${kindLabel(heroKind.value)}` : '支出'))
+
+const periodScopeWord = computed(() => {
+  if (dateRange.value?.length === 2) return '本期'
+  if (year.value && month.value) return '本月'
+  if (year.value) return '全年'
+  return '本期'
+})
+
+const heroCurrencyPrefix = computed(() => (!summary.value?.currency || summary.value.currency === 'CNY' ? '¥' : `${summary.value.currency} `))
+
+const heroComparison = computed(() => {
+  if (!hasDetailFilters.value || !summary.value || !pageData.value) return ''
+  const scope = periodScopeWord.value
+  const prefix = heroCurrencyPrefix.value
+  if (heroKind.value === 'income') {
+    const base = summary.value.income_minor
+    const totalText = `${scope}共 ${prefix}${financeMoney(base)}`
+    return BigInt(base) > 0n ? `占${scope}总收入 ${financeShare(heroAmountMinor.value, base)} · ${totalText}` : totalText
+  }
+  if (heroKind.value === 'transfer') {
+    return `当前筛选共 ${pageData.value.total} 笔转账 · ${scope}总支出 ${prefix}${financeMoney(summary.value.expense_minor)}`
+  }
+  const base = summary.value.expense_minor
+  const totalText = `${scope}共 ${prefix}${financeMoney(base)}`
+  return BigInt(base) > 0n ? `占${scope}总支出 ${financeShare(heroAmountMinor.value, base)} · ${totalText}` : totalText
+})
+
+const dailyExpense = computed(() => {
+  if (!summary.value || !periodDays.value) return ''
+  return financeMoney((BigInt(displayExpenseMinor.value) / BigInt(periodDays.value)).toString())
+})
+
+const periodLabel = computed(() => {
+  if (dateRange.value?.length === 2) return `${dateRange.value[0]} 至 ${dateRange.value[1]}`
+  if (year.value && month.value) return `${year.value} 年 ${Number(month.value)} 月`
+  if (year.value) return `${year.value} 全年`
+  return '全部时间'
+})
+
+/* 主数字按位拆开，切换期间或筛选时逐位滚动；key 随数值变化，动画才会重放。 */
+const heroDigits = computed(() => financeMoney(heroAmountMinor.value).split(''))
+const heroKey = computed(() => `${periodLabel.value}-${heroKind.value}-${heroAmountMinor.value}`)
+
+const showHeroBreakdown = computed(() => heroSlices.value.length > 0 && filters.kind !== 'income' && filters.kind !== 'transfer')
+
+function isSelectedCategorySlice(category: string | undefined) {
+  if (category === undefined) return false
+  if (category === '') return filters.category_empty === 'true'
+  return filters.category === category
+}
 
 type HeroSlice = { key: string; name: string; category: string | undefined; index: number; width: string; share: string }
 const heroSlices = computed<HeroSlice[]>(() => {
@@ -909,7 +978,23 @@ function drill(f: Partial<typeof filters>) {
   void navigate(currentQuery())
 }
 
+const heroLegendKindAuto = ref(false)
+
 function drillFromHero(category: string | undefined) {
+  if (isSelectedCategorySlice(category)) {
+    filters.category = ''
+    filters.category_empty = ''
+    filters.subcategory = ''
+    filters.subcategory_empty = ''
+    subcategoryInput.value = ''
+    if (heroLegendKindAuto.value && filters.kind === 'expense' && !filters.tag && !filters.keyword) {
+      filters.kind = ''
+    }
+    heroLegendKindAuto.value = false
+    page.value = 1
+    return
+  }
+  heroLegendKindAuto.value = filters.kind !== 'expense'
   drill({ category: category || noCategory, category_empty: category ? '' : 'true', kind: 'expense' })
 }
 
@@ -1191,6 +1276,11 @@ onBeforeUnmount(() => {
   color: var(--color-text-primary);
 }
 .finance-hero__value.is-active { color: var(--color-accent); }
+.finance-hero__value.is-income { color: var(--color-success); }
+.finance-hero__compare {
+  margin: var(--space-3) 0 0; font-size: var(--font-caption); color: var(--color-text-secondary);
+  font-family: var(--font-numeric); font-variant-numeric: tabular-nums;
+}
 .finance-hero__currency { font-size: var(--font-section-title); letter-spacing: 0; color: var(--color-text-secondary); margin-right: var(--space-2); }
 .finance-hero__digit { display: inline-block; animation: finance-digit-roll var(--motion-spring) var(--ease-spring) both; }
 @keyframes finance-digit-roll { from { opacity: 0; transform: translateY(38%); } to { opacity: 1; transform: none; } }
@@ -1198,16 +1288,20 @@ onBeforeUnmount(() => {
   display: flex; height: 8px; margin: var(--space-6) 0 var(--space-3);
   border-radius: var(--radius-pill); overflow: hidden; background: var(--color-surface-subtle);
 }
-.finance-hero__bar i { display: block; height: 100%; transition: width var(--motion-spring) var(--ease-spring); }
+.finance-hero__bar i { display: block; height: 100%; transition: width var(--motion-spring) var(--ease-spring), opacity var(--motion-base) var(--ease-out); }
+.finance-hero__bar i.is-dimmed { opacity: .24; }
 .finance-hero__legend {
   display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; padding: 0;
   list-style: none; font-size: var(--font-caption); color: var(--color-text-secondary);
 }
 .finance-hero__legend-item {
   display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent;
-  padding: 0; font: inherit; color: inherit; cursor: pointer;
+  padding: 0; font: inherit; color: inherit; cursor: pointer; transition: opacity var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 .finance-hero__legend-item.is-static { cursor: default; }
+.finance-hero__legend-item.is-dimmed { opacity: .42; }
+.finance-hero__legend-item.is-selected { color: var(--color-text-primary); }
+.finance-hero__legend-item.is-selected b { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
 .finance-hero__legend-item:not(.is-static):hover b { text-decoration: underline; text-underline-offset: 3px; }
 .finance-hero__legend .dot { width: 6px; height: 6px; border-radius: 50%; }
 .finance-hero__legend b { font-family: var(--font-numeric); font-weight: 500; color: var(--color-text-primary); }

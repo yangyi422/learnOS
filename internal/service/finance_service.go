@@ -150,10 +150,14 @@ func financeMatches(a model.FinanceTransaction, f FinanceFilter) bool {
 }
 
 type FinancePage struct {
-	Items    []FinanceTransactionView `json:"items"`
-	Total    int                      `json:"total"`
-	Page     int                      `json:"page"`
-	PageSize int                      `json:"page_size"`
+	Expense    int64                    `json:"expense_minor,string"`
+	Income     int64                    `json:"income_minor,string"`
+	Transfer   int64                    `json:"transfer_minor,string"`
+	Difference int64                    `json:"difference_minor,string"`
+	Items      []FinanceTransactionView `json:"items"`
+	Total      int                      `json:"total"`
+	Page       int                      `json:"page"`
+	PageSize   int                      `json:"page_size"`
 }
 
 func (s *FinanceService) Transactions(ctx context.Context, user, ledger uint, f FinanceFilter) (FinancePage, error) {
@@ -165,11 +169,21 @@ func (s *FinanceService) Transactions(ctx context.Context, user, ledger uint, f 
 	if e != nil {
 		return out, e
 	}
-	rows, total, e := s.repo.Page(ctx, user, ledger, repository.FinanceQuery{From: f.From, To: f.To, Currency: f.Currency, Category: f.Category, Subcategory: f.Subcategory, Tag: f.Tag, Kind: f.Kind, Keyword: f.Keyword, Page: f.Page, PageSize: f.PageSize, CategoryEmpty: f.CategoryEmpty, SubcategoryEmpty: f.SubcategoryEmpty})
+	rows, total, totals, e := s.repo.Page(ctx, user, ledger, repository.FinanceQuery{From: f.From, To: f.To, Currency: f.Currency, Category: f.Category, Subcategory: f.Subcategory, Tag: f.Tag, Kind: f.Kind, Keyword: f.Keyword, Page: f.Page, PageSize: f.PageSize, CategoryEmpty: f.CategoryEmpty, SubcategoryEmpty: f.SubcategoryEmpty})
 	if e != nil {
 		return out, e
 	}
 	out.Total = total
+	out.Expense = totals.ExpenseMinor
+	out.Income = totals.IncomeMinor
+	out.Transfer = totals.TransferMinor
+	if totals.ExpenseMinor == math.MinInt64 {
+		return out, ErrFinanceInput
+	}
+	out.Difference, e = checkedFinanceAdd(totals.IncomeMinor, -totals.ExpenseMinor)
+	if e != nil {
+		return out, e
+	}
 	for _, a := range rows {
 		out.Items = append(out.Items, transactionView(a, false))
 	}

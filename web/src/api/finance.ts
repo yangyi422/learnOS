@@ -5,7 +5,7 @@ export interface Batch { id: number; ledger_id: number; filename: string; status
 export interface Preview { batch: Batch | null; parse: { total: number; invalid: number; income: number; expense: number; transfer: number; from: string; to: string; errors: { line: number; message: string }[] }; sample: Transaction[]; warnings: string[] }
 export interface Amount { name: string; amount_minor: string; count: number; children?: Amount[] }
 export interface Summary { count: number; income_minor: string; expense_minor: string; difference_minor: string; currency: string; coverage_from: string; coverage_to: string; last_import: string | null; years: string[]; currencies: string[]; all_tags: string[]; all_categories: string[]; months: { month: string; income_minor: string; expense_minor: string; count: number }[]; categories: Amount[]; tags: Amount[] }
-export interface TransactionPage { items: Transaction[]; total: number; page: number; page_size: number }
+export interface TransactionPage { items: Transaction[]; total: number; page: number; page_size: number; expense_minor: string; income_minor: string; transfer_minor: string; difference_minor: string }
 export interface TransactionInput {
   occurred_at: string
   kind: string

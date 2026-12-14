@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 	"learnos/internal/model"
 	"learnos/internal/repository"
+	"math"
 	"os"
 	"testing"
 )
@@ -218,6 +219,69 @@ func TestFinanceIncrementalUndoAndIsolation(t *testing.T) {
 		t.Fatal(len(rows))
 	}
 }
+func TestFinanceTransactionsFilteredTotals(t *testing.T) {
+	s, db := financeTestService(t)
+	ctx := context.Background()
+	usd := financeRow("usd", "2026-01-08", "收入", "10", "收入", "", "", "美元")
+	usd[6] = "USD"
+	p, err := s.Preview(ctx, 1, FinancePreviewInput{LedgerName: "个人", Filename: "totals.csv"}, financeCSV(
+		usd,
+		financeRow("a", "2026-01-01", "支出", "1", "餐饮", "", "#工作", "采购"),
+		financeRow("b", "2026-01-02", "支出", "2", "餐饮", "", "#工作", "午餐"),
+		financeRow("c", "2026-01-03", "支出", "4", "交通", "", "#工作日", "打车"),
+		financeRow("d", "2026-01-04", "收入", "8", "收入", "", "#工作", "采购报销"),
+		financeRow("e", "2026-01-05", "转账", "16", "转账", "", "#工作", "采购备用金"),
+		financeRow("f", "2026-01-06", "收入", "32", "收入", "", "", "工资"),
+		financeRow("g", "2026-01-07", "转账", "64", "转账", "", "", "储蓄"),
+	))
+	if err != nil || p.Batch == nil {
+		t.Fatalf("preview %+v: %v", p, err)
+	}
+	b, err := s.Import(ctx, 1, p.Batch.ID, false, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name                                  string
+		filter                                FinanceFilter
+		count                                 int
+		expense, income, transfer, difference int64
+	}{
+		{"mixed currencies", FinanceFilter{}, 8, 0, 0, 0, 0},
+		{"CNY", FinanceFilter{Currency: "CNY"}, 7, 700, 4000, 8000, 3300},
+		{"category", FinanceFilter{Category: "餐饮"}, 2, 300, 0, 0, -300},
+		{"kind", FinanceFilter{Kind: "expense"}, 3, 700, 0, 0, -700},
+		{"tag", FinanceFilter{Tag: "工作"}, 4, 300, 800, 1600, 500},
+		{"keyword", FinanceFilter{Keyword: "采购"}, 3, 100, 800, 1600, 700},
+		{"empty", FinanceFilter{Keyword: "不存在"}, 0, 0, 0, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := tc.filter
+			f.PageSize = 1
+			for f.Page = 1; f.Page <= max(1, tc.count); f.Page++ {
+				got, err := s.Transactions(ctx, 1, b.LedgerID, f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Total != tc.count || len(got.Items) != min(1, tc.count) || got.Expense != tc.expense || got.Income != tc.income || got.Transfer != tc.transfer || got.Difference != tc.difference {
+					t.Fatalf("page %d: got %+v, want %+v", f.Page, got, tc)
+				}
+			}
+		})
+	}
+	for _, amount := range []int64{math.MinInt64, -math.MaxInt64} {
+		t.Run(fmt.Sprintf("overflow/%d", amount), func(t *testing.T) {
+			if err := db.Model(&model.FinanceTransaction{}).Where("ledger_id = ? AND category = ?", b.LedgerID, "交通").UpdateColumn("amount_minor", amount).Error; err != nil {
+				t.Fatal(err)
+			}
+			_, err := s.Transactions(ctx, 1, b.LedgerID, FinanceFilter{Currency: "CNY", Page: 1, PageSize: 1, From: "2026-01-03"})
+			if !errors.Is(err, ErrFinanceInput) {
+				t.Fatalf("expected ErrFinanceInput, got %v", err)
+			}
+		})
+	}
+}
+
 func TestFinanceWriteFailureRollsBack(t *testing.T) {
 	s, db := financeTestService(t)
 	ctx := context.Background()

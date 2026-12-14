@@ -309,9 +309,15 @@ type FinanceQuery struct {
 	Page, PageSize                                                int
 }
 
-func (r *FinanceRepository) Page(ctx context.Context, user, ledger uint, f FinanceQuery) ([]model.FinanceTransaction, int, error) {
+type FinanceTotals struct {
+	ExpenseMinor  int64
+	IncomeMinor   int64
+	TransferMinor int64
+}
+
+func (r *FinanceRepository) Page(ctx context.Context, user, ledger uint, f FinanceQuery) ([]model.FinanceTransaction, int, FinanceTotals, error) {
 	if _, e := r.Ledger(ctx, user, ledger); e != nil {
-		return nil, 0, e
+		return nil, 0, FinanceTotals{}, e
 	}
 	q := r.db.WithContext(ctx).Model(&model.FinanceTransaction{}).Where("ledger_id = ?", ledger)
 	if f.From != "" {
@@ -339,11 +345,27 @@ func (r *FinanceRepository) Page(ctx context.Context, user, ledger uint, f Finan
 	}
 	var total int64
 	if e := q.Count(&total).Error; e != nil {
-		return nil, 0, e
+		return nil, 0, FinanceTotals{}, e
+	}
+	var aggregate struct {
+		FinanceTotals
+		CurrencyCount int64
+	}
+	if e := q.Session(&gorm.Session{}).Select(
+		"COUNT(DISTINCT currency) AS currency_count, " +
+			"COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_minor ELSE 0 END), 0) AS expense_minor, " +
+			"COALESCE(SUM(CASE WHEN kind = 'income' THEN amount_minor ELSE 0 END), 0) AS income_minor, " +
+			"COALESCE(SUM(CASE WHEN kind = 'transfer' THEN amount_minor ELSE 0 END), 0) AS transfer_minor",
+	).Scan(&aggregate).Error; e != nil {
+		return nil, 0, FinanceTotals{}, e
+	}
+	totals := aggregate.FinanceTotals
+	if f.Currency == "" && aggregate.CurrencyCount > 1 {
+		totals = FinanceTotals{}
 	}
 	rows := []model.FinanceTransaction{}
-	e := q.Omit("raw_json").Order("occurred_at DESC, id DESC").Offset((f.Page - 1) * f.PageSize).Limit(f.PageSize).Find(&rows).Error
-	return rows, int(total), e
+	e := q.Session(&gorm.Session{}).Omit("raw_json").Order("occurred_at DESC, id DESC").Offset((f.Page - 1) * f.PageSize).Limit(f.PageSize).Find(&rows).Error
+	return rows, int(total), totals, e
 }
 func (r *FinanceRepository) Transaction(ctx context.Context, user, ledger, id uint) (model.FinanceTransaction, error) {
 	var a model.FinanceTransaction

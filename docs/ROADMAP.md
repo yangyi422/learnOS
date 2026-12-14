@@ -1,5 +1,10 @@
 # LearnOS Roadmap
 
+## 财务「本月账单」筛选金额联动（2026-12-14）
+
+- [x] **跨分页筛选聚合金额**：`GET /api/v1/finance/ledgers/:ledger/transactions` 响应 `FinancePage` 新增字符串化字段 `expense_minor`、`income_minor`、`transfer_minor`、`difference_minor`，在仓储层复用同一筛选条件独立聚合（不受分页限制；多币种未限定币种时返回 `0` 避免混算；差额计算含溢出校验）。
+- [x] **Hero 筛选联动与全月对照**：「本月账单」明细筛选生效时，顶部大字与右侧「收入 / 结余 / 笔数 / 日均支出」同步切为筛选结果，并随所选类型自动切换支出 / 收入 / 转账口径；大字下方展示全期占比与总额对照；底部分类占比条保留全月构成并高亮当前筛中分类（再次点击可取消筛选，仅筛收入 / 转账时隐藏）；「收支分析」保持整期全貌不变。
+
 ## 财务页重设计：日常手账记账中枢（2026-12-14）
 
 - [x] **单笔交易 CRUD 与来源识别**：新增 `POST / PUT / DELETE /api/v1/finance/ledgers/:ledger/transactions`（手工记一笔、原地编辑与删除，保护 `manual_` 与 `sync_` 不被 CSV 导入误删），修正 `source` 准确展示 `iOS快捷指令` / `手工记账` / `钱迹`，彻底去掉“只读档案、请到钱迹编辑”限制。
