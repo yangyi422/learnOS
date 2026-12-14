@@ -212,37 +212,52 @@
 
         <div v-else class="finance-journal">
           <section v-for="group in dayGroups" :key="group.date" class="journal-day">
-            <header class="journal-day-head">
+            <aside class="journal-day-rail">
               <div class="journal-day-date">
-                <strong>{{ group.label }}</strong>
-                <span v-if="group.weekday" class="journal-day-weekday">{{ group.weekday }}</span>
+                <strong class="journal-day-num">{{ journalDayNumber(group.date) }}</strong>
+                <div class="journal-day-meta">
+                  <span class="journal-day-month">{{ journalDayMonth(group) }}</span>
+                  <div class="journal-day-totals">
+                    <span v-if="BigInt(group.expense_minor) !== 0n">支出 <b>{{ financeMoney(group.expense_minor) }}</b></span>
+                    <span v-if="BigInt(group.income_minor) !== 0n" class="is-income">收入 <b>+{{ financeMoney(group.income_minor) }}</b></span>
+                  </div>
+                </div>
               </div>
-              <div class="journal-day-totals">
-                <span v-if="BigInt(group.expense_minor) !== 0n">支出 <b>{{ financeMoney(group.expense_minor) }}</b></span>
-                <span v-if="BigInt(group.income_minor) !== 0n" class="is-income">收入 <b>{{ financeMoney(group.income_minor) }}</b></span>
-              </div>
-            </header>
+              <span class="journal-day-line" aria-hidden="true" />
+            </aside>
 
-            <ul class="journal-list">
-              <li v-for="row in group.items" :key="row.id">
-                <button type="button" class="journal-row" @click="openEditDrawer(row)">
-                  <span class="journal-row-title">
-                    <span class="journal-cat">{{ row.category || (row.kind === 'transfer' ? '转账' : '未分类') }}</span>
-                    <span v-if="row.subcategory" class="journal-subcat">{{ row.subcategory }}</span>
-                  </span>
-                  <span class="journal-note">{{ row.note }}</span>
-                  <span class="journal-row-meta">
-                    <span class="journal-time">{{ row.occurred_at.slice(11, 16) }}</span>
-                    <span v-if="row.source" class="journal-source">{{ row.source }}</span>
-                    <span v-for="tag in row.tags" :key="tag" class="journal-tag">#{{ tag }}</span>
-                  </span>
-                  <span class="journal-row-amount" :class="`is-${row.kind}`">
-                    <span>{{ amountPrefix(row.kind) }}{{ financeMoney(row.amount_minor) }}</span>
-                    <small v-if="row.currency && row.currency !== 'CNY'">{{ row.currency }}</small>
-                  </span>
-                </button>
-              </li>
-            </ul>
+            <div class="journal-card">
+              <ul class="journal-list">
+                <li v-for="row in group.items" :key="row.id">
+                  <button type="button" class="journal-row" @click="openEditDrawer(row)">
+                    <span class="journal-row-main">
+                      <span class="journal-row-head">
+                        <span class="journal-cat-badge" :class="{ 'is-sole': !row.note }">
+                          {{ row.category || (row.kind === 'transfer' ? '转账' : '未分类') }}<template v-if="row.subcategory"> / {{ row.subcategory }}</template>
+                        </span>
+                        <span v-if="row.note" class="journal-sep" aria-hidden="true">·</span>
+                        <span v-if="row.note" class="journal-note">{{ row.note }}</span>
+                      </span>
+                      <span class="journal-row-meta">
+                        <span class="journal-time">{{ row.occurred_at.slice(11, 16) }}</span>
+                        <template v-if="row.source">
+                          <span class="journal-meta-dot" aria-hidden="true">·</span>
+                          <span class="journal-source">{{ row.source }}</span>
+                        </template>
+                        <template v-for="tag in row.tags" :key="tag">
+                          <span class="journal-meta-dot" aria-hidden="true">·</span>
+                          <span class="journal-tag">#{{ tag }}</span>
+                        </template>
+                      </span>
+                    </span>
+                    <span class="journal-row-amount" :class="`is-${row.kind}`">
+                      <span>{{ amountPrefix(row.kind) }}{{ financeMoney(row.amount_minor) }}</span>
+                      <small v-if="row.currency && row.currency !== 'CNY'">{{ row.currency }}</small>
+                    </span>
+                  </button>
+                </li>
+              </ul>
+            </div>
           </section>
         </div>
 
@@ -732,6 +747,19 @@ const monthDifference = (m: Summary['months'][number]) => (BigInt(m.income_minor
 const trendMax = computed(() => (summary.value?.months ?? []).reduce((max, m) => [BigInt(m.income_minor), BigInt(m.expense_minor), max].reduce((a, b) => (a > b ? a : b)), 1n))
 const barWidth = (s: string) => `${Number((BigInt(s) > 0n ? BigInt(s) : 0n) * 10000n / trendMax.value) / 100}%`
 const amountPrefix = (kind: string) => (kind === 'expense' ? '-' : kind === 'income' ? '+' : '')
+
+function journalDayNumber(date: string) {
+  const m = /^\d{4}-\d{2}-(\d{2})$/.exec(date)
+  return m ? String(Number(m[1])) : date
+}
+
+function journalDayMonth(group: { date: string; label: string; weekday: string }) {
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(group.date)
+  if (!m) return group.weekday ? `${group.label} · ${group.weekday}` : group.label
+  const y = m[1]!
+  const monthText = y === nowYM.year ? `${Number(m[2])}月` : `${y}年${Number(m[2])}月`
+  return group.weekday ? `${monthText} · ${group.weekday}` : monthText
+}
 
 function toggleCategory(name: string) {
   expanded.value = expanded.value.includes(name)
@@ -1337,65 +1365,155 @@ onBeforeUnmount(() => {
 .finance-total-value.is-income { color: var(--el-color-success); }
 .finance-drill-back { margin-bottom: var(--space-2); }
 
-/* ---------- 账目行：44px 单行基线；元信息静默，hover / focus 才揭示 ---------- */
-.finance-journal { display: flex; flex-direction: column; gap: var(--space-10); }
-.journal-day { display: flex; flex-direction: column; }
-.journal-day-head {
-  display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3);
-  padding: 0 var(--space-3) var(--space-3);
+/* ---------- 账目流水：方案 B 杂志左日期轴 + 右侧纸面账单卡 ---------- */
+.finance-journal { display: flex; flex-direction: column; gap: var(--space-8); }
+.journal-day {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: stretch;
 }
-.journal-day-date { display: flex; align-items: baseline; gap: var(--space-2); }
-.journal-day-date strong {
-  font-family: var(--font-display); font-size: var(--font-section-title); font-weight: 600;
+.journal-day-rail {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-1);
+}
+.journal-day-date {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.journal-day-num {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.03em;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+  min-width: 34px;
+}
+.journal-day-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-top: 2px;
+}
+.journal-day-month {
+  font-size: var(--font-meta);
+  font-weight: 600;
   color: var(--color-text-primary);
+  white-space: nowrap;
 }
-.journal-day-weekday { font-size: var(--font-caption); color: var(--color-text-secondary); }
 .journal-day-totals {
-  display: flex; align-items: baseline; gap: var(--space-3);
-  font-size: var(--font-caption); color: var(--color-text-secondary);
-  font-family: var(--font-numeric); font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
 }
 .journal-day-totals b { font-weight: 500; color: var(--color-text-primary); }
 .journal-day-totals .is-income b { color: var(--color-success); }
+.journal-day-line {
+  flex: 1;
+  width: 1px;
+  min-height: 16px;
+  margin: var(--space-3) 0 var(--space-1) 16px;
+  background: color-mix(in srgb, var(--color-border) 65%, transparent);
+}
 
+.journal-card {
+  background: var(--color-surface);
+  border: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+  border-radius: var(--radius-card);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+  overflow: hidden;
+}
 .journal-list { list-style: none; margin: 0; padding: 0; }
+.journal-list li + li {
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 42%, transparent);
+}
 .journal-row {
-  width: 100%; height: 44px; display: grid;
-  grid-template-columns: 160px minmax(0, 1fr) 148px 104px;
-  align-items: center; gap: var(--space-4); padding: 0 var(--space-3);
-  border: 0; border-radius: var(--radius-field); background: transparent; text-align: left; cursor: pointer;
+  width: 100%;
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 13px var(--space-5) 13px 22px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
   /* 表单控件默认不继承字体（Chrome 给 Arial），这里显式继承页面无衬线栈。 */
   font-family: inherit;
   transition: background-color var(--motion-fast) var(--motion-ease-standard);
 }
 .journal-row:hover { background: var(--color-surface-hover); }
 .journal-row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.journal-row-title { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; overflow: hidden; }
-.journal-cat { font-size: var(--font-body); font-weight: 600; color: var(--color-text-primary); white-space: nowrap; }
-.journal-subcat {
-  font-size: var(--font-meta); color: var(--color-text-secondary);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.journal-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.journal-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.journal-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-surface-subtle);
+  font-size: var(--font-caption);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.journal-cat-badge.is-sole {
+  color: var(--color-text-primary);
+}
+.journal-sep {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
 }
 .journal-note {
-  font-size: var(--font-meta); color: var(--color-text-secondary);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--font-body);
+  font-weight: 500;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .journal-row-meta {
-  display: flex; justify-content: flex-end; align-items: baseline; gap: var(--space-2); min-width: 0;
-  font-size: var(--font-caption); color: var(--color-text-muted);
-  opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-standard);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
 }
-.journal-row:hover .journal-row-meta, .journal-row:focus-visible .journal-row-meta { opacity: 1; }
+.journal-meta-dot { color: var(--color-text-muted); }
 .journal-time { font-family: var(--font-numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.journal-source, .journal-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.journal-source, .journal-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
 
 .journal-row-amount {
   display: flex; align-items: baseline; justify-content: flex-end; gap: 4px;
   font-family: var(--font-numeric); font-variant-numeric: tabular-nums;
-  font-size: var(--font-body); font-weight: 500; color: var(--color-text-primary);
+  font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--color-text-primary);
+  white-space: nowrap;
   transition: transform var(--motion-fast) var(--motion-ease-standard);
 }
-.journal-row:hover .journal-row-amount { transform: translateX(-4px); }
+.journal-row:hover .journal-row-amount { transform: translateX(-3px); }
 .journal-row-amount.is-income { color: var(--color-success); }
 .journal-row-amount.is-transfer { color: var(--color-text-secondary); }
 .journal-row-amount small { font-size: var(--font-caption); font-weight: 500; color: var(--color-text-secondary); }
@@ -1406,10 +1524,19 @@ onBeforeUnmount(() => {
 @media (max-width: 860px) {
   .finance-hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); --finance-hero-size: 44px; }
 }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .finance-period { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
-  .journal-row { grid-template-columns: 128px minmax(0, 1fr) 96px; }
-  .journal-row-meta { display: none; }
+  .journal-day { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .journal-day-rail { padding-top: 0; }
+  .journal-day-date { align-items: baseline; justify-content: space-between; width: 100%; }
+  .journal-day-num { font-size: 24px; min-width: auto; }
+  .journal-day-meta { flex-direction: row; align-items: baseline; justify-content: space-between; flex: 1; gap: var(--space-3); }
+  .journal-day-totals { flex-direction: row; gap: var(--space-3); }
+  .journal-day-line { display: none; }
+  .journal-row { padding: 12px var(--space-4) 12px 16px; gap: var(--space-3); }
+  .journal-row-head { flex-wrap: wrap; row-gap: 4px; }
+  .journal-sep { display: none; }
+  .journal-note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .finance-total-value { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
