@@ -30,6 +30,8 @@ steam-credentials.json
 # Personal uploaded images and complete backup bundles
 backups/
 uploads/
+# Uncompressed 4K source backgrounds (web uses web/public/backgrounds/)
+backgrounds/
 
 # Desktop (Wails v3) client: local endpoint config, build output and resources
 desktop/bin/

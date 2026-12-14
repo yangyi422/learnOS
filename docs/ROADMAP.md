@@ -5,6 +5,17 @@
 - [x] **单笔交易 CRUD 与来源识别**：新增 `POST / PUT / DELETE /api/v1/finance/ledgers/:ledger/transactions`（手工记一笔、原地编辑与删除，保护 `manual_` 与 `sync_` 不被 CSV 导入误删），修正 `source` 准确展示 `iOS快捷指令` / `手工记账` / `钱迹`，彻底去掉“只读档案、请到钱迹编辑”限制。
 - [x] **4 视图森系手账风 UI 重设计**：原 7 个标签收拢为 `本月账单`（默认聚焦当前月 + 快捷切月条 + 焦点收支纸面 + 待核对提醒横条 + 按天分组流水）、`收支分析`（趋势与分类/标签合并）、`资产与物品`（二级切换）与 `同步与规则`；右上角主操作改为「+ 记一笔」，CSV 导入收进「导入数据」弹窗；点击任意账目从右侧滑出不透明纸面抽屉直接编辑或删除。
 
+## 财务「本月账单」整页视觉重构（2026-12-14）
+
+- [x] **期间标题即入口**：`.finance-period` 用「‹ + 可点期间标题 + › + 回到本月 + 筛选」替换原控件条、scope 药丸与常驻高级筛选面板；点击标题弹簧展开月历（12 格 + 年份步进 + 全年 + 全部时间），覆盖原「本月 / 今年 / 全部」与年份、月份下拉；自定义日期范围保留在筛选抽屉。
+- [x] **主数字英雄区**：整页唯一大字号走页面作用域变量 `--finance-hero-size`（64px，≤860px 为 44px），不新增根级字号档位；按位拆分滚动入场（`--ease-spring` / `--motion-spring`，`prefers-reduced-motion` 下关闭）；分类堆叠条 + 图例点击下钻；右侧收入 / 结余 / 笔数 / 日均支出，三个数字仍可点且语义与旧三栏一致。
+- [x] **账目行 44px 单行基线**：`grid-template-columns: 160px minmax(0, 1fr) 148px 104px`，元信息（时间 / 来源 / 标签）静默、hover / focus 揭示，金额 hover 左移 4px，不再抬起投影；行按钮显式 `font-family: inherit`（表单控件默认不继承，Chrome 给 Arial）。
+- [x] **筛选收进侧边抽屉**：关键词、账本、币种、日期范围、类型 / 分类 / 二级 / 标签 / 仅无二级分类；已生效筛选只留一行文字摘要（间隔号分隔，不画药丸）。抽屉样式写在全局 `finance.css`（`el-drawer` 用 `append-to-body`）。
+- [x] **语义与死代码清理**：收入 / 待核对改用 `--color-success` / `--color-warning`（不再用 `--el-*`）；删除与 scoped 冲突的 `finance.css` 34px 规则和 `.finance-filter-chip`；默认态不再给「结余」画下划线，只有显式选中才强调；账本无币种时主数字标签不再留悬空分隔号。
+- [x] **范围**：只改「本月账单」；收支分析 / 资产与物品 / 同步与规则保持原样（`.finance-totals` 等共享类仍由分析 tab 使用）。
+- [x] **验证**：`typecheck` 通过；单元测试 22 文件 / 79 用例通过；`build:check` 通过（隔离输出 `.tmp/dist-check`）。用独立数据目录 + 独立二进制的探针实例（未触碰 `.data/prod`）在真实 Chrome 截图 botanical / darkroom × 1440 / 390 + 月历 + 筛选抽屉 + 账目行 hover，并回归其余三个标签页，0 console 错误；`getComputedStyle` 与 `document.fonts.check` 确认期间标题与日期组头命中 Newsreader / Noto Serif SC。已部署本机 8080（`/health` 200、首页 `assets/index--FzJGczt.js`、财务分块 `FinanceView-Cb1lIEpe.js`、未登录 API 401），部署前后 `.data/prod` 财务表行数与库大小一致。**未执行**：Playwright E2E（套件已按确认移除）、nordic / terracotta / plum 三个色系的截图复核。
+- [x] **本机部署注意**：`scripts/run-local.ps1` 默认数据目录是 `data\prod`，本机真实目录是 `.data\prod`（默认目录无权限创建，实例会在 `load config` 阶段退出）；部署需显式 `-DataDir .data\prod`，并在启动前确认 8080 已无旧进程监听，否则 `/health` 探测会命中旧实例而误报部署成功。
+
 ## 财务档案 · iOS 快捷指令同步与 AI 规则自学习（2026-12-14，Schema 43）
 
 - [x] **脱离钱迹的极简记账闭环**：历史账目一次性通过钱迹 CSV 迁入主账本，后续日常消费由 iOS 快捷指令截屏 OCR 提取 `source_text` 直推 `POST /api/v1/finance/sync`，自动续写同一主账本的 `finance_transactions`（`sync_` 前缀 `ExternalID`，防 CSV 导入误删）。

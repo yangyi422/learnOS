@@ -1,6 +1,6 @@
 <template>
   <PageShell class="finance-page" variant="standard">
-    <PageHeader title="财务" description="记录日常收支、核对快捷同步账单并回看财务变化。">
+    <PageHeader title="财务">
       <template #breadcrumbs>
         <nav class="life-breadcrumb" aria-label="当前位置">
           <RouterLink :to="lifeReturn">生活</RouterLink>
@@ -11,7 +11,7 @@
         </nav>
       </template>
       <template #actions>
-        <el-button @click="importDialogOpen = true">导入数据</el-button>
+        <el-button text @click="importDialogOpen = true">导入数据</el-button>
         <el-button type="primary" :disabled="!ledgerID" @click="openCreateDrawer">+ 记一笔</el-button>
       </template>
     </PageHeader>
@@ -34,116 +34,67 @@
       <el-button text @click="refresh">重试读取</el-button>
     </el-alert>
 
-    <!-- 快捷待核对提醒条（在账单和分析视图出现） -->
-    <button
-      v-if="!isIndependentTab && syncNeedsReviewCount > 0"
-      type="button"
-      class="finance-review-banner"
-      @click="switchTab('sync')"
-    >
-      <span class="finance-review-dot" aria-hidden="true" />
-      <span>有 <strong>{{ syncNeedsReviewCount }}</strong> 笔快捷同步账单待核对，点击立即确认入账或补充规则</span>
-      <span class="finance-review-arrow" aria-hidden="true">去处理 ›</span>
-    </button>
-
-    <!-- 高频期间与筛选控制条 -->
-    <div v-if="ledgers.length && !isIndependentTab" class="finance-control-bar">
-      <div class="finance-period-nav" role="group" aria-label="期间切换">
+    <!-- 期间：标题即入口，月历弹簧展开；筛选收进侧边纸面 -->
+    <section v-if="ledgers.length && !isIndependentTab" ref="periodRef" class="finance-period">
+      <div class="finance-period__title">
         <button
           v-if="isMonthMode"
           type="button"
-          class="finance-step-btn"
+          class="finance-period__step"
           aria-label="上一个月"
           @click="stepMonth(-1)"
         >‹</button>
-        <span class="finance-period-title">{{ periodLabel }}</span>
+        <button
+          type="button"
+          class="finance-period__label"
+          :aria-expanded="pickerOpen"
+          aria-haspopup="dialog"
+          @click="togglePicker"
+        >{{ periodLabel }}</button>
         <button
           v-if="isMonthMode"
           type="button"
-          class="finance-step-btn"
+          class="finance-period__step"
           aria-label="下一个月"
           @click="stepMonth(1)"
         >›</button>
-
-        <div class="finance-quick-scopes" role="group" aria-label="快捷时间范围">
-          <button type="button" class="finance-scope-btn" :class="{ active: isCurrentMonth }" @click="selectCurrentMonth">本月</button>
-          <button type="button" class="finance-scope-btn" :class="{ active: isCurrentYearOnly }" @click="selectCurrentYear">今年</button>
-          <button type="button" class="finance-scope-btn" :class="{ active: isAllTime }" @click="selectAllTime">全部</button>
-        </div>
+        <button v-if="!isCurrentMonth" type="button" class="finance-period__now" @click="selectCurrentMonth">回到本月</button>
       </div>
-
-      <div class="finance-control-right">
-        <el-input
-          v-if="tab === 'ledger'"
-          v-model="keywordInput"
-          clearable
-          placeholder="搜索备注或商户…"
-          aria-label="搜索备注或商户"
-          class="finance-search-input"
-          @clear="search"
-          @keyup.enter="search"
-        />
-        <el-button :aria-expanded="advancedOpen" @click="advancedOpen = !advancedOpen">
-          {{ advancedOpen ? '收起筛选' : '筛选' }}
-          <span v-if="activeFilters.length" class="finance-filter-dot">{{ activeFilters.length }}</span>
+      <div class="finance-period__actions">
+        <el-button text :aria-expanded="filterOpen" @click="filterOpen = true">
+          筛选<span v-if="activeFilterCount" class="finance-filter-count">{{ activeFilterCount }}</span>
         </el-button>
       </div>
-    </div>
 
-    <!-- 折叠高级筛选 -->
-    <div v-if="!isIndependentTab && ledgers.length && advancedOpen" class="finance-filters finance-advanced">
-      <el-select v-model="ledgerID" aria-label="来源账本" placeholder="账本">
-        <el-option v-for="l in ledgers" :key="l.id" :label="l.name" :value="l.id" />
-      </el-select>
-      <el-select v-model="year" clearable placeholder="全部年份" aria-label="统计年份">
-        <el-option v-for="y in yearOptions" :key="y" :label="y + ' 年'" :value="y" />
-      </el-select>
-      <el-select v-model="month" clearable :disabled="!year" :placeholder="year ? '全年' : '先选年份'" aria-label="统计月份">
-        <el-option v-for="m in 12" :key="m" :label="m + ' 月'" :value="String(m).padStart(2, '0')" />
-      </el-select>
-      <el-select v-model="currency" placeholder="币种" aria-label="统计币种">
-        <el-option v-for="c in summary?.currencies ?? []" :key="c" :value="c" :label="c" />
-      </el-select>
-      <el-date-picker
-        v-model="dateRange"
-        type="daterange"
-        value-format="YYYY-MM-DD"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        aria-label="自定义时间范围"
-      />
-      <template v-if="tab === 'ledger'">
-        <el-select v-model="filters.kind" clearable placeholder="全部类型" aria-label="收支类型">
-          <el-option label="支出" value="expense" />
-          <el-option label="收入" value="income" />
-          <el-option label="转账" value="transfer" />
-        </el-select>
-        <el-select v-model="filters.category" clearable filterable placeholder="全部一级分类" aria-label="一级分类">
-          <el-option v-for="c in summary?.all_categories ?? []" :key="c" :label="c || '未分类'" :value="c || noCategory" />
-        </el-select>
-        <el-input
-          v-model="subcategoryInput"
-          clearable
-          placeholder="二级分类"
-          aria-label="二级分类"
-          @input="queueSubcategory"
-          @clear="submitSubcategory"
-          @keyup.enter="submitSubcategory"
-          @blur="submitSubcategory"
-        />
-        <el-select v-model="filters.tag" clearable filterable placeholder="全部标签" aria-label="标签">
-          <el-option v-for="t in summary?.all_tags ?? []" :key="t" :label="'#' + t" :value="t" />
-        </el-select>
-        <el-checkbox v-model="emptySubcategory">仅无二级分类</el-checkbox>
-      </template>
-    </div>
+      <div v-if="pickerOpen" class="finance-months" role="dialog" aria-label="选择期间">
+        <div class="finance-months__head">
+          <button type="button" class="finance-period__step" aria-label="上一年" @click="pickYear(-1)">‹</button>
+          <strong>{{ pickerYear }} 年</strong>
+          <button type="button" class="finance-period__step" aria-label="下一年" @click="pickYear(1)">›</button>
+        </div>
+        <div class="finance-months__grid">
+          <button
+            v-for="m in 12"
+            :key="m"
+            type="button"
+            class="finance-months__cell"
+            :aria-current="isPickedMonth(m)"
+            @click="pickMonth(m)"
+          >{{ m }} 月</button>
+        </div>
+        <div class="finance-months__foot">
+          <button type="button" class="finance-months__link" @click="pickYearOnly">{{ pickerYear }} 全年</button>
+          <button type="button" class="finance-months__link" @click="pickAllTime">全部时间</button>
+        </div>
+      </div>
+    </section>
 
-    <!-- 已激活筛选状态条 -->
-    <p v-if="!isIndependentTab && ledgers.length && (activeFilters.length || dateRange?.length)" class="finance-filter-status finance-query-status">
-      <span>{{ selectedLedger }} · {{ currency || 'CNY' }}</span>
-      <span v-if="dateRange?.length === 2" class="finance-filter-chip">{{ dateRange[0] }} 至 {{ dateRange[1] }}</span>
-      <span v-for="label in activeFilters" :key="label" class="finance-filter-chip">{{ label }}</span>
-      <el-button text @click="clearDetailFilters">清除筛选</el-button>
+    <!-- 已激活筛选：只留一行摘要，不画药丸 -->
+    <p v-if="!isIndependentTab && ledgers.length && activeFilterCount" class="finance-filter-status finance-query-status">
+      <span>已筛 {{ activeFilterCount }} 项</span>
+      <span v-if="dateRange?.length === 2">{{ dateRange[0] }} 至 {{ dateRange[1] }}</span>
+      <span v-for="label in activeFilters" :key="label">{{ label }}</span>
+      <el-button text @click="clearDetailFilters">清除</el-button>
     </p>
 
     <!-- 主内容区 -->
@@ -165,36 +116,76 @@
 
       <!-- 视图 1：本月账单（默认首屏） -->
       <template v-else-if="tab === 'ledger' && !error">
-        <!-- 焦点收支纸面 -->
-        <div v-if="summary" class="finance-totals">
-          <button
-            type="button"
-            class="finance-total-cell"
-            :class="{ 'is-active': filters.kind === 'expense' }"
-            @click="toggleKindFilter('expense')"
-          >
-            <span class="finance-total-label">支出 · {{ summary.currency }}</span>
-            <strong class="finance-total-value">{{ financeMoney(summary.expense_minor) }}</strong>
-          </button>
-          <button
-            type="button"
-            class="finance-total-cell"
-            :class="{ 'is-active': filters.kind === 'income' }"
-            @click="toggleKindFilter('income')"
-          >
-            <span class="finance-total-label">收入 · {{ summary.currency }}</span>
-            <strong class="finance-total-value is-income">{{ financeMoney(summary.income_minor) }}</strong>
-          </button>
-          <button
-            type="button"
-            class="finance-total-cell"
-            :class="{ 'is-active': !filters.kind }"
-            @click="toggleKindFilter('')"
-          >
-            <span class="finance-total-label">结余 · {{ pageData?.total ?? summary.count }} 笔</span>
-            <strong class="finance-total-value">{{ financeMoney(summary.difference_minor) }}</strong>
-          </button>
-        </div>
+        <!-- 主数字：整页唯一的大字号；三个数字仍可点，语义与原来一致（支出 / 收入 / 全部） -->
+        <section v-if="summary" class="finance-hero">
+          <div class="finance-hero__main">
+            <p class="finance-hero__label">
+              {{ selectedLedger }} · {{ periodLabel }} 支出<template v-if="summary.currency"> · {{ summary.currency }}</template>
+            </p>
+            <button
+              type="button"
+              class="finance-hero__value"
+              :class="{ 'is-active': filters.kind === 'expense' }"
+              @click="toggleKindFilter('expense')"
+            >
+              <span class="finance-hero__currency">¥</span><span
+                v-for="(ch, i) in heroDigits"
+                :key="heroKey + '-' + i"
+                class="finance-hero__digit"
+                :style="{ animationDelay: i * 16 + 'ms' }"
+              >{{ ch }}</span>
+            </button>
+            <div v-if="heroSlices.length" class="finance-hero__bar" aria-hidden="true">
+              <i v-for="s in heroSlices" :key="s.key" :class="`seg-${s.index}`" :style="{ width: s.width }" />
+            </div>
+            <ul v-if="heroSlices.length" class="finance-hero__legend">
+              <li v-for="s in heroSlices" :key="s.key">
+                <button
+                  v-if="s.category !== undefined"
+                  type="button"
+                  class="finance-hero__legend-item"
+                  @click="drillFromHero(s.category)"
+                >
+                  <i class="dot" :class="`seg-${s.index}`" />{{ s.name }} <b>{{ s.share }}</b>
+                </button>
+                <span v-else class="finance-hero__legend-item is-static">
+                  <i class="dot" :class="`seg-${s.index}`" />{{ s.name }} <b>{{ s.share }}</b>
+                </span>
+              </li>
+            </ul>
+          </div>
+          <dl class="finance-hero__side">
+            <div>
+              <dt>收入</dt>
+              <dd>
+                <button
+                  type="button"
+                  class="finance-hero__stat is-income"
+                  :class="{ 'is-active': filters.kind === 'income' }"
+                  @click="toggleKindFilter('income')"
+                >+{{ financeMoney(summary.income_minor) }}</button>
+              </dd>
+            </div>
+            <div>
+              <dt>结余</dt>
+              <dd>
+                <button
+                  type="button"
+                  class="finance-hero__stat"
+                  @click="toggleKindFilter('')"
+                >{{ financeMoney(summary.difference_minor) }}</button>
+              </dd>
+            </div>
+            <div>
+              <dt>笔数</dt>
+              <dd>{{ pageData?.total ?? summary.count }} 笔</dd>
+            </div>
+            <div v-if="dailyExpense">
+              <dt>日均支出</dt>
+              <dd>{{ dailyExpense }}</dd>
+            </div>
+          </dl>
+        </section>
 
         <el-button v-if="drillReturn" text class="finance-drill-back" @click="returnToAnalysis">← 返回收支分析</el-button>
 
@@ -223,22 +214,20 @@
             <ul class="journal-list">
               <li v-for="row in group.items" :key="row.id">
                 <button type="button" class="journal-row" @click="openEditDrawer(row)">
-                  <div class="journal-row-main">
-                    <div class="journal-row-title">
-                      <span class="journal-cat">{{ row.category || (row.kind === 'transfer' ? '转账' : '未分类') }}</span>
-                      <span v-if="row.subcategory" class="journal-subcat">/ {{ row.subcategory }}</span>
-                      <span v-if="row.note" class="journal-note">{{ row.note }}</span>
-                    </div>
-                    <div class="journal-row-meta">
-                      <span class="journal-time">{{ row.occurred_at.slice(11, 16) }}</span>
-                      <span v-if="row.source" class="journal-source">{{ row.source }}</span>
-                      <span v-for="tag in row.tags" :key="tag" class="journal-tag">#{{ tag }}</span>
-                    </div>
-                  </div>
-                  <div class="journal-row-amount" :class="`is-${row.kind}`">
+                  <span class="journal-row-title">
+                    <span class="journal-cat">{{ row.category || (row.kind === 'transfer' ? '转账' : '未分类') }}</span>
+                    <span v-if="row.subcategory" class="journal-subcat">{{ row.subcategory }}</span>
+                  </span>
+                  <span class="journal-note">{{ row.note }}</span>
+                  <span class="journal-row-meta">
+                    <span class="journal-time">{{ row.occurred_at.slice(11, 16) }}</span>
+                    <span v-if="row.source" class="journal-source">{{ row.source }}</span>
+                    <span v-for="tag in row.tags" :key="tag" class="journal-tag">#{{ tag }}</span>
+                  </span>
+                  <span class="journal-row-amount" :class="`is-${row.kind}`">
                     <span>{{ amountPrefix(row.kind) }}{{ financeMoney(row.amount_minor) }}</span>
                     <small v-if="row.currency && row.currency !== 'CNY'">{{ row.currency }}</small>
-                  </div>
+                  </span>
                 </button>
               </li>
             </ul>
@@ -394,6 +383,72 @@
       @imported="onImported"
       @undone="onUndone"
     />
+
+    <!-- 筛选：侧边纸面，替代常驻的 9 个控件；期间由月历负责，这里只放账本 / 币种 / 范围 / 明细条件 -->
+    <el-drawer
+      v-model="filterOpen"
+      append-to-body
+      size="380px"
+      title="筛选"
+      class="finance-filter-drawer"
+    >
+      <div class="finance-filters finance-advanced">
+        <el-input
+          v-if="tab === 'ledger'"
+          v-model="keywordInput"
+          clearable
+          placeholder="搜索备注或商户…"
+          aria-label="搜索备注或商户"
+          @clear="search"
+          @keyup.enter="search"
+        />
+        <el-select v-model="ledgerID" aria-label="来源账本" placeholder="账本">
+          <el-option v-for="l in ledgers" :key="l.id" :label="l.name" :value="l.id" />
+        </el-select>
+        <el-select v-model="currency" placeholder="币种" aria-label="统计币种">
+          <el-option v-for="c in summary?.currencies ?? []" :key="c" :value="c" :label="c" />
+        </el-select>
+        <el-date-picker
+          v-model="dateRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          aria-label="自定义时间范围"
+        />
+        <template v-if="tab === 'ledger'">
+          <el-select v-model="filters.kind" clearable placeholder="全部类型" aria-label="收支类型">
+            <el-option label="支出" value="expense" />
+            <el-option label="收入" value="income" />
+            <el-option label="转账" value="transfer" />
+          </el-select>
+          <el-select v-model="filters.category" clearable filterable placeholder="全部一级分类" aria-label="一级分类">
+            <el-option v-for="c in summary?.all_categories ?? []" :key="c" :label="c || '未分类'" :value="c || noCategory" />
+          </el-select>
+          <el-input
+            v-model="subcategoryInput"
+            clearable
+            placeholder="二级分类"
+            aria-label="二级分类"
+            @input="queueSubcategory"
+            @clear="submitSubcategory"
+            @keyup.enter="submitSubcategory"
+            @blur="submitSubcategory"
+          />
+          <el-select v-model="filters.tag" clearable filterable placeholder="全部标签" aria-label="标签">
+            <el-option v-for="t in summary?.all_tags ?? []" :key="t" :label="'#' + t" :value="t" />
+          </el-select>
+          <el-checkbox v-model="emptySubcategory">仅无二级分类</el-checkbox>
+        </template>
+      </div>
+      <template #footer>
+        <div class="finance-filter-drawer__footer">
+          <el-button text @click="clearDetailFilters">清除筛选</el-button>
+          <span class="finance-filter-drawer__spacer" />
+          <el-button type="primary" @click="filterOpen = false">完成</el-button>
+        </div>
+      </template>
+    </el-drawer>
   </PageShell>
 </template>
 
@@ -489,7 +544,10 @@ const filters = reactive({
   subcategory_empty: '',
 })
 
-const advancedOpen = ref(false)
+const filterOpen = ref(false)
+const pickerOpen = ref(false)
+const pickerYear = ref(nowYM.year)
+const periodRef = ref<HTMLElement>()
 const expanded = ref<string[]>([])
 const drillReturn = ref<{ tab: TabKey; query: LocationQueryRaw; scroll: number }>()
 
@@ -512,14 +570,34 @@ const dayGroups = computed(() => groupTransactionsByDay(pageData.value?.items ??
 
 const isMonthMode = computed(() => Boolean(year.value && month.value && !dateRange.value?.length))
 const isCurrentMonth = computed(() => isMonthMode.value && year.value === nowYM.year && month.value === nowYM.month)
-const isCurrentYearOnly = computed(() => !dateRange.value?.length && year.value === nowYM.year && !month.value)
-const isAllTime = computed(() => !dateRange.value?.length && !year.value && !month.value)
+/* 期间天数：月 / 年 / 自定义范围 / 全部时间（按数据覆盖范围）。当月按已过天数算，日均才不会被未发生的日期稀释。 */
+const periodDays = computed(() => {
+  if (dateRange.value?.length === 2) {
+    const from = new Date(dateRange.value[0] + 'T00:00:00').getTime()
+    const to = new Date(dateRange.value[1] + 'T00:00:00').getTime()
+    return Math.max(0, Math.round((to - from) / 86400000) + 1)
+  }
+  if (year.value && month.value) {
+    if (year.value === nowYM.year && month.value === nowYM.month) return Math.max(1, new Date().getDate())
+    return new Date(Number(year.value), Number(month.value), 0).getDate()
+  }
+  if (year.value) {
+    const y = Number(year.value)
+    return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 366 : 365
+  }
+  const from = summary.value?.coverage_from
+  const to = summary.value?.coverage_to
+  if (from && to) {
+    const a = new Date(from + 'T00:00:00').getTime()
+    const b = new Date(to + 'T00:00:00').getTime()
+    return Math.max(0, Math.round((b - a) / 86400000) + 1)
+  }
+  return 0
+})
 
-const yearOptions = computed(() => {
-  const set = new Set<string>(summary.value?.years ?? [])
-  set.add(nowYM.year)
-  if (year.value) set.add(year.value)
-  return Array.from(set).sort((a, b) => b.localeCompare(a))
+const dailyExpense = computed(() => {
+  if (!summary.value || !periodDays.value) return ''
+  return financeMoney((BigInt(summary.value.expense_minor) / BigInt(periodDays.value)).toString())
 })
 
 const periodLabel = computed(() => {
@@ -538,6 +616,32 @@ const activeFilters = computed(() => [
   filters.tag && `#${filters.tag}`,
   filters.keyword && `搜索：${filters.keyword}`,
 ].filter(Boolean) as string[])
+
+const activeFilterCount = computed(() => activeFilters.value.length + (dateRange.value?.length === 2 ? 1 : 0))
+
+/* 主数字按位拆开，切换期间时逐位滚动；key 随数值变化，动画才会重放。 */
+const heroDigits = computed(() => financeMoney(summary.value?.expense_minor ?? '0').split(''))
+const heroKey = computed(() => `${periodLabel.value}-${summary.value?.expense_minor ?? '0'}`)
+
+type HeroSlice = { key: string; name: string; category: string | undefined; index: number; width: string; share: string }
+const heroSlices = computed<HeroSlice[]>(() => {
+  const cats = summary.value?.categories ?? []
+  const total = BigInt(summary.value?.expense_minor ?? '0')
+  if (!cats.length || total <= 0n) return []
+  const top = cats.slice(0, 6)
+  const rest = cats.slice(6).reduce((sum, a) => sum + BigInt(a.amount_minor), 0n)
+  const rows: { key: string; name: string; category: string | undefined; index: number; amount: bigint }[] =
+    top.map((a, i) => ({ key: a.name || '未分类', name: a.name || '未分类', category: a.name, index: i + 1, amount: BigInt(a.amount_minor) }))
+  if (rest > 0n) rows.push({ key: '__rest', name: '其他', category: undefined, index: top.length + 1, amount: rest })
+  return rows.map(r => ({
+    key: r.key,
+    name: r.name,
+    category: r.category,
+    index: r.index,
+    width: `${Number((r.amount > total ? total : r.amount) * 10000n / total) / 100}%`,
+    share: financeShare(r.amount.toString(), total.toString()),
+  }))
+})
 
 const emptySubcategory = computed({
   get: () => filters.subcategory_empty === 'true',
@@ -587,11 +691,48 @@ function selectCurrentMonth() {
   page.value = 1
 }
 
-function selectCurrentYear() {
+function pickYear(delta: number) {
+  pickerYear.value = String(Number(pickerYear.value) + delta)
+}
+
+function isPickedMonth(m: number) {
+  return year.value === pickerYear.value && month.value === String(m).padStart(2, '0')
+}
+
+function pickMonth(m: number) {
   dateRange.value = null
-  year.value = nowYM.year
+  year.value = pickerYear.value
+  month.value = String(m).padStart(2, '0')
+  page.value = 1
+  pickerOpen.value = false
+}
+
+function pickYearOnly() {
+  dateRange.value = null
+  year.value = pickerYear.value
   month.value = ''
   page.value = 1
+  pickerOpen.value = false
+}
+
+function pickAllTime() {
+  selectAllTime()
+  pickerOpen.value = false
+}
+
+function togglePicker() {
+  pickerOpen.value = !pickerOpen.value
+  if (pickerOpen.value) pickerYear.value = year.value || nowYM.year
+}
+
+function onDocumentPointer(event: MouseEvent) {
+  if (!pickerOpen.value) return
+  const el = periodRef.value
+  if (el && !el.contains(event.target as Node)) pickerOpen.value = false
+}
+
+function onDocumentKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') pickerOpen.value = false
 }
 
 function selectAllTime() {
@@ -768,6 +909,10 @@ function drill(f: Partial<typeof filters>) {
   void navigate(currentQuery())
 }
 
+function drillFromHero(category: string | undefined) {
+  drill({ category: category || noCategory, category_empty: category ? '' : 'true', kind: 'expense' })
+}
+
 function openMonth(m: string) {
   restoring = true
   drillReturn.value = { tab: tab.value, query: currentQuery(), scroll: window.scrollY }
@@ -938,6 +1083,8 @@ watch(page, () => { if (restoring || !ready) return; void syncRoute() }, { flush
 watch(() => route.fullPath, () => { if (routeWriting) return; readQuery(); if (ready) void refresh() })
 
 onMounted(async () => {
+  document.addEventListener('click', onDocumentPointer)
+  document.addEventListener('keydown', onDocumentKey)
   void loadSyncMeta()
   try {
     await loadLedgers()
@@ -966,6 +1113,8 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentPointer)
+  document.removeEventListener('keydown', onDocumentKey)
   ++sequence
   ++detailSequence
   if (subcategoryTimer) clearTimeout(subcategoryTimer)
@@ -982,55 +1131,103 @@ onBeforeUnmount(() => {
 }
 .finance-error-alert { margin-bottom: var(--space-3); }
 
-/* 待核对提醒横条 */
-.finance-review-banner {
-  width: 100%; margin: var(--space-3) 0 0; padding: 10px var(--space-4);
-  border: 0; border-radius: var(--radius-field);
-  background: color-mix(in srgb, var(--el-color-warning) 12%, var(--color-surface));
-  color: var(--color-text-primary); font-size: var(--font-meta);
-  display: flex; align-items: center; gap: var(--space-2); text-align: left; cursor: pointer;
-  transition: transform var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base);
+/* ---------- 期间：标题即入口，月历弹簧展开 ---------- */
+.finance-period {
+  position: relative; display: flex; justify-content: space-between; align-items: flex-end;
+  gap: var(--space-6); padding-top: var(--space-4);
 }
-.finance-review-banner:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--el-color-warning) 18%, var(--color-surface)); }
-.finance-review-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--el-color-warning); flex-shrink: 0; }
-.finance-review-arrow { margin-left: auto; color: var(--color-primary); font-weight: 600; white-space: nowrap; }
-
-/* 顶部快捷期间与搜索控制条 */
-.finance-control-bar {
-  display: flex; justify-content: space-between; align-items: center; gap: var(--space-3);
-  flex-wrap: wrap; padding: var(--space-4) 0 var(--space-2);
+.finance-period__title { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+.finance-period__label {
+  border: 0; background: transparent; padding: 0; cursor: pointer; white-space: nowrap;
+  font-family: var(--font-display); font-size: var(--font-section-title); font-weight: 600;
+  letter-spacing: -.02em; color: var(--color-text-primary);
 }
-.finance-period-nav { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.finance-step-btn {
-  width: 30px; height: 30px; border: 0; border-radius: var(--radius-field);
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
-  color: var(--color-text-primary); font-size: 16px; line-height: 1; cursor: pointer;
+.finance-period__label:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.finance-period__step {
+  width: 28px; height: 28px; border: 0; border-radius: var(--radius-pill); background: transparent;
+  color: var(--color-text-secondary); font-size: 18px; line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
-  transition: background-color var(--motion-base);
+  transition: background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard);
 }
-.finance-step-btn:hover { background: color-mix(in srgb, var(--color-text) 12%, transparent); }
-.finance-period-title {
-  font-size: 18px; font-weight: 600; color: var(--color-text-primary);
-  font-variant-numeric: tabular-nums; min-width: 112px; text-align: center;
+.finance-period__step:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
+.finance-period__now {
+  border: 0; background: transparent; padding: 0 var(--space-2); cursor: pointer; white-space: nowrap;
+  color: var(--color-link); font-size: var(--font-meta);
 }
-.finance-quick-scopes {
-  display: inline-flex; gap: 2px; padding: 3px; margin-left: var(--space-2);
-  border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-text) 5%, transparent);
-}
-.finance-scope-btn {
-  padding: 4px 10px; border: 0; border-radius: var(--radius-pill);
-  background: transparent; color: var(--color-text-secondary); font-size: var(--font-caption);
-  cursor: pointer; transition: background-color var(--motion-base), color var(--motion-base);
-}
-.finance-scope-btn.active { background: var(--color-surface); color: var(--color-text-primary); font-weight: 600; }
+.finance-period__actions { display: flex; align-items: center; gap: var(--space-1); }
+.finance-filter-count { margin-left: 4px; font-family: var(--font-numeric); color: var(--color-link); }
 
-.finance-control-right { display: flex; align-items: center; gap: var(--space-2); }
-.finance-search-input { width: 200px; }
-.finance-filter-dot {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px;
-  margin-left: 4px; padding: 0 4px; border-radius: var(--radius-pill);
-  background: var(--color-primary); color: #fff; font-size: 11px;
+.finance-months {
+  position: absolute; top: 100%; left: 0; z-index: 20; margin-top: var(--space-2); padding: var(--space-3);
+  display: grid; gap: var(--space-3); background: var(--color-surface-elevated);
+  border-radius: var(--radius-surface); box-shadow: var(--shadow-popover);
+  transform-origin: top left; animation: finance-months-in var(--motion-spring) var(--ease-spring);
 }
+@keyframes finance-months-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+.finance-months__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--font-meta); }
+.finance-months__grid { display: grid; grid-template-columns: repeat(4, 64px); gap: var(--space-1); }
+.finance-months__cell {
+  height: 36px; border: 0; border-radius: var(--radius-field); background: transparent;
+  font-size: var(--font-meta); color: var(--color-text-primary); cursor: pointer;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard);
+}
+.finance-months__cell:hover { background: var(--color-surface-hover); }
+.finance-months__cell[aria-current='true'] { background: var(--color-accent); color: var(--button-primary-text); font-weight: 600; }
+.finance-months__foot { display: flex; gap: var(--space-4); }
+.finance-months__link { border: 0; background: transparent; padding: 0; color: var(--color-link); font-size: var(--font-meta); cursor: pointer; }
+
+/* ---------- 主数字：整页唯一的大字号 ----------
+   字号走页面作用域变量，不动根级 5 档字号；三个数字仍可点，语义与旧三栏一致。 */
+.finance-hero {
+  --finance-hero-size: 64px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: var(--space-12);
+  align-items: end; margin: var(--space-8) 0 var(--space-10);
+}
+.finance-hero__label { margin: 0 0 var(--space-3); font-size: var(--font-meta); color: var(--color-text-secondary); }
+.finance-hero__value {
+  display: block; border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer;
+  font-family: var(--font-numeric); font-variant-numeric: tabular-nums;
+  font-size: var(--finance-hero-size); font-weight: 500; line-height: 1; letter-spacing: -.04em;
+  color: var(--color-text-primary);
+}
+.finance-hero__value.is-active { color: var(--color-accent); }
+.finance-hero__currency { font-size: var(--font-section-title); letter-spacing: 0; color: var(--color-text-secondary); margin-right: var(--space-2); }
+.finance-hero__digit { display: inline-block; animation: finance-digit-roll var(--motion-spring) var(--ease-spring) both; }
+@keyframes finance-digit-roll { from { opacity: 0; transform: translateY(38%); } to { opacity: 1; transform: none; } }
+.finance-hero__bar {
+  display: flex; height: 8px; margin: var(--space-6) 0 var(--space-3);
+  border-radius: var(--radius-pill); overflow: hidden; background: var(--color-surface-subtle);
+}
+.finance-hero__bar i { display: block; height: 100%; transition: width var(--motion-spring) var(--ease-spring); }
+.finance-hero__legend {
+  display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; padding: 0;
+  list-style: none; font-size: var(--font-caption); color: var(--color-text-secondary);
+}
+.finance-hero__legend-item {
+  display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent;
+  padding: 0; font: inherit; color: inherit; cursor: pointer;
+}
+.finance-hero__legend-item.is-static { cursor: default; }
+.finance-hero__legend-item:not(.is-static):hover b { text-decoration: underline; text-underline-offset: 3px; }
+.finance-hero__legend .dot { width: 6px; height: 6px; border-radius: 50%; }
+.finance-hero__legend b { font-family: var(--font-numeric); font-weight: 500; color: var(--color-text-primary); }
+.seg-1 { background: var(--color-accent); }
+.seg-2 { background: color-mix(in srgb, var(--color-accent) 72%, var(--color-surface)); }
+.seg-3 { background: color-mix(in srgb, var(--color-accent) 54%, var(--color-surface)); }
+.seg-4 { background: color-mix(in srgb, var(--color-accent) 38%, var(--color-surface)); }
+.seg-5 { background: color-mix(in srgb, var(--color-accent) 26%, var(--color-surface)); }
+.seg-6 { background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface)); }
+.finance-hero__side { margin: 0; display: grid; gap: var(--space-3); }
+.finance-hero__side div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); }
+.finance-hero__side dt { font-size: var(--font-caption); color: var(--color-text-secondary); }
+.finance-hero__side dd {
+  margin: 0; font-family: var(--font-numeric); font-variant-numeric: tabular-nums;
+  font-size: var(--font-body); font-weight: 500; color: var(--color-text-primary);
+}
+.finance-hero__stat { border: 0; background: transparent; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.finance-hero__stat.is-income { color: var(--color-success); }
+/* 只有显式选中才强调；默认（未筛选）态不画线，避免侧栏数字像链接一样抢主数字。 */
+.finance-hero__stat.is-income.is-active { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
 /* 焦点收支纸面三列 */
 .finance-total-cell {
@@ -1046,71 +1243,82 @@ onBeforeUnmount(() => {
 .finance-total-value.is-income { color: var(--el-color-success); }
 .finance-drill-back { margin-bottom: var(--space-2); }
 
-/* 按天分组的手账流水 */
-.finance-journal { display: flex; flex-direction: column; gap: var(--space-6); margin-top: var(--space-4); }
-.journal-day { display: flex; flex-direction: column; gap: var(--space-2); }
+/* ---------- 账目行：44px 单行基线；元信息静默，hover / focus 才揭示 ---------- */
+.finance-journal { display: flex; flex-direction: column; gap: var(--space-10); }
+.journal-day { display: flex; flex-direction: column; }
 .journal-day-head {
   display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3);
-  padding: 0 var(--space-3) var(--space-1);
+  padding: 0 var(--space-3) var(--space-3);
 }
 .journal-day-date { display: flex; align-items: baseline; gap: var(--space-2); }
-.journal-day-date strong { font-size: 15px; font-weight: 600; color: var(--color-text-primary); }
+.journal-day-date strong {
+  font-family: var(--font-display); font-size: var(--font-section-title); font-weight: 600;
+  color: var(--color-text-primary);
+}
 .journal-day-weekday { font-size: var(--font-caption); color: var(--color-text-secondary); }
 .journal-day-totals {
   display: flex; align-items: baseline; gap: var(--space-3);
   font-size: var(--font-caption); color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-numeric); font-variant-numeric: tabular-nums;
 }
-.journal-day-totals b { font-weight: 600; color: var(--color-text-primary); }
-.journal-day-totals .is-income b { color: var(--el-color-success); }
+.journal-day-totals b { font-weight: 500; color: var(--color-text-primary); }
+.journal-day-totals .is-income b { color: var(--color-success); }
 
-.journal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.journal-list { list-style: none; margin: 0; padding: 0; }
 .journal-row {
-  width: 100%; border: 0; border-radius: var(--radius-field);
-  padding: 12px var(--space-3); background: transparent; text-align: left; cursor: pointer;
-  display: flex; justify-content: space-between; align-items: center; gap: var(--space-4);
-  transition: background-color var(--motion-base) var(--motion-ease-standard), transform var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base);
+  width: 100%; height: 44px; display: grid;
+  grid-template-columns: 160px minmax(0, 1fr) 148px 104px;
+  align-items: center; gap: var(--space-4); padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-field); background: transparent; text-align: left; cursor: pointer;
+  /* 表单控件默认不继承字体（Chrome 给 Arial），这里显式继承页面无衬线栈。 */
+  font-family: inherit;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard);
 }
-.journal-row:hover {
-  background: var(--color-surface);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--color-text) 6%, transparent);
+.journal-row:hover { background: var(--color-surface-hover); }
+.journal-row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.journal-row-title { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; overflow: hidden; }
+.journal-cat { font-size: var(--font-body); font-weight: 600; color: var(--color-text-primary); white-space: nowrap; }
+.journal-subcat {
+  font-size: var(--font-meta); color: var(--color-text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.journal-row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.journal-row-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.journal-row-title { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.journal-cat { font-size: 15px; font-weight: 600; color: var(--color-text-primary); white-space: nowrap; }
-.journal-subcat { font-size: var(--font-meta); color: var(--color-text-secondary); white-space: nowrap; }
 .journal-note {
   font-size: var(--font-meta); color: var(--color-text-secondary);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.journal-row-meta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.journal-time {
-  font-size: var(--font-caption); color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+.journal-row-meta {
+  display: flex; justify-content: flex-end; align-items: baseline; gap: var(--space-2); min-width: 0;
+  font-size: var(--font-caption); color: var(--color-text-muted);
+  opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-standard);
 }
-.journal-source { font-size: var(--font-caption); color: var(--color-text-secondary); opacity: 0.85; }
-.journal-tag { font-size: var(--font-caption); color: var(--color-primary); opacity: 0.9; }
+.journal-row:hover .journal-row-meta, .journal-row:focus-visible .journal-row-meta { opacity: 1; }
+.journal-time { font-family: var(--font-numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.journal-source, .journal-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .journal-row-amount {
-  flex-shrink: 0; text-align: right; display: flex; align-items: baseline; gap: 4px;
-  font-size: 16px; font-weight: 600; color: var(--color-text-primary);
-  font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  display: flex; align-items: baseline; justify-content: flex-end; gap: 4px;
+  font-family: var(--font-numeric); font-variant-numeric: tabular-nums;
+  font-size: var(--font-body); font-weight: 500; color: var(--color-text-primary);
+  transition: transform var(--motion-fast) var(--motion-ease-standard);
 }
-.journal-row-amount.is-income { color: var(--el-color-success); }
+.journal-row:hover .journal-row-amount { transform: translateX(-4px); }
+.journal-row-amount.is-income { color: var(--color-success); }
 .journal-row-amount.is-transfer { color: var(--color-text-secondary); }
-.journal-row-amount small { font-size: 11px; font-weight: 500; color: var(--color-text-secondary); }
+.journal-row-amount small { font-size: var(--font-caption); font-weight: 500; color: var(--color-text-secondary); }
 
 .finance-pagination { margin-top: var(--space-5); justify-content: flex-end; }
 .finance-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
 
+@media (max-width: 860px) {
+  .finance-hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); --finance-hero-size: 44px; }
+}
 @media (max-width: 700px) {
-  .finance-control-bar { flex-direction: column; align-items: stretch; }
-  .finance-control-right { width: 100%; }
-  .finance-search-input { flex: 1; width: auto; }
+  .finance-period { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .journal-row { grid-template-columns: 128px minmax(0, 1fr) 96px; }
+  .journal-row-meta { display: none; }
   .finance-total-value { font-size: 22px; }
-  .journal-note { max-width: 220px; }
-  .journal-row { padding: 12px var(--space-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finance-hero__digit, .finance-months { animation: none; }
 }
 </style>

@@ -207,13 +207,18 @@ function dueLabel(value: string, status: TaskStatus) {
 .kanban-column__quick-add { display: grid; place-items: center; width: var(--space-7); height: var(--space-7); flex: none; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-tertiary); font-size: var(--font-card-title); line-height: 1; cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard), color var(--motion-fast) var(--motion-ease-standard); }
 .kanban-column__quick-add:hover { background: var(--color-surface-subtle); color: var(--text-primary); }
 .kanban-column__quick-add:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.kanban-column__cards { display: flex; flex-direction: column; flex: 1 1 auto; gap: var(--space-2); padding: 0 0 var(--space-12); min-height: 220px; }
+.kanban-column__cards { display: flex; flex-direction: column; flex: 1 1 auto; gap: var(--space-3); padding: 0 0 var(--space-12); min-height: 220px; }
 .kanban-column.is-dragging .kanban-column__add,
 .kanban-column.is-dragging .kanban-column__more { pointer-events: none; opacity: .35; }
-/* 任务卡 = 纸面：静态无描边、无阴影，hover 才抬升（底色 + 位移 + 阴影由共享层 recipe 提供）。
+/* 任务卡 = 纸面上的一块淡色：静态半透（50% 纸面叠在画布上，底纹能透出来）、无描边无阴影，
+   圆角用行级档 --radius-field，避免在画布上切出一排白色大圆角块。
+   hover 才浮成实心纸面并抬升（位移 + 阴影由共享层 recipe 提供）。
    选择器多带一层，是为了压过共享层的 .app-shell .page-shell .task-card 配方。 */
-.kanban-scroll .kanban-column__cards .task-card { position: relative; display: grid; min-width: 0; gap: var(--space-2); padding: var(--space-4); border: 0; border-radius: var(--radius-surface); cursor: grab; transition: transform var(--motion-spring) var(--ease-spring), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), opacity var(--motion-fast) var(--motion-ease-standard); }
+.kanban-scroll .kanban-column__cards .task-card { position: relative; display: grid; min-width: 0; gap: var(--space-2); padding: var(--space-4); border: 0; border-radius: var(--radius-field); background: color-mix(in srgb, var(--color-surface) 25%, transparent); cursor: grab; transition: transform var(--motion-spring) var(--ease-spring), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base) var(--motion-ease-standard), opacity var(--motion-fast) var(--motion-ease-standard); }
 .kanban-scroll .kanban-column__cards .task-card:active { cursor: grabbing; }
+@media (hover: hover) {
+  .kanban-scroll .kanban-column__cards .task-card:hover { background-color: var(--color-surface); }
+}
 .kanban-scroll .kanban-column__cards .task-card:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .kanban-scroll .kanban-column__cards .task-card--selected { outline: 1px solid var(--color-accent); outline-offset: -1px; }
 /* 位移只有一条规则：hover 抬升来自共享层，拖拽态整体覆盖，不再叠加多重 transform。 */

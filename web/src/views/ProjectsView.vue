@@ -45,7 +45,7 @@
           </div>
         </div>
         <KanbanBoard :tasks="tasks" :projects="projectMap" :selected-project-id="selectedProjectID" :active-task-id="taskDrawerOpen ? editingTask?.id ?? null : null" :done-count="doneCount" :busy="busy || loading" :today="today" :selecting="archiveSelecting" :selected-ids="archiveSelectedIDs" @open="openTask" @add="openNewTask" @move="handleMove" @more-done="loadMoreDone" @toggle-select="toggleArchiveSelect" @quick-archive="quickArchiveTask" />
-        <details v-if="selectedProjectID" class="project-records" @toggle="recordsExpanded = ($event.target as HTMLDetailsElement).open"><summary>项目记录</summary><RecordsPanel v-if="recordsExpanded" :key="selectedProjectID" :project-id="selectedProjectID" /></details>
+        <details v-if="selectedProjectID" class="project-records" @toggle="recordsExpanded = ($event.target as HTMLDetailsElement).open"><summary>项目笔记</summary><RecordsPanel v-if="recordsExpanded" :key="selectedProjectID" :project-id="selectedProjectID" /></details>
       </template>
 
       <div v-else-if="view === 'today'" class="today-view">
@@ -535,7 +535,7 @@ watch(() => route.query.task, async value => {
 .projects-toolbar__action--primary:hover:not(:disabled) { border-color: transparent; background: var(--color-accent-soft); color: var(--color-accent); filter: brightness(0.97); }
 .projects-content { min-height: 360px; }
 /* 项目上下文条：全页唯一的焦点块。 */
-.projects-context { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--studio-card-shadow); }
+.projects-context { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-surface); background: color-mix(in srgb, var(--color-surface) 50%, transparent); box-shadow: var(--studio-card-shadow); }
 /* 图标底块统一为 28px 圆点。 */
 .projects-context__badge { display: grid; place-items: center; width: var(--space-7); height: var(--space-7); flex: none; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--font-meta); font-weight: 600; }
 .projects-context__body { min-width: 0; flex: 1; }

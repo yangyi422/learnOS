@@ -212,9 +212,9 @@ func (s *ExportService) Markdown(ctx context.Context) ([]byte, error) {
 		}
 		out.WriteString("\n")
 	}
-	out.WriteString("## 轻量记录\n\n")
+	out.WriteString("## 笔记\n\n")
 	for _, record := range snapshot.Records {
-		fmt.Fprintf(&out, "### 记录 %d\n\n%s\n\n- 创建：%s\n- 修改：%s\n", record.ID, record.Content, record.CreatedAt.Format(time.RFC3339), record.UpdatedAt.Format(time.RFC3339))
+		fmt.Fprintf(&out, "### 笔记 %d\n\n%s\n\n- 创建：%s\n- 修改：%s\n", record.ID, record.Content, record.CreatedAt.Format(time.RFC3339), record.UpdatedAt.Format(time.RFC3339))
 		if record.ProjectID != nil {
 			fmt.Fprintf(&out, "- 项目 ID：%d\n", *record.ProjectID)
 		}

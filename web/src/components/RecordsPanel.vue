@@ -1,15 +1,15 @@
 <template>
-  <section class="records-panel" aria-label="轻量记录">
-    <header><div><h3 v-if="!projectId">轻量记录</h3><p>保留工作上下文，长篇笔记通过链接打开。</p></div><el-button @click="create">新增记录</el-button></header>
-    <nav aria-label="记录筛选"><button type="button" :class="{ active: !archived }" @click="archived = false">记录</button><button type="button" :class="{ active: archived }" @click="archived = true">已归档记录</button></nav>
+  <section class="records-panel" aria-label="笔记">
+    <header><div><h3 v-if="!projectId">笔记</h3><p>保留工作上下文，长篇内容通过链接打开。</p></div><el-button @click="create">新增{{ noun }}</el-button></header>
+    <nav :aria-label="noun + '筛选'"><button type="button" :class="{ active: !archived }" @click="archived = false">{{ noun }}</button><button type="button" :class="{ active: archived }" @click="archived = true">已归档{{ noun }}</button></nav>
     <el-alert v-if="error" :title="error" type="error" :closable="false" /><el-button v-if="error" text @click="load">重试</el-button>
     <div v-loading="loading">
       <article v-for="item in visibleRecords" :key="item.id" class="record-row">
         <button type="button" class="record-row__open" @click="openRecord(item)"><span>{{ item.content }}</span><time>{{ new Date(item.created_at).toLocaleString('zh-CN') }}</time></button>
         <ExternalLink v-if="item.external_url" :url="item.external_url" :name="item.link_name" />
       </article>
-      <p v-if="!loading && !records.length && !error" class="records-empty">{{ archived ? '暂无归档记录。' : '暂无记录，可以保存一条想法或资料。' }}</p>
-      <el-button v-if="records.length > initialLimit" text @click="expanded = !expanded">{{ expanded ? '收起记录' : `查看全部记录（${records.length}）` }}</el-button>
+      <p v-if="!loading && !records.length && !error" class="records-empty">{{ archived ? `暂无归档${noun}。` : `暂无${noun}，可以保存一条想法或资料。` }}</p>
+      <el-button v-if="records.length > initialLimit" text @click="expanded = !expanded">{{ expanded ? `收起${noun}` : `查看全部${noun}（${records.length}）` }}</el-button>
     </div>
     <RecordDialog v-model="dialogOpen" :record="selected" :project-id="projectId" @saved="saved" @changed="load" />
   </section>
@@ -20,6 +20,8 @@ import { getRecord, listRecords, type LightweightRecord } from '@/api/records'
 import RecordDialog from '@/components/RecordDialog.vue'
 import ExternalLink from '@/components/ExternalLink.vue'
 const props = defineProps<{ projectId?: number | null }>()
+/* 轻量记录（lightweight_records）在界面统一叫「笔记」，收集箱与项目详情同一套称呼。 */
+const noun = computed(() => '笔记')
 const records = ref<LightweightRecord[]>([]); const archived = ref(false); const expanded = ref(false)
 const dialogOpen = ref(false); const selected = ref<LightweightRecord | null>(null)
 const loading = ref(false); const error = ref(''); const initialLimit = 8; let sequence = 0
@@ -27,13 +29,13 @@ const visibleRecords = computed(() => expanded.value ? records.value : records.v
 async function load() {
   const current = ++sequence; loading.value = true; error.value = ''
   try { const result = await listRecords(props.projectId || undefined, archived.value); if (sequence === current) records.value = result }
-  catch (reason) { if (sequence === current) error.value = reason instanceof Error ? reason.message : '记录读取失败，请重试。' }
+  catch (reason) { if (sequence === current) error.value = reason instanceof Error ? reason.message : `${noun.value}读取失败，请重试。` }
   finally { if (sequence === current) loading.value = false }
 }
 function create() { selected.value = null; dialogOpen.value = true }
 function openRecord(item: LightweightRecord) { selected.value = item; dialogOpen.value = true }
 async function openById(id: number) {
-  try { openRecord(await getRecord(id)) } catch (reason) { error.value = reason instanceof Error ? reason.message : '关联记录已删除或不可用。' }
+  try { openRecord(await getRecord(id)) } catch (reason) { error.value = reason instanceof Error ? reason.message : `关联${noun.value}已删除或不可用。` }
 }
 function saved(record: LightweightRecord) {
   selected.value = record

@@ -1,8 +1,9 @@
 /* 财务档案页样式。
-   两级表面：唯一的焦点纸面是「三个金额合成」的 .finance-totals；
-   筛选条、状态行与列表行直接落在画布上，靠留白分组而不是描边。
-   字号只用 5 档（34 / 20 / 16 / 13 / 12），间距只用 --space-*，圆角只用
-   容器 --radius-surface、控件 --radius-field、药丸 --radius-pill。 */
+   「本月账单」视图不再有焦点纸面：主数字、分类占比与账目行直接落在画布上，
+   层级靠字阶与留白；纸面只留给浮层（抽屉 / 弹窗）。
+   「收支分析」视图仍沿用 .finance-totals 三栏纸面。
+   字号只用 5 档（34 / 20 / 16 / 13 / 12）外加页面作用域的主数字 --finance-hero-size，
+   间距只用 --space-*，圆角只用容器 --radius-surface、控件 --radius-field、药丸 --radius-pill。 */
 
 /* ---------- 页头与视图切换 ---------- */
 .finance-back { color: var(--color-text-secondary); font-size: var(--font-meta); text-decoration: none; }
@@ -24,11 +25,9 @@
   display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;
   font-size: var(--font-meta); color: var(--color-text-secondary); margin: 0;
 }
-/* 药丸只表示状态：已生效的筛选条件。 */
-.finance-filter-chip {
-  padding: 1px var(--space-2); border: 0; border-radius: var(--radius-pill);
-  background: var(--color-accent-soft); color: var(--color-primary);
-  font-size: var(--font-caption); max-width: 100%; overflow-wrap: anywhere;
+/* 已生效的筛选条件：一行文字摘要，用间隔号分隔，不画药丸。 */
+.finance-filter-status > span + span::before {
+  content: '·'; margin-right: var(--space-2); color: var(--color-text-muted);
 }
 .finance-muted { color: var(--color-text-secondary); font-size: var(--font-meta); line-height: 1.7; margin: 0 0 var(--space-3); }
 .finance-content { min-height: 200px; }
@@ -136,6 +135,14 @@
 .finance-dialog .el-dialog__body { overflow-y: auto; min-height: 0; }
 .finance-dialog .el-dialog__footer, .finance-dialog .el-dialog__header { flex-shrink: 0; }
 .finance-page button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* ---------- 筛选抽屉：append-to-body，样式必须写在全局层 ---------- */
+.finance-filter-drawer .finance-filters { flex-direction: column; align-items: stretch; gap: var(--space-4); }
+.finance-filter-drawer .finance-filters .el-select,
+.finance-filter-drawer .finance-filters .el-input,
+.finance-filter-drawer .finance-filters .el-date-editor { width: 100%; max-width: none; }
+.finance-filter-drawer__footer { display: flex; align-items: center; gap: var(--space-2); }
+.finance-filter-drawer__spacer { flex: 1; }
 
 /* ---------- 窄屏 ---------- */
 @media (max-width: 860px) {

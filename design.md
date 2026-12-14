@@ -117,6 +117,8 @@ LifeOS / LearnOS 是每天使用的个人长期学习与生活管理工作台。
 | 轻量清单/流区（`.today-section`, `.projects-section`, `.recent-section`） | 透明无框直接落在画布上 |
 | 浮层（`.learning-composer`, `.el-dialog`, `.el-drawer`, `.el-popper`, `.el-message-box`） | 不透明 `--color-surface` + `--shadow-popover` / `--shadow-modal` |
 
+- **看板任务卡例外（2026-12-10）**：`KanbanBoard.vue` 的 `.kanban-scroll .kanban-column__cards .task-card` 静态用 `color-mix(in srgb, var(--color-surface) 25%, transparent)` + `--radius-field`，列内间距 `--space-3`；hover 才浮成实心 `--color-surface`（选中 / 拖拽仍用 `--color-accent-soft`）+ hover 阴影 + `-2px`。项目上下文条 `.projects-context` 同样用 25% 半透。原因：近白卡片压在画布上会在纸面上切出一排白色大圆角块（实测与画布亮度差 9–10），降到 25% 后静态色差约 0–2，底纹能连续穿过卡片。**未覆盖**：项目列表视图的 `.project-list-card` 仍是实心 `--color-surface`。
+
 > **约束**：`backdrop-filter` 会为 `position: fixed` 后代创建包含块。凡是可能包裹 `el-dialog` / `el-drawer` / `el-popper` 的容器都**不能**加滤镜，否则浮层会被关进容器而不是视口。本轮已全站移除滤镜，这条约束继续保留。
 
 ### 3.5 按钮、表单与外观定制
