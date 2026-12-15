@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 
 	"learnos/internal/ai"
 	"learnos/internal/service"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func (h *Handler) financeAdviceScope(c *gin.Context) (uint, uint, bool) {
@@ -68,12 +70,24 @@ func (h *Handler) SaveFinanceMonthlyBudget(c *gin.Context) {
 	financeData(c, view, err)
 }
 
+func logFinanceAdviceError(operation string, err error) {
+	if err == nil || errors.Is(err, service.ErrFinanceInput) || errors.Is(err, gorm.ErrRecordNotFound) {
+		return
+	}
+	var provider *ai.ProviderError
+	if errors.As(err, &provider) {
+		err = provider
+	}
+	log.Printf("operation=%s error_type=%T", operation, err)
+}
+
 func (h *Handler) FinanceMonthlyAdvice(c *gin.Context) {
 	user, ledger, ok := h.financeAdviceScope(c)
 	if !ok {
 		return
 	}
 	view, err := h.financeAdviceService.GetMonthlyAdvice(c.Request.Context(), user, ledger, c.Query("month"), c.Query("currency"))
+	logFinanceAdviceError("finance_advice_get", err)
 	financeData(c, view, err)
 }
 
@@ -87,10 +101,17 @@ func (h *Handler) RefreshFinanceMonthlyAdvice(c *gin.Context) {
 		return
 	}
 	view, err := h.financeAdviceService.RefreshMonthlyAdvice(c.Request.Context(), user, ledger, in.Month, in.Currency)
+	logFinanceAdviceError("finance_advice_refresh", err)
 	switch {
 	case errors.Is(err, ai.ErrNotConfigured):
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": gin.H{"code": "AI_NOT_CONFIGURED", "message": "请先在设置中配置 AI 模型。", "retryable": false}})
-	case errors.Is(err, ai.ErrInvalidResponse), errors.Is(err, ai.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
+	case errors.Is(err, ai.ErrRateLimited):
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": gin.H{"code": "AI_RATE_LIMITED", "message": "AI 请求过于频繁，请稍后重试。", "retryable": true}})
+	case errors.Is(err, ai.ErrNetworkError):
+		c.JSON(http.StatusBadGateway, gin.H{"error": gin.H{"code": "AI_NETWORK_ERROR", "message": "无法连接 AI 服务，请检查网络或配置后重试。", "retryable": true}})
+	case errors.Is(err, ai.ErrProvider):
+		c.JSON(http.StatusBadGateway, gin.H{"error": gin.H{"code": "AI_PROVIDER_ERROR", "message": "AI 服务返回异常，请检查模型配置或稍后重试。", "retryable": true}})
+	case errors.Is(err, ai.ErrInvalidResponse), errors.Is(err, ai.ErrEmptyContent), errors.Is(err, ai.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
 		c.JSON(http.StatusBadGateway, gin.H{"error": gin.H{"code": "AI_ADVICE_FAILED", "message": "暂时无法生成开销建议，请稍后重试。", "retryable": true}})
 	default:
 		financeData(c, view, err)

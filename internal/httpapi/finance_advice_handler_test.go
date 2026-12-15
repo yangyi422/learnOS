@@ -130,18 +130,37 @@ func TestFinanceAdviceHTTP(t *testing.T) {
 		t.Fatal("advice did not persist")
 	}
 	raw := request("POST", "1"+refresh, refreshBody, 503)
-	var result struct {
+	type adviceErrorResponse struct {
 		Error struct {
 			Code      string
+			Message   string
 			Retryable *bool
 		}
 	}
+	var result adviceErrorResponse
 	if err := json.Unmarshal([]byte(raw), &result); err != nil || result.Error.Code != "AI_NOT_CONFIGURED" || result.Error.Retryable == nil || *result.Error.Retryable {
 		t.Fatal(raw)
 	}
-	for _, failure := range []error{ai.ErrTimeout, ai.ErrInvalidResponse} {
-		h.financeAdviceService = service.NewFinanceAdviceService(repo, failingAdviceProvider{failure})
-		request("POST", "1"+refresh, refreshBody, 502)
+	const failed = "暂时无法生成开销建议，请稍后重试。"
+	for _, tc := range []struct {
+		failure       error
+		status        int
+		code, message string
+	}{
+		{ai.ErrRateLimited, 429, "AI_RATE_LIMITED", "AI 请求过于频繁，请稍后重试。"},
+		{ai.ErrNetworkError, 502, "AI_NETWORK_ERROR", "无法连接 AI 服务，请检查网络或配置后重试。"},
+		{ai.ErrProvider, 502, "AI_PROVIDER_ERROR", "AI 服务返回异常，请检查模型配置或稍后重试。"},
+		{ai.ErrEmptyContent, 502, "AI_ADVICE_FAILED", failed},
+		{ai.ErrTimeout, 502, "AI_ADVICE_FAILED", failed},
+		{ai.ErrInvalidResponse, 502, "AI_ADVICE_FAILED", failed},
+		{context.DeadlineExceeded, 502, "AI_ADVICE_FAILED", failed},
+	} {
+		h.financeAdviceService = service.NewFinanceAdviceService(repo, failingAdviceProvider{tc.failure})
+		raw := request("POST", "1"+refresh, refreshBody, tc.status)
+		var response adviceErrorResponse
+		if err := json.Unmarshal([]byte(raw), &response); err != nil || response.Error.Code != tc.code || response.Error.Message != tc.message || response.Error.Retryable == nil || !*response.Error.Retryable {
+			t.Fatalf("%v: %s", tc.failure, raw)
+		}
 	}
 	h.financeAdviceService = nil
 	request("GET", "1"+budget+query, "", 503)
