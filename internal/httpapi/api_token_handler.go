@@ -53,6 +53,8 @@ func (h *Handler) CreateAPIToken(c *gin.Context) {
 	case "", model.TokenScopeCaptureInbox:
 	case model.TokenScopeFinanceSync:
 		create = h.apiTokens.CreateFinanceSync
+	case model.TokenScopeFinanceRead:
+		create = h.apiTokens.CreateFinanceRead
 	case model.TokenScopeMediaSync:
 		create = h.apiTokens.CreateMedia
 	case model.TokenScopeBookshelfRead:

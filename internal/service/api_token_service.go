@@ -192,3 +192,10 @@ func (s *APITokenService) CreateFinanceSync(ctx context.Context, userID uint, na
 	}
 	return s.create(ctx, userID, name, expiresInDays, model.TokenScopeFinanceSync)
 }
+
+func (s *APITokenService) CreateFinanceRead(ctx context.Context, userID uint, name string, expiresInDays int) (*CreatedAPIToken, error) {
+	if strings.TrimSpace(name) == "" {
+		name = "iOS 财务小组件"
+	}
+	return s.create(ctx, userID, name, expiresInDays, model.TokenScopeFinanceRead)
+}

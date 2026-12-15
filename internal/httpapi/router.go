@@ -48,6 +48,7 @@ func NewRouter(cfg config.Config, handler *Handler, webFS fs.FS, userServices ..
 	// Quick capture accepts capture-scoped credentials or the web session.
 	if userService != nil {
 		router.POST("/api/v1/finance/sync", middleware.TokenOrSession(userService.AuthenticateSession, handler.AuthenticateAPIToken), middleware.RequireScope(model.TokenScopeFinanceSync), handler.financeSync)
+		router.GET("/api/v1/finance/widget-summary", middleware.TokenOrSession(userService.AuthenticateSession, handler.AuthenticateAPIToken), middleware.RequireScope(model.TokenScopeFinanceRead), handler.FinanceWidgetSummary)
 		capture := router.Group("/api/v1/capture")
 		capture.Use(
 			middleware.TokenOrSession(userService.AuthenticateSession, handler.AuthenticateAPIToken),
@@ -213,6 +214,9 @@ api.POST("/finance/ledgers/:ledger/transactions",handler.WriteFinanceTransaction
 api.PUT("/finance/ledgers/:ledger/transactions/:id",handler.WriteFinanceTransaction)
 api.DELETE("/finance/ledgers/:ledger/transactions/:id",handler.WriteFinanceTransaction)
 		api.GET("/finance/ledgers/:ledger/batches", handler.FinanceBatches)
+		if userService == nil {
+			api.GET("/finance/widget-summary", handler.FinanceWidgetSummary)
+		}
 		api.GET("/life/events", handler.ListLifeEvents)
 		if handler.lifeCalendar != nil {
 			cal := api.Group("/life/calendar")

@@ -16,6 +16,13 @@
         <el-button text @click="copy(financeSyncURL, '同步接口地址')">复制接口地址</el-button>
       </div>
     </template>
+    <template v-else-if="kind === 'finance-widget'">
+      <p>供 iOS Scriptable 桌面小组件只读展示本月支出、今日支出与缓存 AI 建议，权限为 <code>finance:read</code>，有效期为 365 天。</p>
+      <div class="opds-address">
+        <code>GET {{ financeWidgetURL }}</code>
+        <el-button text @click="copy(financeWidgetURL, '小组件接口地址')">复制接口地址</el-button>
+      </div>
+    </template>
     <p v-else>供 LifeOS Media Agent 同步媒体使用，权限为 <code>media:sync</code>，有效期为 90 天。</p>
     <form class="media-token-actions" @submit.prevent="create">
       <el-input v-model="name" maxlength="60" :aria-label="panel.inputLabel" />
@@ -47,7 +54,7 @@ import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createAPIToken, revokeAPIToken, type APITokenView } from '@/api/apiTokens'
 
-const props = defineProps<{ kind: 'media' | 'opds' | 'ical' | 'finance'; tokens: APITokenView[] }>()
+const props = defineProps<{ kind: 'media' | 'opds' | 'ical' | 'finance' | 'finance-widget'; tokens: APITokenView[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const panels = {
   media: {
@@ -70,10 +77,16 @@ const panels = {
     inputLabel: '快捷记账令牌名称', client: ' iOS 快捷指令（Authorization: Bearer <令牌>）', scope: 'finance:sync', days: 365,
     revokeMessage: '撤销后，使用该令牌的 iOS 快捷指令将无法推送账单。', revokeTitle: '撤销快捷记账令牌',
   },
+  'finance-widget': {
+    id: 'finance-widget-token-title', title: '财务小组件只读令牌', name: 'iOS 财务小组件',
+    inputLabel: '财务小组件令牌名称', client: ' iOS Scriptable 小组件（Authorization: Bearer <令牌>）', scope: 'finance:read', days: 365,
+    revokeMessage: '撤销后，使用该令牌的桌面小组件将无法读取财务摘要。', revokeTitle: '撤销财务小组件令牌',
+  },
 } as const
 const panel = panels[props.kind]
 const catalogURL = new URL('/api/v1/library/bookshelf/opds', window.location.origin).href
 const financeSyncURL = new URL('/api/v1/finance/sync', window.location.origin).href
+const financeWidgetURL = new URL('/api/v1/finance/widget-summary', window.location.origin).href
 const name = ref<string>(panel.name)
 const creating = ref(false)
 const created = ref<{ id: number; token: string } | null>(null)

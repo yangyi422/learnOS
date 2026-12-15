@@ -9,6 +9,7 @@ import (
 const (
 	TokenScopeMediaSync     = "media:sync"
 	TokenScopeFinanceSync   = "finance:sync"
+	TokenScopeFinanceRead   = "finance:read"
 	TokenScopeCaptureInbox  = "capture:inbox"
 	TokenScopeBookshelfRead = "bookshelf:read"
 	TokenScopeCalendarICal  = "calendar:ical"

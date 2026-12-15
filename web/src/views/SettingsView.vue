@@ -158,6 +158,7 @@
     <IntegrationTokens kind="opds" :tokens="opdsTokens" @changed="loadTokens" />
     <IntegrationTokens kind="ical" :tokens="icalTokens" @changed="loadTokens" />
     <IntegrationTokens kind="finance" :tokens="financeTokens" @changed="loadTokens" />
+    <IntegrationTokens kind="finance-widget" :tokens="financeWidgetTokens" @changed="loadTokens" />
 
     <el-card shadow="never" aria-labelledby="data-safety-title">
       <template #header><span id="data-safety-title">数据安全</span></template>
@@ -251,6 +252,7 @@ const mediaTokens = computed(() => tokens.value.filter(token => token.scopes?.in
 const opdsTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('bookshelf:read')))
 const icalTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('calendar:ical')))
 const financeTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('finance:sync')))
+const financeWidgetTokens = computed(() => tokens.value.filter(token => token.scopes?.includes('finance:read')))
 const tokenName = ref('uTools 采集')
 const tokenDays = ref(90)
 const tokenCreating = ref(false)
