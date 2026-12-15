@@ -87,7 +87,7 @@ func (p *DeepSeekProvider) GenerateFinanceAdvice(ctx context.Context, r FinanceA
 	ctx, cancel := context.WithTimeout(ctx, p.evaluationTimeout())
 	defer cancel()
 	input, _ := json.Marshal(r)
-	content, usage, _, err := p.requestJSON(ctx, financeAdvicePrompt, string(input), 2048)
+	content, usage, _, err := p.requestJSON(ctx, financeAdvicePrompt, string(input))
 	meta.InputTokens, meta.OutputTokens, meta.AttemptCount = usage.InputTokens, usage.OutputTokens, 1
 	if err != nil {
 		return FinanceAdviceResult{}, meta, err

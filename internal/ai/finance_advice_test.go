@@ -3,9 +3,45 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestFinanceAdviceDefaultMaxTokens(t *testing.T) {
+	const content = `{"status":"on_track","headline":"平稳","suggested_daily_minor":"12918","items":[{"kind":"pace","title":"控制支出","detail":"每日复核"},{"kind":"upcoming","title":"预留费用","detail":"检查待扣款"}]}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			MaxTokens int `json:"max_tokens"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("decode request: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if req.MaxTokens < 8192 {
+			t.Errorf("max_tokens = %d, want at least 8192", req.MaxTokens)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]string{"content": content}}},
+		}); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
+	}))
+	defer server.Close()
+
+	p := NewDeepSeekProvider(server.Client(), server.URL, "test", "deepseek-reasoner", 5*time.Second)
+	out, _, err := p.GenerateFinanceAdvice(context.Background(), FinanceAdviceRequest{RemainingDays: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Status != "on_track" || out.Headline != "平稳" || out.SuggestedDailyMinor != "12918" || len(out.Items) != 2 {
+		t.Fatalf("unexpected advice: %+v", out)
+	}
+}
 
 func TestFinanceAdviceDecode(t *testing.T) {
 	const item = `{"kind":"pace","title":"节奏","detail":"每日复核"}`
