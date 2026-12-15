@@ -1,5 +1,11 @@
 # LearnOS Roadmap
 
+## 财务「本月账单」AI 后续开销建议与月度目标预算（2026-12-15，Schema 44）
+
+- [x] **月度目标预算与 AI 建议持久化**：Schema 升级至 `44`，新增 `FinanceBudget`（支持账本默认月目标 + 单月覆盖目标；`PUT` 保存预算时缺少 `target` 或传 `null` 返回 400 保留原预算，显式传 `""` / `"0"` 清除）与 `FinanceMonthlyAdvice`（落库缓存与生成快照）；新增 `GET/PUT /api/v1/finance/ledgers/:ledger/monthly-budget`、`GET /api/v1/finance/ledgers/:ledger/monthly-advice` 与 `POST /api/v1/finance/ledgers/:ledger/monthly-advice/refresh`。
+- [x] **AI 结构化建议与隐私保护**：在 `internal/ai/finance_advice.go` 实现 `FinanceAdviceProvider`（`RuntimeProvider` / `DeepSeekProvider` / `MockProvider`）与严格 JSON 校验，基于当月实时支出、剩余天数、大额固定项分类统计、近 3~6 个月历史均值及可选月度目标生成剩余日均建议额度与 2~3 条可执行建议（AI 大额支出明细不传原始账单备注）。
+- [x] **本月账单紧凑可折叠卡片**：在「本月账单」Hero 下方新增 `FinanceMonthlyAdviceCard`（仅当前自然月无局部筛选时展示，等待主币种确定后加载），支持每日首次打开自动更新一次、新记账或改目标后轻提示手动刷新、折叠状态持久化与月度目标编辑弹窗。
+
 ## 财务「本月账单」筛选金额联动（2026-12-14）
 
 - [x] **跨分页筛选聚合金额**：`GET /api/v1/finance/ledgers/:ledger/transactions` 响应 `FinancePage` 新增字符串化字段 `expense_minor`、`income_minor`、`transfer_minor`、`difference_minor`，在仓储层复用同一筛选条件独立聚合（不受分页限制；多币种未限定币种时返回 `0` 避免混算；差额计算含溢出校验）。

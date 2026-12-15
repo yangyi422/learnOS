@@ -199,6 +199,14 @@
           </dl>
         </section>
 
+        <FinanceMonthlyAdviceCard
+          v-if="showMonthlyAdvice && ledgerID"
+          :ledger-id="ledgerID"
+          :month="`${year}-${month}`"
+          :currency="adviceCurrency"
+          :refresh-trigger="adviceRefreshTrigger"
+        />
+
         <el-button v-if="drillReturn" text class="finance-drill-back" @click="returnToAnalysis">← 返回收支分析</el-button>
 
         <!-- 按天分组的手账流水 -->
@@ -489,6 +497,7 @@ import FinanceAssetsPanel from '@/components/finance/FinanceAssetsPanel.vue'
 import FinanceSyncPanel from '@/components/finance/FinanceSyncPanel.vue'
 import FinanceTransactionDrawer from '@/components/finance/FinanceTransactionDrawer.vue'
 import FinanceImportDialog from '@/components/finance/FinanceImportDialog.vue'
+import FinanceMonthlyAdviceCard from '@/components/finance/FinanceMonthlyAdviceCard.vue'
 import { useArchiveScroll } from '@/composables/useArchiveScroll'
 import {
   currentYearMonth,
@@ -633,6 +642,13 @@ const activeFilters = computed(() => [
 ].filter(Boolean) as string[])
 
 const hasDetailFilters = computed(() => activeFilters.value.length > 0)
+const showMonthlyAdvice = computed(() => Boolean(ledgerID.value && summary.value && isCurrentMonth.value && !hasDetailFilters.value && !dateRange.value?.length))
+const adviceCurrency = computed(() => {
+  if (currency.value) return currency.value
+  const c = summary.value?.currency ?? ''
+  return /^[A-Z]{3}$/.test(c) ? c : ''
+})
+const adviceRefreshTrigger = computed(() => (summary.value ? `${summary.value.expense_minor}:${summary.value.count}` : ''))
 const hasCategoryFilter = computed(() => Boolean(filters.category_empty || (filters.category && filters.category !== noCategory)))
 const activeFilterCount = computed(() => activeFilters.value.length + (dateRange.value?.length === 2 ? 1 : 0))
 

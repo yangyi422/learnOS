@@ -1,0 +1,98 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+
+	"learnos/internal/ai"
+	"learnos/internal/service"
+
+	"github.com/gin-gonic/gin"
+)
+
+func (h *Handler) financeAdviceScope(c *gin.Context) (uint, uint, bool) {
+	user, ok := projectUserID(c)
+	if !ok {
+		return 0, 0, false
+	}
+	ledger, ok := projectPathID(c, "ledger")
+	if !ok {
+		return 0, 0, false
+	}
+	if h.financeAdviceService == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": gin.H{"code": "FINANCE_ADVICE_UNAVAILABLE", "message": "预算与开销建议服务暂不可用。", "retryable": true}})
+		return 0, 0, false
+	}
+	return user, ledger, true
+}
+
+func readFinanceAdviceBody(c *gin.Context, dst any) bool {
+	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 4096))
+	if err != nil || json.Unmarshal(body, dst) != nil {
+		financeError(c, service.ErrFinanceInput)
+		return false
+	}
+	return true
+}
+
+func (h *Handler) FinanceMonthlyBudget(c *gin.Context) {
+	user, ledger, ok := h.financeAdviceScope(c)
+	if !ok {
+		return
+	}
+	view, err := h.financeAdviceService.GetMonthlyBudget(c.Request.Context(), user, ledger, c.Query("month"), c.Query("currency"))
+	financeData(c, view, err)
+}
+
+func (h *Handler) SaveFinanceMonthlyBudget(c *gin.Context) {
+	user, ledger, ok := h.financeAdviceScope(c)
+	var in struct {
+		Scope    string  `json:"scope"`
+		Month    string  `json:"month"`
+		Currency string  `json:"currency"`
+		Target   *string `json:"target"`
+	}
+	if !ok || !readFinanceAdviceBody(c, &in) {
+		return
+	}
+	if in.Target == nil {
+		financeError(c, service.ErrFinanceInput)
+		return
+	}
+	view, err := h.financeAdviceService.SaveMonthlyBudget(c.Request.Context(), user, ledger, service.FinanceMonthlyBudgetInput{
+		Scope: in.Scope, Month: in.Month, Currency: in.Currency, Target: *in.Target,
+	})
+	financeData(c, view, err)
+}
+
+func (h *Handler) FinanceMonthlyAdvice(c *gin.Context) {
+	user, ledger, ok := h.financeAdviceScope(c)
+	if !ok {
+		return
+	}
+	view, err := h.financeAdviceService.GetMonthlyAdvice(c.Request.Context(), user, ledger, c.Query("month"), c.Query("currency"))
+	financeData(c, view, err)
+}
+
+func (h *Handler) RefreshFinanceMonthlyAdvice(c *gin.Context) {
+	user, ledger, ok := h.financeAdviceScope(c)
+	var in struct {
+		Month    string `json:"month"`
+		Currency string `json:"currency"`
+	}
+	if !ok || !readFinanceAdviceBody(c, &in) {
+		return
+	}
+	view, err := h.financeAdviceService.RefreshMonthlyAdvice(c.Request.Context(), user, ledger, in.Month, in.Currency)
+	switch {
+	case errors.Is(err, ai.ErrNotConfigured):
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": gin.H{"code": "AI_NOT_CONFIGURED", "message": "请先在设置中配置 AI 模型。", "retryable": false}})
+	case errors.Is(err, ai.ErrInvalidResponse), errors.Is(err, ai.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
+		c.JSON(http.StatusBadGateway, gin.H{"error": gin.H{"code": "AI_ADVICE_FAILED", "message": "暂时无法生成开销建议，请稍后重试。", "retryable": true}})
+	default:
+		financeData(c, view, err)
+	}
+}

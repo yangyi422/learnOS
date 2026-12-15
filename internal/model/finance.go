@@ -94,3 +94,33 @@ type FinanceSyncRecord struct {
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
+
+type FinanceBudget struct {
+	ID          uint      `gorm:"primaryKey"`
+	UserID      uint      `gorm:"not null;uniqueIndex:idx_finance_budget,priority:1"`
+	LedgerID    uint      `gorm:"not null;uniqueIndex:idx_finance_budget,priority:2;index"`
+	Month       string    `gorm:"not null;uniqueIndex:idx_finance_budget,priority:3"` // Empty for the ledger default, YYYY-MM for an override.
+	Currency    string    `gorm:"not null;uniqueIndex:idx_finance_budget,priority:4"`
+	TargetMinor int64
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type FinanceMonthlyAdvice struct {
+	ID                   uint      `gorm:"primaryKey"`
+	UserID               uint      `gorm:"not null;uniqueIndex:idx_finance_monthly_advice,priority:1"`
+	LedgerID             uint      `gorm:"not null;uniqueIndex:idx_finance_monthly_advice,priority:2;index"`
+	Month                string    `gorm:"not null;uniqueIndex:idx_finance_monthly_advice,priority:3"`
+	Currency             string    `gorm:"not null;uniqueIndex:idx_finance_monthly_advice,priority:4"`
+	GeneratedDate        string
+	TargetMinor          *int64
+	SnapshotExpenseMinor int64
+	SnapshotTxCount      int
+	AdviceJSON           string    `gorm:"type:text"`
+	Provider             string
+	Model                string
+	PromptVersion        string
+	GeneratedAt          time.Time
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}

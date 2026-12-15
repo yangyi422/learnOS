@@ -60,6 +60,60 @@ export interface FinanceSyncCorrection {
   note: string
   tags: string[]
 }
+export type FinanceBudgetSource = 'month_override' | 'ledger_default' | 'none'
+export type FinanceBudgetScope = 'ledger_default' | 'month_override'
+export interface FinanceMonthlyBudget {
+  ledger_id: number
+  month: string
+  currency: string
+  effective_target_minor: string
+  source: FinanceBudgetSource
+  default_target_minor: string
+  month_override_target_minor: string
+}
+export interface FinanceMonthlyBudgetInput {
+  scope: FinanceBudgetScope
+  month: string
+  currency?: string
+  target: string
+}
+export type FinanceMonthlyAdviceStatus = 'on_track' | 'caution' | 'over_budget'
+export type FinanceMonthlyAdviceItemKind = 'pace' | 'category' | 'upcoming'
+export interface FinanceMonthlyAdviceItem {
+  kind: FinanceMonthlyAdviceItemKind
+  title: string
+  detail: string
+}
+export interface FinanceMonthlyAdviceDetail {
+  status: FinanceMonthlyAdviceStatus
+  headline: string
+  suggested_daily_minor: string
+  items: FinanceMonthlyAdviceItem[]
+  generated_date: string
+  generated_at: string
+  snapshot_expense_minor: string
+  snapshot_tx_count: number
+  snapshot_target_minor: string
+  provider: string
+  model: string
+}
+export interface FinanceMonthlyAdvice {
+  ledger_id: number
+  month: string
+  currency: string
+  is_current_month: boolean
+  elapsed_days: number
+  remaining_days: number
+  current_expense_minor: string
+  current_tx_count: number
+  budget: FinanceMonthlyBudget
+  advice: FinanceMonthlyAdviceDetail | null
+  stale: boolean
+  delta_expense_minor: string
+  delta_tx_count: number
+  budget_changed: boolean
+  should_auto_refresh: boolean
+}
 export const financeHeaders = ['ID', '时间', '分类', '二级分类', '类型', '金额', '币种', '账户1', '账户2', '备注', '已报销', '手续费', '优惠券', '记账者', '账单标记', '标签', '账单图片', '关联账单']
 async function data<T>(path: string, init?: RequestInit) { return (await request<{ data: T }>(`/api/v1/finance${path}`, init)).data }
 export const listLedgers = () => data<Ledger[]>('/ledgers')
@@ -85,6 +139,23 @@ export const listFinanceSyncRecords = (params: { status?: string; page?: number;
 }
 export const confirmFinanceSyncRecord = (id: number, input: FinanceSyncCorrection) => data<FinanceSyncRecord>(`/sync/records/${id}/confirm`, { method: 'POST', body: JSON.stringify(input) })
 export const ignoreFinanceSyncRecord = (id: number) => data<FinanceSyncRecord>(`/sync/records/${id}/ignore`, { method: 'POST', body: '{}' })
+export const getFinanceMonthlyBudget = (ledger: number, month: string, currency = '') => {
+  const query = new URLSearchParams({ month })
+  if (currency) query.set('currency', currency)
+  return data<FinanceMonthlyBudget>(`/ledgers/${ledger}/monthly-budget?${query}`)
+}
+export const saveFinanceMonthlyBudget = (ledger: number, input: FinanceMonthlyBudgetInput) =>
+  data<FinanceMonthlyBudget>(`/ledgers/${ledger}/monthly-budget`, { method: 'PUT', body: JSON.stringify(input) })
+export const getFinanceMonthlyAdvice = (ledger: number, month: string, currency = '') => {
+  const query = new URLSearchParams({ month })
+  if (currency) query.set('currency', currency)
+  return data<FinanceMonthlyAdvice>(`/ledgers/${ledger}/monthly-advice?${query}`)
+}
+export const refreshFinanceMonthlyAdvice = (ledger: number, month: string, currency = '') =>
+  data<FinanceMonthlyAdvice>(`/ledgers/${ledger}/monthly-advice/refresh`, {
+    method: 'POST',
+    body: JSON.stringify({ month, currency }),
+  })
 export function parseFinanceSyncDraft(raw: string): FinanceSyncParsed {
   if (!raw?.trim()) return {}
   try {
