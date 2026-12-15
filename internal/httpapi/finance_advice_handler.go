@@ -76,9 +76,20 @@ func logFinanceAdviceError(operation string, err error) {
 	}
 	var provider *ai.ProviderError
 	if errors.As(err, &provider) {
-		err = provider
+		log.Printf("operation=%s error_type=%T code=%v status_code=%d", operation, provider, safeFinanceAdviceReason(provider.Code), provider.StatusCode)
+		return
 	}
-	log.Printf("operation=%s error_type=%T", operation, err)
+	log.Printf("operation=%s error_type=%T err=%v", operation, err, safeFinanceAdviceReason(err))
+}
+
+func safeFinanceAdviceReason(err error) string {
+	for _, reason := range []error{ai.ErrNotConfigured, ai.ErrTimeout, ai.ErrProvider, ai.ErrRateLimited,
+		ai.ErrNetworkError, ai.ErrInvalidResponse, ai.ErrEmptyContent, context.Canceled, context.DeadlineExceeded} {
+		if errors.Is(err, reason) {
+			return reason.Error()
+		}
+	}
+	return "unknown"
 }
 
 func (h *Handler) FinanceMonthlyAdvice(c *gin.Context) {

@@ -12,7 +12,11 @@ func TestFinanceAdviceDecode(t *testing.T) {
 	const pair = item + "," + item
 	const valid = `{"status":"on_track","headline":" 平稳 ","suggested_daily_minor":"12918","items":[` + pair + `]}`
 	replace := func(old, new string) string { return strings.Replace(valid, old, new, 1) }
-	for _, s := range []string{valid, "```json\n" + valid + "\n```", "```\n" + valid + "\n```"} {
+	for _, s := range []string{valid, "```json\n" + valid + "\n```", "```\n" + valid + "\n```",
+		replace(`"12918"`, "12918"), replace("12918", "0012918"),
+		replace(`"status"`, `"extra":true,"status"`),
+		replace(`"kind"`, `"extra":{"nested":[1]},"kind"`),
+	} {
 		out, err := decodeFinanceAdvice(s)
 		if err != nil || out.Headline != "平稳" || out.SuggestedDailyMinor != "12918" || len(out.Items) != 2 {
 			t.Fatalf("%+v %v", out, err)
@@ -21,28 +25,40 @@ func TestFinanceAdviceDecode(t *testing.T) {
 	if _, err := decodeFinanceAdvice(replace("平稳", strings.Repeat("好", 120))); err != nil {
 		t.Fatal(err)
 	}
+	four := pair + "," + item + "," + strings.Replace(item, "pace", "category", 1)
+	for input, count := range map[string]int{item: 1, four: 3} {
+		out, err := decodeFinanceAdvice(replace(pair, input))
+		if err != nil || len(out.Items) != count || out.Items[count-1].Kind != "pace" {
+			t.Fatalf("expected first %d items, got %+v, %v", count, out, err)
+		}
+	}
 	for name, s := range map[string]string{
-		"status":         replace("on_track", "unknown"),
-		"kind":           replace("pace", "other"),
-		"negative":       replace("12918", "-1"),
-		"decimal":        replace("12918", "1.5"),
-		"plus":           replace("12918", "+1"),
-		"empty":          replace("12918", ""),
-		"overflow":       replace("12918", "9223372036854775808"),
-		"number":         replace(`"12918"`, "12918"),
-		"few":            replace(pair, item),
-		"many":           replace(pair, pair+","+pair),
-		"missing":        replace(`"headline":" 平稳 ",`, ""),
-		"missing detail": replace(`,"detail":"每日复核"`, ""),
-		"title":          replace("节奏", " "),
-		"detail":         replace("每日复核", " "),
-		"headline":       replace("平稳", " "),
-		"long":           replace("平稳", strings.Repeat("好", 121)),
-		"multiple":       valid + valid,
-		"array":          "[" + valid + "]",
-		"trailing":       valid + "private data",
-		"duplicate":      replace(`"kind"`, `"kind":"category","kind"`),
-		"unknown":        replace(`"status"`, `"extra":true,"status"`),
+		"status":           replace("on_track", "unknown"),
+		"kind":             replace("pace", "other"),
+		"negative":         replace("12918", "-1"),
+		"decimal":          replace("12918", "1.5"),
+		"plus":             replace("12918", "+1"),
+		"empty":            replace("12918", ""),
+		"overflow":         replace("12918", "9223372036854775808"),
+		"negative number":  replace(`"12918"`, "-1"),
+		"decimal number":   replace(`"12918"`, "12.5"),
+		"overflow number":  replace(`"12918"`, "9223372036854775808"),
+		"null":             replace(`"12918"`, "null"),
+		"nondigits":        replace("12918", "abc"),
+		"empty items":      replace(pair, ""),
+		"invalid fourth":   replace(pair, pair+","+item+",{}"),
+		"many":             replace(pair, four+","+item),
+		"missing":          replace(`"headline":" 平稳 ",`, ""),
+		"missing detail":   replace(`,"detail":"每日复核"`, ""),
+		"title":            replace("节奏", " "),
+		"detail":           replace("每日复核", " "),
+		"headline":         replace("平稳", " "),
+		"long":             replace("平稳", strings.Repeat("好", 121)),
+		"multiple":         valid + valid,
+		"array":            "[" + valid + "]",
+		"trailing":         valid + "private data",
+		"duplicate":        replace(`"kind"`, `"kind":"category","kind"`),
+		"duplicate status": replace(`"status"`, `"status":"caution","status"`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := decodeFinanceAdvice(s); err != ErrInvalidResponse {

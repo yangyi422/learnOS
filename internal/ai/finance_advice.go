@@ -134,19 +134,36 @@ func (p *MockProvider) GenerateFinanceAdvice(_ context.Context, r FinanceAdviceR
 
 // Match exact keys once, including in nested items. Never expose decoder errors.
 func readAdviceObject(d *json.Decoder, fields map[string]any) bool {
+	d.UseNumber()
 	if tok, err := d.Token(); err != nil || tok != json.Delim('{') {
 		return false
 	}
 	for d.More() {
 		tok, err := d.Token()
 		key, ok := tok.(string)
-		if err != nil || !ok || fields[key] == nil || d.Decode(fields[key]) != nil {
+		if err != nil || !ok {
 			return false
 		}
-		delete(fields, key)
+		dst, known := fields[key]
+		if !known {
+			var discard any
+			if d.Decode(&discard) != nil {
+				return false
+			}
+			continue
+		}
+		if dst == nil || d.Decode(dst) != nil {
+			return false
+		}
+		fields[key] = nil
 	}
 	tok, err := d.Token()
-	return err == nil && tok == json.Delim('}') && len(fields) == 0
+	for _, dst := range fields {
+		if dst != nil {
+			return false
+		}
+	}
+	return err == nil && tok == json.Delim('}')
 }
 
 func decodeFinanceAdvice(content string) (FinanceAdviceResult, error) {
@@ -162,7 +179,8 @@ func decodeFinanceAdvice(content string) (FinanceAdviceResult, error) {
 	}
 	d := json.NewDecoder(strings.NewReader(content))
 	var items []json.RawMessage
-	if !utf8.ValidString(content) || !readAdviceObject(d, map[string]any{"status": &out.Status, "headline": &out.Headline, "suggested_daily_minor": &out.SuggestedDailyMinor, "items": &items}) || d.Decode(new(any)) != io.EOF {
+	var daily any
+	if !utf8.ValidString(content) || !readAdviceObject(d, map[string]any{"status": &out.Status, "headline": &out.Headline, "suggested_daily_minor": &daily, "items": &items}) || d.Decode(new(any)) != io.EOF {
 		return FinanceAdviceResult{}, ErrInvalidResponse
 	}
 	switch out.Status {
@@ -171,12 +189,18 @@ func decodeFinanceAdvice(content string) (FinanceAdviceResult, error) {
 		return FinanceAdviceResult{}, ErrInvalidResponse
 	}
 	out.Headline = strings.TrimSpace(out.Headline)
-	if out.Headline == "" || utf8.RuneCountInString(out.Headline) > 120 || len(items) < 2 || len(items) > 3 {
+	if out.Headline == "" || utf8.RuneCountInString(out.Headline) > 120 || len(items) < 1 || len(items) > 4 {
 		return FinanceAdviceResult{}, ErrInvalidResponse
 	}
-	if _, err := strconv.ParseUint(out.SuggestedDailyMinor, 10, 63); err != nil {
+	digits, _ := daily.(string)
+	if n, ok := daily.(json.Number); ok {
+		digits = n.String()
+	}
+	amount, err := strconv.ParseUint(digits, 10, 63)
+	if err != nil {
 		return FinanceAdviceResult{}, ErrInvalidResponse
 	}
+	out.SuggestedDailyMinor = strconv.FormatUint(amount, 10)
 	for _, raw := range items {
 		var item FinanceAdviceItem
 		if !readAdviceObject(json.NewDecoder(bytes.NewReader(raw)), map[string]any{"kind": &item.Kind, "title": &item.Title, "detail": &item.Detail}) {
@@ -192,7 +216,9 @@ func decodeFinanceAdvice(content string) (FinanceAdviceResult, error) {
 		if item.Title == "" || item.Detail == "" {
 			return FinanceAdviceResult{}, ErrInvalidResponse
 		}
-		out.Items = append(out.Items, item)
+		if len(out.Items) < 3 {
+			out.Items = append(out.Items, item)
+		}
 	}
 	return out, nil
 }
